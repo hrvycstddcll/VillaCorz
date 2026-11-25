@@ -27,7 +27,7 @@ export function PublicAccommodationSection({
 }) {
     const [showAllRooms, setShowAllRooms] = useState(false)
     const visibleRooms = showAllRooms ? rooms : rooms.slice(0, 4)
-    const roomGridClass = 'grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 md:gap-3 xl:grid-cols-3'
+    const roomGridClass = 'grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 md:gap-3 lg:grid-cols-4 lg:gap-3.5'
 
     return (
         <section

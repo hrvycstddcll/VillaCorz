@@ -630,14 +630,14 @@ export default function Services({
             />
         )}
         {!bookingOnly && !reservationOnly && (
-        <main className="min-h-svh overflow-x-clip bg-white px-4 pb-32 pt-24 font-poppins sm:px-7 sm:pt-28 md:px-5 md:pb-28 md:pt-20 lg:pb-12">
-            <div className="mx-auto grid max-w-7xl items-start gap-7 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)] md:gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-stretch lg:gap-9">
+        <main className="min-h-svh overflow-x-clip bg-white px-4 pb-32 pt-24 font-poppins sm:px-6 sm:pt-28 md:px-5 md:pb-28 md:pt-20 lg:px-6 lg:pb-12">
+            <div className="mx-auto grid max-w-7xl items-start gap-7 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)] md:gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-stretch lg:gap-6">
                 <div className="relative min-w-0 lg:self-stretch">
                     <div
                         aria-hidden="true"
                         className="pointer-events-none absolute -top-28 -bottom-12 -left-[100vw] right-0 hidden bg-[#006dfc] lg:block"
                     />
-                    <div className="relative space-y-4 md:space-y-3 md:py-4 md:pr-4 md:pl-2 lg:py-6 lg:pr-6 lg:pl-4">
+                    <div className="relative space-y-4 md:space-y-3 md:py-4 md:pr-3 md:pl-2 lg:py-4 lg:pr-4 lg:pl-2">
                     <BookingCalendarPanel
                         fields={stayFields}
                         hasSelectedRooms={hasSelectedRooms}
