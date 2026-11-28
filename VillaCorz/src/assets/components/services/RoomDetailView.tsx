@@ -3,6 +3,7 @@ import { money } from '../../../lib/format'
 const airConditioningIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364138/villacorz/ui/src/assets/images/AC.png'
 const tvIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364143/villacorz/ui/src/assets/images/Tv.png'
 const privateBathroomIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364142/villacorz/ui/src/assets/images/Cr.png'
+import { AmenityGlyph } from '../offers/amenityIcons'
 import { amenityIcon, stayCategoryConflictMessage, type Stay } from './shared'
 
 export function RoomDetailView({
@@ -24,7 +25,14 @@ export function RoomDetailView({
 }) {
     const titleId = `${stay.id}-detail-title`
     const gallery = stay.gallery.slice(0, 3)
-    const hasAmenities = stay.amenities.length > 0
+    const amenityItems = stay.amenityItems ?? []
+    const catalogNames = new Set(
+        amenityItems.map((amenity) => amenity.name.toLocaleLowerCase()),
+    )
+    const legacyAmenities = stay.amenities.filter(
+        (amenity) => !catalogNames.has(amenity.toLocaleLowerCase()),
+    )
+    const hasAmenities = amenityItems.length > 0 || legacyAmenities.length > 0
 
     return (
         <section aria-labelledby={titleId} className="mb-8 font-poppins">
@@ -81,12 +89,21 @@ export function RoomDetailView({
                                 Room Features
                             </h3>
                             <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2 text-xs font-semibold text-emerald-700 sm:text-sm md:text-xs lg:text-base">
-                                {stay.amenities.map((amenity, index) => {
+                                {amenityItems.map((amenity) => (
+                                    <span
+                                        key={`catalog-${amenity.id}`}
+                                        className="inline-flex items-center gap-1"
+                                    >
+                                        <AmenityGlyph icon={amenity.icon} />
+                                        {amenity.name}
+                                    </span>
+                                ))}
+                                {legacyAmenities.map((amenity, index) => {
                                     const icon = amenityIcon(amenity)
 
                                     return (
                                         <span
-                                            key={`${amenity}-${index}`}
+                                            key={`legacy-${amenity}-${index}`}
                                             className="inline-flex items-center gap-1"
                                         >
                                             {icon === 'tv' && (

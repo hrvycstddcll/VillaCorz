@@ -1,16 +1,8 @@
-import {
-    useEffect,
-    useRef,
-    useState,
-    type FormEvent,
-    type ReactNode,
-} from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import axios from 'axios'
-import { BadgePercent, Fan, FilePenLine, ListChecks, Loader2, Trash2, UsersRound, X } from 'lucide-react'
-const acIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364138/villacorz/ui/src/assets/images/AC.png'
-const crIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364142/villacorz/ui/src/assets/images/Cr.png'
-const tvIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364143/villacorz/ui/src/assets/images/Tv.png'
+import { BadgePercent, FilePenLine, ListChecks, Loader2, Plus, Trash2, UsersRound, X } from 'lucide-react'
 import type {
+    Amenity,
     Service,
     ServiceDiscountType,
     ServiceKind,
@@ -25,12 +17,15 @@ import {
     getOfferPricing,
     type OfferPricing,
 } from '../../../lib/pricing'
+import { AmenityGlyph } from './amenityIcons'
 import OfferImageManager, {
     type ManagedOfferImage,
 } from './OfferImageManager'
 
 type OfferFormModalProps = {
     service: Service | null
+    amenities: Amenity[]
+    onManageAmenities: () => void
     onClose: () => void
     onSaved: (message: string) => void
     onDelete: (service: Service) => void
@@ -77,32 +72,10 @@ const inputClass = (hasError: boolean) =>
             : 'border-[rgba(0,0,0,0.1)] focus:border-[#0066FF] focus:ring-[#0066FF]/15'
     }`
 
-type RoomFeatureOption = {
-    value: string
-    icon: ReactNode
-}
-
-const roomFeatureOptions: RoomFeatureOption[] = [
-    {
-        value: 'TV',
-        icon: <img src={tvIcon} alt="" className="size-4 object-contain" />,
-    },
-    {
-        value: 'Private CR',
-        icon: <img src={crIcon} alt="" className="size-4 object-contain" />,
-    },
-    {
-        value: 'Airconditioned',
-        icon: <img src={acIcon} alt="" className="size-4 object-contain" />,
-    },
-    {
-        value: '2 Fans',
-        icon: <Fan className="size-4" aria-hidden="true" />,
-    },
-]
-
 const OfferFormModal = ({
     service,
+    amenities: amenityCatalog,
+    onManageAmenities,
     onClose,
     onSaved,
     onDelete,
@@ -148,8 +121,20 @@ const OfferFormModal = ({
                 ? String(Number(service.additional_head_weekend_price))
                 : '100',
         )
-    const [amenities, setAmenities] = useState<string[]>(
-        service?.amenities ?? [],
+    const [amenities, setAmenities] = useState<string[]>(() => {
+        const names = [
+            ...(service?.amenities ?? []),
+            ...(service?.amenity_items ?? []).map((amenity) => amenity.name),
+        ]
+
+        return Array.from(
+            new Map(
+                names.map((name) => [name.toLocaleLowerCase(), name]),
+            ).values(),
+        )
+    })
+    const [amenityIds, setAmenityIds] = useState<number[]>(
+        () => (service?.amenity_items ?? []).map((amenity) => amenity.id),
     )
     const [images, setImages] = useState<ManagedOfferImage[]>(initialImages)
     const [primaryKey, setPrimaryKey] = useState<string | null>(
@@ -204,20 +189,31 @@ const OfferFormModal = ({
         })
     }
 
-    const toggleAmenity = (value: string, checked: boolean) => {
+    const catalogNames = new Set(
+        amenityCatalog.map((amenity) => amenity.name.toLocaleLowerCase()),
+    )
+    const legacyAmenities = amenities.filter(
+        (amenity) => !catalogNames.has(amenity.toLocaleLowerCase()),
+    )
+
+    const toggleAmenity = (amenity: Amenity, checked: boolean) => {
         setAmenities((current) => {
-            const selected = new Set(current)
+            const withoutCurrent = current.filter(
+                (value) => value.toLocaleLowerCase() !== amenity.name.toLocaleLowerCase(),
+            )
 
-            if (checked) {
-                selected.add(value)
-            } else {
-                selected.delete(value)
-            }
-
-            return roomFeatureOptions
-                .map((option) => option.value)
-                .filter((option) => selected.has(option))
+            return checked ? [...withoutCurrent, amenity.name] : withoutCurrent
         })
+        setAmenityIds((current) =>
+            checked
+                ? [...current.filter((id) => id !== amenity.id), amenity.id]
+                : current.filter((id) => id !== amenity.id),
+        )
+        clearFieldError('amenities')
+    }
+
+    const removeLegacyAmenity = (value: string) => {
+        setAmenities((current) => current.filter((amenity) => amenity !== value))
         clearFieldError('amenities')
     }
 
@@ -351,6 +347,7 @@ const OfferFormModal = ({
         )
         payload.append('amenities_present', '1')
         amenities.forEach((amenity) => payload.append('amenities[]', amenity))
+        amenityIds.forEach((id) => payload.append('amenity_ids[]', String(id)))
         payload.append('status', status)
         payload.append('image_order_present', '1')
 
@@ -444,6 +441,7 @@ const OfferFormModal = ({
                                 'additional_head_weekday_price',
                                 'additional_head_weekend_price',
                                 'amenities',
+                                'amenity_ids',
                             ].includes(rootField)
                         ) {
                             nextErrors[rootField] = message
@@ -1047,7 +1045,7 @@ const OfferFormModal = ({
                                 <span className="inline-grid size-10 shrink-0 place-items-center rounded-xl bg-[#0066FF] text-white shadow-[0_1px_2px_rgba(0,102,255,0.25)]">
                                     <ListChecks className="size-5" aria-hidden="true" />
                                 </span>
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                     <h3 className="text-sm font-semibold text-slate-900">
                                         Room Features
                                     </h3>
@@ -1055,56 +1053,100 @@ const OfferFormModal = ({
                                         Select the amenities and features included in this offer.
                                     </p>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={onManageAmenities}
+                                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#0066FF]/25 px-2.5 text-xs font-semibold text-[#0066FF] transition hover:bg-[#0066FF]/5 ${focusRing}`}
+                                >
+                                    <Plus className="size-3.5" aria-hidden="true" />
+                                    Manage
+                                </button>
                             </div>
 
-                            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                                {roomFeatureOptions.map((option) => {
-                                    const checked = amenities.includes(
-                                        option.value,
-                                    )
+                            {amenityCatalog.length === 0 ? (
+                                <p className="mt-4 text-xs text-slate-500">
+                                    No amenities in the catalog yet. Use Manage to add one.
+                                </p>
+                            ) : (
+                                <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                                    {amenityCatalog.map((amenity) => {
+                                        const checked = amenityIds.includes(amenity.id)
 
-                                    return (
-                                        <label
-                                            key={option.value}
-                                            className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition focus-within:border-[#0066FF] focus-within:ring-4 focus-within:ring-[#0066FF]/10 ${
-                                                checked
-                                                    ? 'border-[#0066FF]/30 bg-white text-slate-900 shadow-[0_1px_2px_rgba(0,102,255,0.06)]'
-                                                    : 'border-[rgba(0,0,0,0.08)] bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/80'
-                                            } ${
-                                                submitting
-                                                    ? 'pointer-events-none opacity-60'
-                                                    : ''
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                disabled={submitting}
-                                                onChange={(event) =>
-                                                    toggleAmenity(
-                                                        option.value,
-                                                        event.target.checked,
-                                                    )
-                                                }
-                                                className="size-4 shrink-0 accent-[#0066FF]"
-                                            />
-                                            <span
-                                                className={`inline-grid size-7 shrink-0 place-items-center rounded-lg ${
+                                        return (
+                                            <label
+                                                key={amenity.id}
+                                                className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition focus-within:border-[#0066FF] focus-within:ring-4 focus-within:ring-[#0066FF]/10 ${
                                                     checked
-                                                        ? 'bg-[#0066FF]/10 text-[#0066FF]'
-                                                        : 'bg-slate-100 text-slate-500'
+                                                        ? 'border-[#0066FF]/30 bg-white text-slate-900 shadow-[0_1px_2px_rgba(0,102,255,0.06)]'
+                                                        : 'border-[rgba(0,0,0,0.08)] bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/80'
+                                                } ${
+                                                    submitting
+                                                        ? 'pointer-events-none opacity-60'
+                                                        : ''
                                                 }`}
-                                                aria-hidden="true"
                                             >
-                                                {option.icon}
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    disabled={submitting}
+                                                    onChange={(event) =>
+                                                        toggleAmenity(
+                                                            amenity,
+                                                            event.target.checked,
+                                                        )
+                                                    }
+                                                    className="size-4 shrink-0 accent-[#0066FF]"
+                                                />
+                                                <span
+                                                    className={`inline-grid size-7 shrink-0 place-items-center rounded-lg ${
+                                                        checked
+                                                            ? 'bg-[#0066FF]/10 text-[#0066FF]'
+                                                            : 'bg-slate-100 text-slate-500'
+                                                    }`}
+                                                    aria-hidden="true"
+                                                >
+                                                    <AmenityGlyph
+                                                        icon={amenity.icon}
+                                                        className="size-4"
+                                                    />
+                                                </span>
+                                                <span className="truncate font-medium">
+                                                    {amenity.name}
+                                                </span>
+                                            </label>
+                                        )
+                                    })}
+                                </div>
+                            )}
+
+                            {legacyAmenities.length > 0 && (
+                                <div className="mt-4 border-t border-[rgba(0,0,0,0.06)] pt-3">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                        Existing labels
+                                    </p>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {legacyAmenities.map((amenity) => (
+                                            <span
+                                                key={amenity}
+                                                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-2.5 pr-1 text-xs text-slate-600"
+                                            >
+                                                {amenity}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        removeLegacyAmenity(amenity)
+                                                    }
+                                                    disabled={submitting}
+                                                    aria-label={`Remove ${amenity}`}
+                                                    className={`inline-grid size-5 place-items-center rounded-full text-slate-400 transition hover:bg-white hover:text-rose-600 disabled:opacity-40 ${focusRing}`}
+                                                >
+                                                    <X className="size-3" aria-hidden="true" />
+                                                </button>
                                             </span>
-                                            <span className="font-medium">
-                                                {option.value}
-                                            </span>
-                                        </label>
-                                    )
-                                })}
-                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             {fieldErrors.amenities && (
                                 <p className="mt-1.5 text-xs text-rose-600">
                                     {fieldErrors.amenities}

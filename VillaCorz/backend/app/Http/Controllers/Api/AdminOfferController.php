@@ -25,11 +25,22 @@ class AdminOfferController extends Controller
         $end = now()->endOfDay();
 
         $services = Service::query()
-            ->with('images')
+            ->with(['images', 'catalogAmenities'])
             ->withAvg('reviews as rating_average', 'rating')
             ->withCount(['reviews as reviews_count'])
             ->latest()
             ->get();
+
+        $services->each(function (Service $service): void {
+            $service->loadMissing('catalogAmenities');
+            $service->setAttribute('amenity_items', $service->catalogAmenities->map(
+                fn ($amenity): array => [
+                    'id' => $amenity->id,
+                    'name' => $amenity->name,
+                    'icon' => $amenity->icon,
+                ],
+            )->all());
+        });
 
         return response()->json([
             'success' => true,

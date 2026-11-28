@@ -13,6 +13,7 @@ import Dashboard from './assets/components/pages/Dashboard'
 import { trackPageView } from './services/dashboardService'
 import Reports from './assets/components/pages/Reports'
 import HomePage from './assets/components/pages/HomePage'
+import HomeFooter from './assets/components/pages/HomeFooter'
 import AboutUs from './assets/components/pages/AboutUs'
 import Testimonials from './assets/components/pages/Testimonials'
 import FAQ from './assets/components/pages/FAQ'
@@ -278,6 +279,7 @@ function AppRoutes() {
                             <Testimonials />
                             <FAQ />
                             <Contact />
+                            <HomeFooter />
                         </>
                     }
                 />

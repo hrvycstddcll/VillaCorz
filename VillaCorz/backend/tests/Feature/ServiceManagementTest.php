@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Amenity;
 use App\Models\Service;
 use App\Models\ServiceImage;
 use App\Models\ServiceReview;
@@ -113,6 +114,61 @@ class ServiceManagementTest extends TestCase
         $this->assertDatabaseHas('services', [
             'name' => 'Sunset Cruise',
             'created_by' => $admin->id,
+        ]);
+    }
+
+    public function test_amenity_ids_are_synced_and_returned(): void
+    {
+        $admin = $this->makeUser('admin');
+        $speakers = Amenity::create(['name' => 'Speakers', 'icon' => 'speaker']);
+        $mic = Amenity::create(['name' => 'Karaoke', 'icon' => 'mic']);
+
+        $create = $this->actingAs($admin)->postJson('/api/services', [
+            'name' => 'Amenity Room',
+            'description' => 'A room with catalog amenities.',
+            'price' => 4000,
+            'status' => 'active',
+            'amenities_present' => true,
+            'amenities' => ['Speakers', 'Karaoke'],
+            'amenity_ids' => [$speakers->id, $mic->id],
+        ]);
+
+        $create
+            ->assertCreated()
+            ->assertJsonPath('data.amenity_items.0.name', 'Speakers')
+            ->assertJsonPath('data.amenity_items.1.name', 'Karaoke');
+
+        $serviceId = $create->json('data.id');
+
+        $this->assertDatabaseHas('service_amenity', [
+            'service_id' => $serviceId,
+            'amenity_id' => $speakers->id,
+            'sort_order' => 0,
+        ]);
+        $this->assertDatabaseHas('service_amenity', [
+            'service_id' => $serviceId,
+            'amenity_id' => $mic->id,
+            'sort_order' => 1,
+        ]);
+
+        $this->actingAs($admin)->putJson("/api/services/{$serviceId}", [
+            'name' => 'Amenity Room',
+            'description' => 'A room with catalog amenities.',
+            'price' => 4000,
+            'status' => 'active',
+            'amenities_present' => true,
+            'amenities' => ['Karaoke'],
+            'amenity_ids' => [$mic->id],
+        ])->assertOk();
+
+        $this->assertDatabaseMissing('service_amenity', [
+            'service_id' => $serviceId,
+            'amenity_id' => $speakers->id,
+        ]);
+        $this->assertDatabaseHas('service_amenity', [
+            'service_id' => $serviceId,
+            'amenity_id' => $mic->id,
+            'sort_order' => 0,
         ]);
     }
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AdminAssistantController;
 use App\Http\Controllers\Api\AdminBackupController;
 use App\Http\Controllers\Api\AdminOfferController;
 use App\Http\Controllers\Api\AdminReportController;
+use App\Http\Controllers\Api\AmenityController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BookingController;
@@ -112,6 +113,11 @@ Route::post('/page-views', [DashboardController::class, 'trackPageView'])
 // Admin-only service management
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/system/status', SystemStatusController::class);
+
+    Route::get('/admin/amenities', [AmenityController::class, 'index']);
+    Route::post('/admin/amenities', [AmenityController::class, 'store']);
+    Route::put('/admin/amenities/{amenity}', [AmenityController::class, 'update']);
+    Route::delete('/admin/amenities/{amenity}', [AmenityController::class, 'destroy']);
 
     Route::get('/activity-logs/summary', [ActivityLogController::class, 'summary']);
     Route::get('/activity-logs/export', [ActivityLogController::class, 'export']);
