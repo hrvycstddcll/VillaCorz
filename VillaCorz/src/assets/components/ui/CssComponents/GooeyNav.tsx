@@ -485,6 +485,7 @@ const GooeyNav = ({
     const scheduleClose = () => {
         clearCloseTimer()
         if (controlledDropdown) {
+            hoverOpenedRef.current = false
             onDropdownLeave?.()
             return
         }
@@ -1206,12 +1207,13 @@ const GooeyNav = ({
                                     aria-expanded={open}
                                     aria-controls={controlsId}
                                     onClick={(event) => {
-                                        if (hoverOpenedRef.current) {
+                                        if (controlledDropdown) {
                                             hoverOpenedRef.current = false
+                                            onDropdownToggle?.(index, !open)
                                             return
                                         }
-                                        if (controlledDropdown) {
-                                            onDropdownToggle?.(index, !open)
+                                        if (hoverOpenedRef.current) {
+                                            hoverOpenedRef.current = false
                                             return
                                         }
                                         if (open && event.detail > 0) {

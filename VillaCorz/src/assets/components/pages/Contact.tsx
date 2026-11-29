@@ -774,58 +774,62 @@ const Contact = () => {
 
                         <div className="contact-details">
 
-                            <PixelCard
-                                data-animate="contact"
-                                className="contact-row"
-                                theme="light"
-                                variant="blue"
-                                radius={12}
-                            >
-                                <span className="contact-row__index">
-                                    01
-                                </span>
+                            <div data-animate="contact">
+                                <PixelCard
+                                    noFocus
+                                    className="contact-row"
+                                    theme="light"
+                                    variant="blue"
+                                    radius={12}
+                                >
+                                    <span className="contact-row__index">
+                                        01
+                                    </span>
 
-                                <div className="contact-row__body">
-                                    <p className="contact-row__label">
-                                        Visit
-                                    </p>
+                                    <div className="contact-row__body">
+                                        <p className="contact-row__label">
+                                            Visit
+                                        </p>
 
-                                    <p className="contact-row__value">
-                                        Matabungkay, Lian, Batangas
-                                    </p>
-                                </div>
+                                        <p className="contact-row__value">
+                                            Matabungkay, Lian, Batangas
+                                        </p>
+                                    </div>
 
-                                <MapPin className="contact-row__icon" />
-                            </PixelCard>
+                                    <MapPin className="contact-row__icon" />
+                                </PixelCard>
+                            </div>
 
-                            <PixelCard
-                                data-animate="contact"
-                                className="contact-row"
-                                theme="light"
-                                variant="blue"
-                                radius={12}
-                            >
-                                <span className="contact-row__index">
-                                    02
-                                </span>
+                            <div data-animate="contact">
+                                <PixelCard
+                                    noFocus
+                                    className="contact-row"
+                                    theme="light"
+                                    variant="blue"
+                                    radius={12}
+                                >
+                                    <span className="contact-row__index">
+                                        02
+                                    </span>
 
-                                <div className="contact-row__body">
-                                    <p className="contact-row__label">
-                                        Write
-                                    </p>
+                                    <div className="contact-row__body">
+                                        <p className="contact-row__label">
+                                            Write
+                                        </p>
 
-                                    <p className="contact-row__value">
-                                        Send us a message
-                                    </p>
+                                        <p className="contact-row__value">
+                                            Send us a message
+                                        </p>
 
-                                    <p className="contact-row__description">
-                                        We'll reply to the email address
-                                        you provide.
-                                    </p>
-                                </div>
+                                        <p className="contact-row__description">
+                                            We'll reply to the email address
+                                            you provide.
+                                        </p>
+                                    </div>
 
-                                <Mail className="contact-row__icon" />
-                            </PixelCard>
+                                    <Mail className="contact-row__icon" />
+                                </PixelCard>
+                            </div>
 
                             <blockquote
                                 data-animate="contact"
@@ -983,12 +987,6 @@ const Contact = () => {
                         </div>
                     </div>
                 </div>
-
-                <footer className="contact-footer">
-                    <span>VillaCorz Beach House</span>
-                    <span className="contact-footer__line" />
-                    <span>Matabungkay · Lian · Batangas</span>
-                </footer>
             </div>
         </section>
     )

@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Mail\ContactMessage;
+use App\Models\ContactSubmission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 class ContactMessageTest extends TestCase
@@ -40,6 +42,9 @@ class ContactMessageTest extends TestCase
             'email' => 'taylor@example.com',
             'message' => 'I have a question about booking.',
         ]);
+        $this->assertNotNull(
+            ContactSubmission::query()->where('email', 'taylor@example.com')->firstOrFail()->mailed_at,
+        );
     }
 
     public function test_contact_message_requires_valid_fields(): void
@@ -72,5 +77,31 @@ class ContactMessageTest extends TestCase
 
         $response->assertServiceUnavailable();
         Mail::assertNothingSent();
+    }
+
+    public function test_contact_message_is_stored_when_email_delivery_fails(): void
+    {
+        config(['services.contact.recipient' => 'contact@example.com']);
+        Mail::shouldReceive('to')
+            ->once()
+            ->with('contact@example.com')
+            ->andThrow(new RuntimeException('Mail failed'));
+
+        $response = $this->postJson('/api/contact', [
+            'name' => 'Taylor Guest',
+            'email' => 'taylor@example.com',
+            'message' => 'I have a question about booking.',
+        ]);
+
+        $response->assertStatus(502)
+            ->assertJsonPath(
+                'message',
+                'Your message was received, but email delivery failed. Please try again later.',
+            );
+
+        $submission = ContactSubmission::query()
+            ->where('email', 'taylor@example.com')
+            ->firstOrFail();
+        $this->assertNull($submission->mailed_at);
     }
 }

@@ -37,7 +37,10 @@ describe('HomeFooter', () => {
             'href',
             '/#about',
         )
-        expect(within(footer).getByRole('link', { name: /my bookings/i })).toBeInTheDocument()
+        expect(within(footer).getByRole('link', { name: /my bookings/i })).toHaveAttribute(
+            'href',
+            '/bookings',
+        )
         expect(within(footer).queryByText('Admin')).not.toBeInTheDocument()
     })
 
@@ -54,7 +57,7 @@ describe('HomeFooter', () => {
         expect(within(footer).getByText('Admin')).toBeInTheDocument()
         expect(within(footer).getByRole('link', { name: /manage offers/i })).toHaveAttribute(
             'href',
-            '/admin/offers',
+            '/manageOffers',
         )
     })
 

@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { useAuth } from '../../../services/useAuth'
@@ -14,14 +15,22 @@ const publicLinks = [
 
 const bookingLinks = [
     { label: 'Browse services', href: '/services' },
-    { label: 'My bookings', href: '/my-bookings' },
+    { label: 'My bookings', href: '/bookings' },
 ]
 
 const adminLinks = [
     { label: 'Dashboard', href: '/dashboard' },
-    { label: 'Manage offers', href: '/admin/offers' },
+    { label: 'Manage offers', href: '/manageOffers' },
     { label: 'Reports', href: '/reports' },
 ]
+
+const isPlainClick = (event: MouseEvent<HTMLAnchorElement>) =>
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
 
 const HomeFooter = () => {
     const location = useLocation()
@@ -54,6 +63,7 @@ const HomeFooter = () => {
             <Link
                 to={href}
                 onClick={(event) => {
+                    if (!isPlainClick(event)) return
                     event.preventDefault()
                     goTo(href)
                 }}
@@ -69,7 +79,7 @@ const HomeFooter = () => {
     )
 
     return (
-        <footer className="relative isolate overflow-hidden bg-[#050814] pb-[calc(var(--services-footer-height,0px)+2rem)] text-white">
+        <footer className="relative isolate overflow-hidden bg-[#050814] pb-[calc(var(--services-footer-height,0px)+7rem)] text-white">
             <div
                 className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-[#006dfc]/20 blur-3xl"
                 aria-hidden="true"
@@ -85,6 +95,7 @@ const HomeFooter = () => {
                         <Link
                             to="/#home"
                             onClick={(event) => {
+                                if (!isPlainClick(event)) return
                                 event.preventDefault()
                                 goTo('/#home')
                             }}
@@ -156,7 +167,12 @@ const HomeFooter = () => {
                     <p>&copy; {new Date().getFullYear()} VillaCorz Beach House. All rights reserved.</p>
                     <button
                         type="button"
-                        onClick={() => scrollToTop()}
+                        onClick={() => {
+                            if (location.hash) {
+                                navigate(location.pathname, { replace: true })
+                            }
+                            scrollToTop()
+                        }}
                         className="inline-flex items-center gap-2 self-start font-medium uppercase tracking-[0.18em] text-white/60 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050814]"
                     >
                         Back to top

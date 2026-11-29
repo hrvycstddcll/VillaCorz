@@ -12,7 +12,7 @@
        sky away from the heading on wide screens. */
     min-height: calc(100vw * 2048 / 1152);
     margin-top: -5rem;
-    padding: 5rem 0 4rem;
+    padding: 5rem 0 calc(4rem + var(--services-footer-height, 0px));
     color: #fff;
     font-family: var(--font-jakarta, "Plus Jakarta Sans", sans-serif);
 }
@@ -727,11 +727,11 @@
 }
 
 .contact-form__feedback--error {
-    color: #fecaca;
+    color: #b42318;
 }
 
 .contact-form__feedback--success {
-    color: #bbf7d0;
+    color: #067647;
 }
 
 .contact-form__submit {
@@ -851,7 +851,7 @@
 @media (min-width: 768px) {
     .contact-section {
         margin-top: -6rem;
-        padding: 6rem 0 5rem;
+        padding: 6rem 0 calc(5rem + var(--services-footer-height, 0px));
     }
 
     .contact-footer::before {
