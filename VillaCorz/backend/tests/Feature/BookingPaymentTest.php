@@ -1160,6 +1160,33 @@ class BookingPaymentTest extends TestCase
         $this->assertSame('confirmed', $booking->fresh()->status);
     }
 
+    public function test_public_payment_status_requires_valid_access_token(): void
+    {
+        $user = User::factory()->create();
+        $payment = $this->createBooking($user);
+        $token = \App\Support\PaymentAccessToken::make($payment->fresh('booking'));
+
+        $this->getJson("/api/payments/{$payment->booking->reference}/public-status?access_token={$token}")
+            ->assertOk()
+            ->assertJsonPath('data.booking_reference', $payment->booking->reference)
+            ->assertJsonPath('data.booking.contact.email', 'guest@example.com');
+
+        $this->getJson("/api/payments/{$payment->booking->reference}/public-status?access_token=bad-token")
+            ->assertForbidden();
+    }
+
+    public function test_demo_payment_return_url_gets_access_token(): void
+    {
+        $user = User::factory()->create();
+        $payment = $this->createBooking($user);
+        $token = $this->phoneToken($payment);
+        $returnUrl = (string) config('app.frontend_url').'/payment/'.$payment->booking->reference;
+
+        $response = $this->get("/pay/{$token}?return_url=".urlencode($returnUrl));
+        $response->assertOk();
+        $response->assertSee('access_token=', false);
+    }
+
     private function createBooking(User $user, ?Service $service = null): Payment
     {
         $service ??= $this->makeRoomService();

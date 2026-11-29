@@ -52,6 +52,7 @@ describe('payment confirmation UI', () => {
 
         expect(link).toHaveAttribute('href', expectedUrl.toString())
         expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     })
 
 

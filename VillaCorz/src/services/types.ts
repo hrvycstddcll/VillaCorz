@@ -349,6 +349,7 @@ export type PaymentStatus = {
     paid_at: string | null
     is_expired: boolean
     email_sent: boolean
+    is_cancelled?: boolean
 }
 
 export type PaymentConfirmationResult = PaymentStatus & {
@@ -356,6 +357,30 @@ export type PaymentConfirmationResult = PaymentStatus & {
     expired: boolean
     already_paid: boolean
     message: string | null
+}
+
+export type PublicPaymentBooking = {
+    reference: string
+    status: BookingStatus
+    check_in: string
+    check_out: string
+    paid_days: number
+    nights: number
+    total: string
+    contact: {
+        name: string
+        email: string
+        phone: string | null
+    }
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+    }>
+}
+
+export type PaymentPublicStatus = PaymentStatus & {
+    booking: PublicPaymentBooking | null
 }
 
 export type ActivityLogUser = {

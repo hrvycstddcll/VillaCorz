@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Services\PaymentConfirmationService;
+use App\Support\PaymentAccessToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,16 +13,12 @@ class PaymentController extends Controller
 {
     public function status(Request $request, string $reference): JsonResponse
     {
-        $payment = Payment::query()
-            ->where('reference', $reference)
-            ->with('booking')
-            ->firstOrFail();
-
+        $payment = $this->findPaymentByAnyReference($reference);
         $this->authorizeOwner($request, $payment);
 
         if ($payment->isExpired()) {
             $payment->markExpired();
-            $payment->load('booking');
+            $payment->load('booking.rooms');
         }
 
         return response()->json([
@@ -30,16 +27,30 @@ class PaymentController extends Controller
         ]);
     }
 
+    public function publicStatus(Request $request, string $reference): JsonResponse
+    {
+        $payment = $this->findPaymentByAnyReference($reference);
+        $token = $request->query('access_token');
+
+        abort_unless(PaymentAccessToken::validForPayment($payment, is_string($token) ? $token : null), 403, 'Invalid or expired payment link.');
+
+        if ($payment->isExpired()) {
+            $payment->markExpired();
+            $payment->load('booking.rooms');
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->publicPayload($payment),
+        ]);
+    }
+
     public function confirm(
         Request $request,
         string $reference,
         PaymentConfirmationService $confirmation,
     ): JsonResponse {
-        $payment = Payment::query()
-            ->where('reference', $reference)
-            ->with('booking')
-            ->firstOrFail();
-
+        $payment = $this->findPaymentByAnyReference($reference);
         $this->authorizeOwner($request, $payment);
 
         $result = $confirmation->confirm(
@@ -59,6 +70,23 @@ class PaymentController extends Controller
                 'message' => $result['message'],
             ],
         ]);
+    }
+
+    private function findPayment(string $reference): Payment
+    {
+        return Payment::query()
+            ->where('reference', $reference)
+            ->with('booking.rooms')
+            ->firstOrFail();
+    }
+
+    private function findPaymentByAnyReference(string $reference): Payment
+    {
+        return Payment::query()
+            ->where('reference', $reference)
+            ->orWhereHas('booking', fn ($query) => $query->where('reference', $reference))
+            ->with('booking.rooms')
+            ->firstOrFail();
     }
 
     private function authorizeOwner(Request $request, Payment $payment): void
@@ -92,6 +120,51 @@ class PaymentController extends Controller
             'is_expired' => $payment->isExpired(),
             'is_cancelled' => $payment->status === 'cancelled',
             'email_sent' => $payment->booking?->confirmation_email_sent_at !== null,
+        ];
+    }
+
+    /**
+     * Limited payload for the QR return flow. Requires a valid access token.
+     *
+     * @return array<string, mixed>
+     */
+    private function publicPayload(Payment $payment): array
+    {
+        $booking = $payment->booking;
+
+        return [
+            'reference' => $payment->reference,
+            'booking_reference' => $booking?->reference,
+            'status' => $payment->status,
+            'booking_status' => $booking?->status,
+            'amount' => (string) $payment->amount,
+            'currency' => $payment->currency,
+            'method' => $payment->method,
+            'qr_url' => $payment->publicQrUrl(),
+            'qr_expires_at' => $payment->qr_expires_at?->toIso8601String(),
+            'paid_at' => $payment->paid_at?->toIso8601String(),
+            'is_expired' => $payment->isExpired(),
+            'is_cancelled' => $payment->status === 'cancelled',
+            'email_sent' => $booking?->confirmation_email_sent_at !== null,
+            'booking' => $booking ? [
+                'reference' => $booking->reference,
+                'status' => $booking->status,
+                'check_in' => $booking->check_in?->toIso8601String(),
+                'check_out' => $booking->check_out?->toIso8601String(),
+                'paid_days' => (int) ($booking->paid_days ?? $booking->nights ?? 1),
+                'nights' => (int) ($booking->paid_days ?? $booking->nights ?? 1),
+                'total' => (string) $booking->total,
+                'contact' => [
+                    'name' => $booking->contact_name,
+                    'email' => $booking->contact_email,
+                    'phone' => $booking->contact_phone,
+                ],
+                'rooms' => $booking->rooms->map(fn ($room) => [
+                    'name' => $room->service_name,
+                    'adults' => $room->adults,
+                    'kids' => $room->kids,
+                ])->values(),
+            ] : null,
         ];
     }
 }

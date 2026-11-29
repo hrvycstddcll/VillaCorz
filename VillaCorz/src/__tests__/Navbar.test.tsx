@@ -33,27 +33,26 @@ vi.mock('../assets/components/ui/CssComponents/GooeyNav', () => ({
         dropdownOpenIndex,
         onDropdownHover,
         onDropdownToggle,
-    }: MockGooeyNavProps) => (
+        onNavigate,
+    }: MockGooeyNavProps & { onNavigate?: (href: string) => void }) => (
         <div>
             {items.map((item, index) => (
                 <li key={item.label} data-gooey-index={index}>
-                    <button
-                        type="button"
-                        data-testid={`nav-trigger-${index}`}
-                        onMouseEnter={() => {
-                            if (item.children) onDropdownHover?.(index)
-                        }}
-                        onClick={() => {
-                            if (item.children) {
-                                onDropdownToggle?.(
-                                    index,
-                                    dropdownOpenIndex !== index,
-                                )
-                            }
-                        }}
-                    >
-                        {item.label}
-                    </button>
+                    {item.children ? (
+                        <>
+                            <a href={item.href} data-testid={`nav-link-${index}`} onClick={(e) => { e.preventDefault(); onNavigate?.(item.href) }}>{item.label}</a>
+                            <button
+                                type="button"
+                                aria-haspopup="menu"
+                                aria-expanded={dropdownOpenIndex === index}
+                                data-testid={`nav-trigger-${index}`}
+                                onMouseEnter={() => onDropdownHover?.(index)}
+                                onClick={() => onDropdownToggle?.(index, dropdownOpenIndex !== index)}
+                            >▾</button>
+                        </>
+                    ) : (
+                        <a href={item.href} data-testid={`nav-link-${index}`}>{item.label}</a>
+                    )}
                 </li>
             ))}
         </div>
@@ -95,7 +94,7 @@ const mockPanelGeometry = (
     )
 
     Object.entries(triggerRects).forEach(([index, { left, width }]) => {
-        const trigger = screen.getByTestId(`nav-trigger-${index}`)
+        const trigger = screen.queryByTestId(`nav-link-${index}`) ?? screen.getByTestId(`nav-trigger-${index}`)
         vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(
             mockRect(left, width),
         )
@@ -123,7 +122,7 @@ describe('Navbar dropdowns', () => {
             </MemoryRouter>,
         )
 
-        fireEvent.click(screen.getByTestId('nav-trigger-1'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
 
         expect(desktopPanel()).toHaveAttribute('aria-hidden', 'false')
         expect(within(desktopPanel()).getByText('Services')).toBeInTheDocument()
@@ -131,7 +130,7 @@ describe('Navbar dropdowns', () => {
         expect(within(desktopPanel()).getByText('My bookings')).toBeInTheDocument()
         expect(within(desktopPanel()).queryByText('About us')).not.toBeInTheDocument()
 
-        fireEvent.click(screen.getByTestId('nav-trigger-2'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-2'))
 
         expect(within(desktopPanel()).getByText('Explore')).toBeInTheDocument()
         expect(within(desktopPanel()).getByText('About us')).toBeInTheDocument()
@@ -147,7 +146,7 @@ describe('Navbar dropdowns', () => {
             </MemoryRouter>,
         )
 
-        fireEvent.click(screen.getByTestId('nav-trigger-4'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-4'))
 
         expect(within(desktopPanel()).getByText('Admin')).toBeInTheDocument()
         expect(within(desktopPanel()).getByText('Dashboard')).toBeInTheDocument()
@@ -166,10 +165,10 @@ describe('Navbar dropdowns', () => {
             2: { left: 400, width: 120 },
         })
 
-        fireEvent.click(screen.getByTestId('nav-trigger-1'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
         expect(desktopPanel().style.left).toBe('150px')
 
-        fireEvent.click(screen.getByTestId('nav-trigger-2'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-2'))
         expect(desktopPanel().style.left).toBe('300px')
     })
 
@@ -183,7 +182,7 @@ describe('Navbar dropdowns', () => {
         )
         mockPanelGeometry({ 4: { left: 528, width: 80 } })
 
-        fireEvent.click(screen.getByTestId('nav-trigger-4'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-4'))
 
         expect(desktopPanel().style.left).toBe('428px')
     })
@@ -196,12 +195,11 @@ describe('Navbar dropdowns', () => {
         )
         mockPanelGeometry({ 1: { left: 250, width: 80 } })
 
-        fireEvent.click(screen.getByTestId('nav-trigger-1'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
         expect(desktopPanel().style.left).toBe('150px')
 
-        vi.mocked(
-            screen.getByTestId('nav-trigger-1').getBoundingClientRect,
-        ).mockReturnValue(mockRect(900, 80))
+        const trigger = screen.queryByTestId('nav-link-1') ?? screen.getByTestId('nav-trigger-1')
+        vi.mocked(trigger.getBoundingClientRect).mockReturnValue(mockRect(900, 80))
         window.dispatchEvent(new Event('resize'))
 
         await waitFor(() => expect(desktopPanel().style.left).toBe('564px'))
@@ -215,7 +213,7 @@ describe('Navbar dropdowns', () => {
         )
         mockPanelGeometry({ 1: { left: -100, width: 80 } })
 
-        fireEvent.click(screen.getByTestId('nav-trigger-1'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
 
         expect(desktopPanel().style.left).toBe('-92px')
     })
@@ -231,25 +229,38 @@ describe('Navbar dropdowns', () => {
             2: { left: 400, width: 80 },
         })
 
-        const servicesTrigger = screen.getByTestId('nav-trigger-1')
-        fireEvent.click(servicesTrigger)
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
         expect(
             within(desktopPanel()).getByText('Browse services'),
         ).toBeInTheDocument()
         expect(desktopPanel().style.left).toBe('150px')
 
-        fireEvent.click(servicesTrigger)
+        fireEvent.pointerDown(document.body)
         expect(desktopPanel()).toHaveAttribute('aria-hidden', 'true')
         expect(
             within(desktopPanel()).getByText('Browse services'),
         ).toBeInTheDocument()
         expect(desktopPanel().style.left).toBe('150px')
 
-        fireEvent.click(screen.getByTestId('nav-trigger-2'))
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-2'))
         expect(within(desktopPanel()).getByText('About us')).toBeInTheDocument()
         expect(
             within(desktopPanel()).queryByText('Browse services'),
         ).not.toBeInTheDocument()
         expect(desktopPanel().style.left).toBe('300px')
+    })
+
+    it('navigates when a dropdown label is clicked', () => {
+        render(
+            <MemoryRouter initialEntries={['/']}>
+                <Navbar />
+            </MemoryRouter>,
+        )
+
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-1'))
+        expect(within(desktopPanel()).getByText('Browse services')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('nav-link-1'))
+        expect(desktopPanel()).toHaveAttribute('aria-hidden', 'true')
     })
 })

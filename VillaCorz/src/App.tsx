@@ -173,7 +173,7 @@ function SiteLayout() {
         void trackPageView(pathname).catch(() => {})
     }, [pathname])
 
-    const hidePaymentChrome = pathname.startsWith('/payment')
+    const hidePaymentChrome = /^\/payment\/[^/]+/.test(pathname)
     const hideNavbar =
         pathname === '/auth' ||
         pathname === '/account/settings' ||
@@ -255,6 +255,9 @@ function AppRoutes() {
 
                 <Route path="/services" element={<Services />} />
                 <Route path="/forgot-password" element={<PasswordRecovery />} />
+                <Route path="/payment" element={<Navigate to="/services" replace />} />
+                <Route path="/payment/:reference" element={<Payment />} />
+
                 <Route element={<AuthenticatedRoute />}>
                     <Route
                         path="/reservation"
@@ -262,8 +265,6 @@ function AppRoutes() {
                     />
                     <Route path="/bookings" element={<MyBookings />} />
                     <Route path="/settings" element={<SettingsHub />} />
-                    <Route path="/payment" element={<Navigate to="/services" replace />} />
-                    <Route path="/payment/:reference" element={<Payment />} />
                     <Route path="/account/settings" element={<AccountSettings />} />
                 </Route>
                 <Route path="/home" element={<Navigate to="/" replace />} />

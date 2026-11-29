@@ -317,7 +317,7 @@ const Navbar = () => {
 
         const index = openDropdownIndex
         const trigger = host.querySelector<HTMLElement>(
-            `[data-gooey-index="${index}"] > button`,
+            `[data-gooey-index="${index}"] a, [data-gooey-index="${index}"] > button`,
         )
         if (!trigger) return
 
@@ -605,11 +605,8 @@ const Navbar = () => {
                                     onDropdownHover={openDropdown}
                                     onDropdownLeave={scheduleMenuClose}
                                     onDropdownToggle={(index, open) => {
-                                        if (open) {
-                                            openDropdown(index)
-                                        } else {
-                                            closeDropdown()
-                                        }
+                                        if (open) openDropdown(index)
+                                        else closeDropdown()
                                     }}
                                     onDropdownDismiss={closeDropdown}
                                 />

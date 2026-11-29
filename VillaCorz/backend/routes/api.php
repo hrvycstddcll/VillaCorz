@@ -87,6 +87,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:10,1');
 });
 
+Route::get('/payments/{reference}/public-status', [PaymentController::class, 'publicStatus'])
+    ->middleware('throttle:30,1');
+
 // Public service routes
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/services/availability', [AvailabilityController::class, 'range'])

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Services\PaymentConfirmationService;
+use App\Support\PaymentAccessToken;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ class DemoPaymentController extends Controller
         return view('pay.show', [
             'payment' => $payment,
             'booking' => $payment->booking,
-            'returnUrl' => $this->safeReturnUrl(request()->query('return_url'))
+            'returnUrl' => $this->resolvedReturnUrl($payment, request()->query('return_url'))
                 ?: (string) config('app.frontend_url'),
         ]);
     }
@@ -35,7 +36,7 @@ class DemoPaymentController extends Controller
 
         $result = $confirmation->confirm($payment, 'phone', $idempotencyKey, $request);
 
-        $returnUrl = $this->safeReturnUrl($request->input('return_url'));
+        $returnUrl = $this->resolvedReturnUrl($payment, $request->input('return_url'));
         $redirect = $returnUrl
             ? redirect()->to($returnUrl)
             : redirect()->route('pay.show', ['token' => $token]);
@@ -48,6 +49,40 @@ class DemoPaymentController extends Controller
         }
 
         return $redirect;
+    }
+
+    private function resolvedReturnUrl(Payment $payment, mixed $returnUrl): ?string
+    {
+        $safeUrl = $this->safeReturnUrl($returnUrl);
+        if ($safeUrl === null) {
+            return null;
+        }
+
+        $parts = parse_url($safeUrl);
+        if (! is_array($parts)) {
+            return null;
+        }
+
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        $query['access_token'] = PaymentAccessToken::make($payment);
+
+        $path = (string) ($parts['path'] ?? '/');
+        $queryString = http_build_query($query);
+        $fragment = isset($parts['fragment']) ? '#'.$parts['fragment'] : '';
+
+        return $this->origin($parts).$path.($queryString !== '' ? '?'.$queryString : '').$fragment;
+    }
+
+    /**
+     * @param  array<string, mixed>  $parts
+     */
+    private function origin(array $parts): string
+    {
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+        $host = (string) ($parts['host'] ?? '');
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+
+        return $scheme.'://'.$host.$port;
     }
 
     private function safeReturnUrl(mixed $returnUrl): ?string

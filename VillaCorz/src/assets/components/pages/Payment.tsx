@@ -1,160 +1,225 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import { cancelBooking, getBooking } from '../../../services/bookingService'
-import { getPaymentStatus } from '../../../services/paymentService'
+import { getPaymentStatus, getPublicPaymentStatus } from '../../../services/paymentService'
 import type { Booking } from '../../../services/types'
+import { useAuth } from '../../../services/useAuth'
 import StateModal from '../ui/ModalComponents/StateModal'
 import PaymentSuccessView from './PaymentSuccessView'
 
 const POLL_INTERVAL_MS = 2500
 
+type PaymentViewModel = {
+    status: 'pending' | 'success' | 'expired' | 'cancelled'
+    guestName: string
+    email: string
+    phoneNumber: string
+    bookingId: string
+    qrValue: string
+    checkIn: string
+    checkOut: string
+    paidDays?: number
+    nights?: number
+    rooms: Array<{ name: string; adults: number; kids: number }>
+    total: number
+    canCancel: boolean
+}
+
+const bookingToView = (booking: Booking): PaymentViewModel | null => {
+    const payment = booking.payment
+    if (!payment) return null
+
+    return {
+        status:
+            payment.status === 'paid'
+                ? 'success'
+                : payment.status === 'cancelled' || booking.status === 'cancelled'
+                  ? 'cancelled'
+                  : payment.status === 'expired' || payment.is_expired
+                    ? 'expired'
+                    : 'pending',
+        guestName: booking.contact.name,
+        email: booking.contact.email,
+        phoneNumber: booking.contact.phone ?? '',
+        bookingId: booking.reference,
+        qrValue: payment.qr_url,
+        checkIn: booking.check_in,
+        checkOut: booking.check_out,
+        paidDays: booking.paid_days,
+        nights: booking.nights,
+        rooms: booking.rooms.map((room) => ({
+            name: room.name,
+            adults: room.adults,
+            kids: room.kids,
+        })),
+        total: Number(booking.total),
+        canCancel: payment.status === 'pending' && !payment.is_expired,
+    }
+}
+
 const Payment = () => {
     const navigate = useNavigate()
+    const location = useLocation()
     const { reference } = useParams<{ reference: string }>()
+    const { user, loading: authLoading } = useAuth()
+    const accessToken = useMemo(
+        () => new URLSearchParams(location.search).get('access_token')?.trim() ?? '',
+        [location.search],
+    )
+
+    const [view, setView] = useState<PaymentViewModel | null>(null)
     const [booking, setBooking] = useState<Booking | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [cancelling, setCancelling] = useState(false)
 
-    const loadBooking = useCallback(async () => {
-        if (!reference) {
-            throw new Error('Missing booking reference.')
+    const applyPublicStatus = useCallback((data: {
+        reference: string
+        booking_reference: string | null
+        status: 'pending' | 'paid' | 'expired' | 'cancelled'
+        qr_url: string
+        paid_at: string | null
+        is_expired: boolean
+        booking: {
+            reference: string
+            status: Booking['status']
+            check_in: string
+            check_out: string
+            paid_days: number
+            nights: number
+            total: string
+            contact: { name: string; email: string; phone: string | null }
+            rooms: Array<{ name: string; adults: number; kids: number }>
+        } | null
+    }) => {
+        const bookingData = data.booking
+        if (!bookingData) return
+
+        setView({
+            status:
+                data.status === 'paid'
+                    ? 'success'
+                    : data.status === 'cancelled' || bookingData.status === 'cancelled'
+                      ? 'cancelled'
+                      : data.status === 'expired' || data.is_expired
+                        ? 'expired'
+                        : 'pending',
+            guestName: bookingData.contact.name,
+            email: bookingData.contact.email,
+            phoneNumber: bookingData.contact.phone ?? '',
+            bookingId: bookingData.reference,
+            qrValue: data.qr_url,
+            checkIn: bookingData.check_in,
+            checkOut: bookingData.check_out,
+            paidDays: bookingData.paid_days,
+            nights: bookingData.nights,
+            rooms: bookingData.rooms,
+            total: Number(bookingData.total),
+            canCancel: false,
+        })
+    }, [])
+
+    const load = useCallback(async () => {
+        if (!reference) throw new Error('Missing booking reference.')
+
+        if (accessToken) {
+            const { data } = await getPublicPaymentStatus(reference, accessToken)
+            applyPublicStatus(data.data)
+            return data.data
         }
 
         const response = await getBooking(reference)
         setBooking(response.data.data)
-
+        setView(bookingToView(response.data.data))
         return response.data.data
-    }, [reference])
+    }, [accessToken, applyPublicStatus, reference])
 
     useEffect(() => {
-        if (!reference) return
+        if (!reference || authLoading) return
+        if (!accessToken && !user) return
 
         let active = true
-
-        getBooking(reference)
-            .then((response) => {
+        void (async () => {
+            setLoading(true)
+            setError('')
+            try {
+                await load()
+            } catch (requestError: unknown) {
                 if (!active) return
-                setBooking(response.data.data)
-            })
-            .catch((requestError: unknown) => {
-                if (!active) return
-                setError(
-                    getApiErrorMessage(
-                        requestError,
-                        'Unable to load this booking.',
-                    ),
-                )
-            })
-            .finally(() => {
+                setError(getApiErrorMessage(requestError, 'Unable to load this booking.'))
+            } finally {
                 if (active) setLoading(false)
-            })
+            }
+        })()
 
         return () => {
             active = false
         }
-    }, [reference])
+    }, [accessToken, authLoading, load, reference, user])
 
-    const handleCancel = async () => {
-        if (!reference || !window.confirm('Cancel this booking? This cannot be undone.')) {
-            return
-        }
-
-        setCancelling(true)
-        setError('')
-
-        try {
-            await cancelBooking(reference)
-            navigate('/bookings', { replace: true })
-        } catch (requestError) {
-            setError(
-                getApiErrorMessage(
-                    requestError,
-                    'Unable to cancel this booking.',
-                ),
-            )
-        } finally {
-            setCancelling(false)
-        }
-    }
-
-    const paymentReference = booking?.payment?.reference
-    const paymentStatus = booking?.payment?.status
-    const paymentIsExpired = booking?.payment?.is_expired
-
+    const status = view?.status
     useEffect(() => {
-        if (
-            !paymentReference ||
-            paymentStatus === 'paid' ||
-            paymentStatus === 'expired' ||
-            paymentStatus === 'cancelled' ||
-            paymentIsExpired
-        ) {
+        if (!reference || !view || status === 'success' || status === 'expired' || status === 'cancelled') {
             return
         }
 
         let active = true
 
-        const applyStatus = (
-            status: 'pending' | 'paid' | 'expired' | 'cancelled',
-            paidAt: string | null,
-            isExpired: boolean,
-        ) => {
-            setBooking((current) => {
-                if (!current || !current.payment) return current
-
-                return {
-                    ...current,
-                    status:
-                        status === 'paid'
-                            ? 'confirmed'
-                            : status === 'expired'
-                              ? 'expired'
-                              : status === 'cancelled'
-                                ? 'cancelled'
-                                : current.status,
-                    confirmed_at:
-                        status === 'paid'
-                            ? paidAt
-                            : current.confirmed_at,
-                    payment: {
-                        ...current.payment,
-                        status,
-                        paid_at: paidAt,
-                        is_expired: isExpired,
-                    },
-                }
-            })
-        }
-
         const poll = async () => {
             try {
-                const { data } = await getPaymentStatus(paymentReference)
+                if (accessToken) {
+                    const { data } = await getPublicPaymentStatus(reference, accessToken)
+                    if (!active) return
+                    applyPublicStatus(data.data)
+                    return
+                }
 
+                const { data } = await getPaymentStatus(reference)
                 if (!active) return
-
-                applyStatus(
-                    data.data.status,
-                    data.data.paid_at,
-                    data.data.is_expired,
-                )
+                setBooking((current) => {
+                    if (!current || !current.payment) return current
+                    return {
+                        ...current,
+                        status:
+                            data.data.status === 'paid'
+                                ? 'confirmed'
+                                : data.data.status === 'expired'
+                                  ? 'expired'
+                                  : data.data.status === 'cancelled'
+                                    ? 'cancelled'
+                                    : current.status,
+                        confirmed_at:
+                            data.data.status === 'paid' ? data.data.paid_at : current.confirmed_at,
+                        payment: {
+                            ...current.payment,
+                            status: data.data.status,
+                            paid_at: data.data.paid_at,
+                            is_expired: data.data.is_expired,
+                        },
+                    }
+                })
+                setView((current) => current ? {
+                    ...current,
+                    status:
+                        data.data.status === 'paid'
+                            ? 'success'
+                            : data.data.status === 'cancelled'
+                              ? 'cancelled'
+                              : data.data.status === 'expired' || data.data.is_expired
+                                ? 'expired'
+                                : 'pending',
+                } : current)
             } catch {
-                // A transient network error should not stop the polling loop.
+                // Transient polling errors should not interrupt the page.
             }
         }
 
         void poll()
-        const timer = window.setInterval(() => {
-            void poll()
-        }, POLL_INTERVAL_MS)
-
+        const timer = window.setInterval(() => { void poll() }, POLL_INTERVAL_MS)
         const handleVisibility = () => {
-            if (document.visibilityState === 'visible') {
-                void poll()
-            }
+            if (document.visibilityState === 'visible') void poll()
         }
-
         document.addEventListener('visibilitychange', handleVisibility)
 
         return () => {
@@ -162,7 +227,7 @@ const Payment = () => {
             window.clearInterval(timer)
             document.removeEventListener('visibilitychange', handleVisibility)
         }
-    }, [paymentIsExpired, paymentReference, paymentStatus])
+    }, [accessToken, applyPublicStatus, reference, status, view])
 
     if (!reference) {
         return (
@@ -176,7 +241,7 @@ const Payment = () => {
         )
     }
 
-    if (loading) {
+    if (authLoading || (loading && (accessToken || !!user))) {
         return (
             <main className="grid min-h-dvh place-items-center bg-slate-50 px-4 py-8 font-poppins">
                 <p role="status" aria-live="polite" className="text-sm text-slate-600">
@@ -186,7 +251,21 @@ const Payment = () => {
         )
     }
 
-    if (!booking) {
+    if (!accessToken && !user) {
+        return (
+            <StateModal
+                state="empty"
+                title="Sign in to view this booking"
+                description="This payment link was opened in a new tab. Sign in to continue, or open the booking from the confirmation link you scanned."
+                primaryLabel="Sign in"
+                onPrimary={() => navigate('/auth?mode=login', { state: { from: { pathname: `/payment/${reference}`, search: location.search } } })}
+                secondaryLabel="Return to services"
+                onSecondary={() => navigate('/services')}
+            />
+        )
+    }
+
+    if (!view) {
         return (
             <StateModal
                 state="empty"
@@ -198,74 +277,59 @@ const Payment = () => {
         )
     }
 
-    const payment = booking.payment
+    const handleCancel = async () => {
+        if (!reference || !booking || !user || !window.confirm('Cancel this booking? This cannot be undone.')) {
+            return
+        }
 
-    if (!payment) {
-        return (
-            <StateModal
-                state="empty"
-                title="Payment record missing"
-                description="This booking does not have a payment record yet."
-                primaryLabel="Return to services"
-                onPrimary={() => navigate('/services')}
-            />
-        )
+        setCancelling(true)
+        setError('')
+        try {
+            await cancelBooking(reference)
+            navigate('/bookings', { replace: true })
+        } catch (requestError) {
+            setError(getApiErrorMessage(requestError, 'Unable to cancel this booking.'))
+        } finally {
+            setCancelling(false)
+        }
     }
-
-    const viewStatus =
-        payment.status === 'paid'
-            ? 'success'
-            : payment.status === 'cancelled' || booking.status === 'cancelled'
-              ? 'cancelled'
-              : payment.status === 'expired' || payment.is_expired
-                ? 'expired'
-                : 'pending'
 
     const handleRefresh = async () => {
         try {
             setError('')
-            await loadBooking()
+            await load()
         } catch (requestError) {
-            setError(
-                getApiErrorMessage(
-                    requestError,
-                    'Unable to refresh the payment status.',
-                ),
-            )
+            setError(getApiErrorMessage(requestError, 'Unable to refresh the payment status.'))
         }
     }
 
     return (
         <PaymentSuccessView
-            status={viewStatus}
-            guestName={booking.contact.name}
-            email={booking.contact.email}
-            phoneNumber={booking.contact.phone ?? ''}
-            bookingId={booking.reference}
-            qrValue={payment.qr_url}
-            returnUrl={`${window.location.origin}/payment/${booking.reference}`}
-            checkIn={booking.check_in}
-            checkOut={booking.check_out}
-            paidDays={booking.paid_days}
-            nights={booking.nights}
-            rooms={booking.rooms.map((room) => ({
-                name: room.name,
-                adults: room.adults,
-                kids: room.kids,
-            }))}
-            total={Number(booking.total)}
+            status={view.status}
+            guestName={view.guestName}
+            email={view.email}
+            phoneNumber={view.phoneNumber}
+            bookingId={view.bookingId}
+            qrValue={view.qrValue}
+            returnUrl={`${window.location.origin}/payment/${view.bookingId}`}
+            checkIn={view.checkIn}
+            checkOut={view.checkOut}
+            paidDays={view.paidDays}
+            nights={view.nights}
+            rooms={view.rooms}
+            total={view.total}
             error={error}
             onConfirm={() => {
-                if (viewStatus === 'success') {
-                    navigate('/services')
-                } else {
+                if (view.status === 'success') {
+                    navigate(user ? '/services' : '/')
+                } else if (user) {
                     navigate(-1)
+                } else {
+                    navigate('/')
                 }
             }}
-            onRefresh={() => {
-                void handleRefresh()
-            }}
-            onCancel={viewStatus === 'pending' ? handleCancel : undefined}
+            onRefresh={() => { void handleRefresh() }}
+            onCancel={view.canCancel && user ? handleCancel : undefined}
             isCancelling={cancelling}
         />
     )

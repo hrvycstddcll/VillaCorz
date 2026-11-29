@@ -1198,33 +1198,65 @@ const GooeyNav = ({
                             }}
                         >
                             {hasChildren ? (
-                                <button
-                                    ref={(node) => {
-                                        triggerRefs.current[index] = node
-                                    }}
-                                    type="button"
-                                    className={`cursor-pointer ${linkClassName}`.trim()}
-                                    aria-expanded={open}
-                                    aria-controls={controlsId}
-                                    onClick={(event) => {
-                                        if (controlledDropdown) {
+                                <div className={`inline-flex items-stretch !gap-0 !px-0 !py-0 ${linkClassName}`.trim()}>
+                                    <a
+                                        href={item.href}
+                                        className="inline-flex items-center px-2.5 py-2 focus-visible:outline-none"
+                                        aria-current={index === current ? 'page' : undefined}
+                                        onClick={(event) => {
+                                            if (!isPlainClick(event)) return
+                                            event.preventDefault()
                                             hoverOpenedRef.current = false
-                                            onDropdownToggle?.(index, !open)
-                                            return
-                                        }
-                                        if (hoverOpenedRef.current) {
+                                            if (openIndex !== null) closePanel()
+                                            select(index)
+                                            if (item.href) onNavigate?.(item.href)
+                                        }}
+                                    >
+                                        <span>{item.label}</span>
+                                    </a>
+                                    <button
+                                        ref={(node) => {
+                                            triggerRefs.current[index] = node
+                                        }}
+                                        type="button"
+                                        className="-ml-1 inline-flex items-center py-2 pr-2.5 pl-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#006dfc]/60"
+                                        aria-haspopup="menu"
+                                        aria-expanded={open}
+                                        aria-controls={controlsId}
+                                        aria-label={`${item.label} menu`}
+                                        onClick={(event) => {
+                                            if (!isPlainClick(event)) return
+                                            event.preventDefault()
                                             hoverOpenedRef.current = false
-                                            return
-                                        }
-                                        if (open && event.detail > 0) {
-                                            closePanel()
-                                        } else if (!open) {
-                                            openPanel(index)
-                                        }
-                                    }}
-                                >
-                                    <span>{item.label}</span>
-                                </button>
+                                            if (controlledDropdown) {
+                                                onDropdownToggle?.(index, !open)
+                                                return
+                                            }
+                                            if (open) closePanel()
+                                            else openPanel(index)
+                                        }}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'ArrowDown' && !open) {
+                                                event.preventDefault()
+                                                if (controlledDropdown) onDropdownToggle?.(index, true)
+                                                else openPanel(index)
+                                            }
+                                        }}
+                                    >
+                                        <svg
+                                            aria-hidden="true"
+                                            viewBox="0 0 20 20"
+                                            fill="currentColor"
+                                            className={`size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                                        >
+                                            <path
+                                                fillRule="evenodd"
+                                                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                                                clipRule="evenodd"
+                                            />
+                                        </svg>
+                                    </button>
+                                </div>
                             ) : (
                                 <a
                                     href={item.href}
@@ -1323,13 +1355,38 @@ const GooeyNav = ({
                 className={`${listClassName} gooey-nav__list--active`.trim()}
                 aria-hidden="true"
             >
-                {items.map((item) => (
-                    <li key={item.label} className="relative">
-                        <span className={linkClassName}>
-                            {item.label}
-                        </span>
-                    </li>
-                ))}
+                {items.map((item) => {
+                    const hasChildren = Boolean(item.children?.length)
+                    return (
+                        <li key={item.label} className="relative">
+                            {hasChildren ? (
+                                <div className={`inline-flex items-stretch !gap-0 !px-0 !py-0 ${linkClassName}`.trim()}>
+                                    <span className="inline-flex items-center px-2.5 py-2">
+                                        <span>{item.label}</span>
+                                    </span>
+                                    <span className="-ml-1 inline-flex items-center py-2 pr-2.5 pl-1">
+                                        <svg
+                                            aria-hidden="true"
+                                            viewBox="0 0 20 20"
+                                            fill="currentColor"
+                                            className="size-3.5 shrink-0"
+                                        >
+                                            <path
+                                                fillRule="evenodd"
+                                                d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                                                clipRule="evenodd"
+                                            />
+                                        </svg>
+                                    </span>
+                                </div>
+                            ) : (
+                                <span className={linkClassName}>
+                                    {item.label}
+                                </span>
+                            )}
+                        </li>
+                    )
+                })}
             </ul>
         </div>
     )
