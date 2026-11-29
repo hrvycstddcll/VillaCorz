@@ -7,12 +7,17 @@ import {
     getActivityLogs,
 } from '../../../services/activityLogService'
 import {
-    exportAdminReport,
+    approveCancellationRequest,
     createReportSchedule,
     deleteReportSchedule,
+    exportAdminReport,
+    downloadCancellationProof,
     getAdminReport,
     getReportSchedules,
+    markCancellationRefunded,
     markContactMessageRead,
+    rejectCancellationRequest,
+    setReviewStatus,
 } from '../../../services/dashboardService'
 import type {
     ActivityLog,
@@ -139,6 +144,9 @@ const Reports = () => {
     const [scheduleSaving, setScheduleSaving] = useState(false)
     const [scheduleError, setScheduleError] = useState('')
     const [schedules, setSchedules] = useState<AdminReportSchedule[]>([])
+    const [actionBusyId, setActionBusyId] = useState<number | null>(null)
+    const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({})
+    const [refundAmounts, setRefundAmounts] = useState<Record<number, string>>({})
 
     const requestKey = [
         report,
@@ -330,6 +338,86 @@ const Reports = () => {
         }
     }
 
+    const handleApproveCancellation = async (row: AdminReportRow) => {
+        setActionBusyId(row.id)
+        setExportError('')
+        try {
+            await approveCancellationRequest(row.id, {
+                decision_notes: decisionNotes[row.id]?.trim() || undefined,
+                refund_amount: refundAmounts[row.id] ? Number(refundAmounts[row.id]) : undefined,
+            })
+            setRefreshKey((current) => current + 1)
+        } catch {
+            setExportError('Unable to approve this cancellation request.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
+    const handleRejectCancellation = async (row: AdminReportRow) => {
+        setActionBusyId(row.id)
+        setExportError('')
+        try {
+            await rejectCancellationRequest(row.id, {
+                decision_notes: decisionNotes[row.id]?.trim() || undefined,
+            })
+            setRefreshKey((current) => current + 1)
+        } catch {
+            setExportError('Unable to reject this cancellation request.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
+    const handleMarkRefunded = async (row: AdminReportRow) => {
+        const amount = refundAmounts[row.id] || String(row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')
+        if (!amount) {
+            setExportError('Refund amount is required.')
+            return
+        }
+        setActionBusyId(row.id)
+        setExportError('')
+        try {
+            await markCancellationRefunded(row.id, {
+                refund_amount: Number(amount),
+                refund_notes: decisionNotes[row.id]?.trim() || undefined,
+            })
+            setRefreshKey((current) => current + 1)
+        } catch {
+            setExportError('Unable to mark this refund as completed.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
+    const handleReviewStatus = async (id: number, nextStatus: 'published' | 'hidden') => {
+        setActionBusyId(id)
+        setExportError('')
+        try {
+            await setReviewStatus(id, nextStatus)
+            setRefreshKey((current) => current + 1)
+        } catch {
+            setExportError('Unable to update review status.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
+    const handleViewProof = async (row: AdminReportRow) => {
+        setActionBusyId(row.id)
+        setExportError('')
+        try {
+            const response = await downloadCancellationProof(row.id)
+            const url = URL.createObjectURL(response.data)
+            window.open(url, '_blank', 'noopener,noreferrer')
+            window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+        } catch {
+            setExportError('Unable to open the cancellation proof.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
     const openSchedules = async () => {
         setScheduleOpen(true)
         setScheduleError('')
@@ -480,7 +568,46 @@ const Reports = () => {
                           ) : null,
                   },
               ]
-            : []),
+            : report === 'cancellations'
+              ? [
+                    {
+                        key: 'action',
+                        label: 'Action',
+                        align: 'right' as const,
+                        render: (row: AdminReportRow) => (
+                            <div className="flex justify-end gap-2">
+                                {row.status === 'pending' && (
+                                    <>
+                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleApproveCancellation(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Approve</button>
+                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleRejectCancellation(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Reject</button>
+                                    </>
+                                )}
+                                {row.status === 'approved' && row.meta?.refund_status === 'refund_pending' && (
+                                    <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleMarkRefunded(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>Mark refunded</button>
+                                )}
+                            </div>
+                        ),
+                    },
+                ]
+              : report === 'reviews'
+                ? [
+                      {
+                          key: 'action',
+                          label: 'Action',
+                          align: 'right' as const,
+                          render: (row: AdminReportRow) => (
+                              <div className="flex justify-end gap-2">
+                                  {row.status !== 'published' && (
+                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleReviewStatus(row.id, 'published')} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Publish</button>
+                                  )}
+                                  {row.status !== 'hidden' && (
+                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleReviewStatus(row.id, 'hidden')} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Hide</button>
+                                  )}
+                              </div>
+                          ),
+                      },
+                  ]
+                : []),
     ]
 
     const statusOptions = [
@@ -795,7 +922,7 @@ const Reports = () => {
                                                                 : '—'}
                                                         </dd>
                                                     </div>
-                                                    <div>
+                                                    <div className="sm:col-span-2">
                                                         <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                                             {report === 'contacts' ? 'Message' : 'Details'}
                                                         </dt>
@@ -803,6 +930,17 @@ const Reports = () => {
                                                             {row.detail || '—'}
                                                         </dd>
                                                     </div>
+                                                    {report === 'cancellations' && (
+                                                        <>
+                                                            <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '—'} · {row.meta?.payment_status ?? '—'}{row.meta?.payment_amount != null ? ` · ${money(row.meta.payment_amount)}` : ''}</dd></div>
+                                                            <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` · ${money(row.meta.refund_amount)}` : ''}</dd></div>
+                                                            {row.meta?.has_proof && <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Proof</dt><dd className="mt-1"><button type="button" disabled={actionBusyId === row.id} onClick={() => void handleViewProof(row)} className={`min-h-11 text-xs font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>View proof{row.meta.proof_name ? ` (${row.meta.proof_name})` : ''}</button></dd></div>}
+                                                            <div className="sm:col-span-2 grid gap-3">
+                                                                <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Decision/refund notes</span><textarea value={decisionNotes[row.id] ?? row.meta?.decision_notes ?? ''} onChange={(e) => setDecisionNotes((c) => ({ ...c, [row.id]: e.target.value }))} rows={2} className={`w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 py-2 text-sm ${focusRing}`} /></label>
+                                                                <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund amount</span><input type="number" min="0" step="0.01" value={refundAmounts[row.id] ?? (row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')} onChange={(e) => setRefundAmounts((c) => ({ ...c, [row.id]: e.target.value }))} className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm ${focusRing}`} /></label>
+                                                            </div>
+                                                        </>
+                                                    )}
                                                 </dl>
                                             ))}
                                     </div>

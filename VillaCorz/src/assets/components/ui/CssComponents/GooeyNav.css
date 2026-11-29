@@ -30,6 +30,16 @@
 }
 
 .gooey-nav__list--active a,
-.gooey-nav__list--active span {
+.gooey-nav__list--active span,
+.gooey-nav__list--active div {
     color: inherit;
+}
+
+.gooey-nav__stage > ul:not(.gooey-nav__list--active) > li[data-active] > a,
+.gooey-nav__stage > ul:not(.gooey-nav__list--active) > li[data-active] > div {
+    color: transparent;
+}
+
+.gooey-nav__stage > ul:not(.gooey-nav__list--active) > li[data-active] svg {
+    color: transparent;
 }

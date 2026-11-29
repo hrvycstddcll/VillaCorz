@@ -237,9 +237,27 @@ const BookingCard = ({
 
                 {hasMeta && (
                     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] leading-[1.5] text-slate-500 tabular-nums">
-                        {booking.cancellation_request?.status === 'pending' && (
-                            <span className="font-semibold text-amber-700">
-                                Cancellation request pending
+                        {booking.cancellation_request && (
+                            <span
+                                className={`font-semibold ${
+                                    booking.cancellation_request.status === 'approved'
+                                        ? 'text-emerald-700'
+                                        : booking.cancellation_request.status === 'rejected'
+                                          ? 'text-rose-700'
+                                          : 'text-amber-700'
+                                }`}
+                            >
+                                Cancellation request{' '}
+                                {booking.cancellation_request.status === 'approved'
+                                    ? 'approved'
+                                    : booking.cancellation_request.status === 'rejected'
+                                      ? 'rejected'
+                                      : 'pending'}
+                                {booking.cancellation_request.refund_status === 'refund_pending'
+                                    ? ' · Refund pending'
+                                    : booking.cancellation_request.refund_status === 'refunded'
+                                      ? ' · Refunded'
+                                      : ''}
                             </span>
                         )}
                         {booking.payment?.reference && (

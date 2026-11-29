@@ -52,6 +52,15 @@ export type ServiceReview = {
     images: ServiceReviewImage[]
 }
 
+export type Amenity = {
+    id: number
+    name: string
+}
+
+export type AmenityPayload = {
+    name: string
+}
+
 export type Service = {
     id: number
     created_by: number | null
@@ -69,6 +78,7 @@ export type Service = {
     pax: number | null
     features: string[] | null
     amenities: string[] | null
+    amenity_items?: Amenity[]
     status: ServiceStatus
     images: ServiceImage[]
     rating_average: number | string | null
@@ -108,7 +118,7 @@ export type BookingPayment = {
     method: string
     amount: string
     currency: string
-    status: 'pending' | 'paid' | 'expired' | 'cancelled'
+    status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     qr_url: string
     qr_expires_at: string | null
     paid_at: string | null
@@ -120,6 +130,12 @@ export type CancellationRequest = {
     status: 'pending' | 'approved' | 'rejected'
     reason: string
     requested_at: string | null
+    decision_notes?: string | null
+    reviewed_at?: string | null
+    refund_status?: 'not_applicable' | 'refund_pending' | 'refunded' | null
+    refund_amount?: string | null
+    refund_method?: string | null
+    refund_processed_at?: string | null
 }
 
 export type Booking = {
@@ -329,7 +345,7 @@ export type CreateBookingInput = {
 export type PaymentStatus = {
     reference: string
     booking_reference: string | null
-    status: 'pending' | 'paid' | 'expired' | 'cancelled'
+    status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     booking_status: BookingStatus | null
     amount: string
     currency: string
@@ -339,6 +355,7 @@ export type PaymentStatus = {
     paid_at: string | null
     is_expired: boolean
     email_sent: boolean
+    is_cancelled?: boolean
 }
 
 export type PaymentConfirmationResult = PaymentStatus & {
@@ -346,6 +363,30 @@ export type PaymentConfirmationResult = PaymentStatus & {
     expired: boolean
     already_paid: boolean
     message: string | null
+}
+
+export type PublicPaymentBooking = {
+    reference: string
+    status: BookingStatus
+    check_in: string
+    check_out: string
+    paid_days: number
+    nights: number
+    total: string
+    contact: {
+        name: string
+        email: string
+        phone: string | null
+    }
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+    }>
+}
+
+export type PaymentPublicStatus = PaymentStatus & {
+    booking: PublicPaymentBooking | null
 }
 
 export type ActivityLogUser = {
@@ -418,6 +459,25 @@ export type AdminReportRow = {
     detail: string
     status: string
     amount: number | null
+    meta?: {
+        booking_reference?: string | null
+        booking_status?: string | null
+        booking_total?: number | null
+        payment_status?: string | null
+        payment_amount?: number | null
+        payment_method?: string | null
+        decision_notes?: string | null
+        reviewed_at?: string | null
+        reviewed_by?: string | null
+        refund_status?: string | null
+        refund_amount?: number | null
+        refund_method?: string | null
+        refund_notes?: string | null
+        refund_processed_at?: string | null
+        refund_actor?: string | null
+        has_proof?: boolean
+        proof_name?: string | null
+    }
 }
 
 export type AdminReportResponse = {

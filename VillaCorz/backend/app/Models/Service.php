@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Service extends Model
@@ -57,5 +58,13 @@ class Service extends Model
         return $this->hasMany(ServiceReview::class)
             ->where('status', 'published')
             ->latest();
+    }
+
+    public function catalogAmenities(): BelongsToMany
+    {
+        return $this->belongsToMany(Amenity::class, 'service_amenity')
+            ->withPivot('sort_order')
+            ->orderBy('service_amenity.sort_order')
+            ->orderBy('amenities.id');
     }
 }

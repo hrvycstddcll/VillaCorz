@@ -239,6 +239,7 @@ class DevelopmentParitySeeder extends Seeder
         $this->syncServiceOwners();
         $this->syncServiceImages();
         $this->syncReviewImages();
+        $this->call(AmenityCatalogSeeder::class);
     }
 
     private function syncServiceFields(): void

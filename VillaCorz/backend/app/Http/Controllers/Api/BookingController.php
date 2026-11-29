@@ -689,6 +689,14 @@ public function cancel(Request $request, string $reference): JsonResponse
                 'status' => $booking->latestCancellationRequest->status,
                 'reason' => $booking->latestCancellationRequest->reason,
                 'requested_at' => $booking->latestCancellationRequest->created_at?->toIso8601String(),
+                'decision_notes' => $booking->latestCancellationRequest->decision_notes,
+                'reviewed_at' => $booking->latestCancellationRequest->reviewed_at?->toIso8601String(),
+                'refund_status' => $booking->latestCancellationRequest->refund_status,
+                'refund_amount' => $booking->latestCancellationRequest->refund_amount !== null
+                    ? (string) $booking->latestCancellationRequest->refund_amount
+                    : null,
+                'refund_method' => $booking->latestCancellationRequest->refund_method,
+                'refund_processed_at' => $booking->latestCancellationRequest->refund_processed_at?->toIso8601String(),
             ] : null,
             'confirmed_at' => $booking->confirmed_at?->toIso8601String(),
             'confirmation_email_sent_at' => $booking->confirmation_email_sent_at?->toIso8601String(),

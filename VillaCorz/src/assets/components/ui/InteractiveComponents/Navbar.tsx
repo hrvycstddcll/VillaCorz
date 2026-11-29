@@ -1,9 +1,12 @@
 import {
+    useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
     type CSSProperties,
+    type MouseEvent,
     type ReactNode,
 } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -15,6 +18,14 @@ import { useAuth } from '../../../../services/useAuth'
 import { scrollToHash, scrollToTop } from '../../../../lib/smoothScroll'
 
 const buttonColor = '#3d8bff'
+
+const isPlainClick = (event: MouseEvent<HTMLAnchorElement>) =>
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
 
 const navArrowIcon = (
     <ArrowUpRight
@@ -53,6 +64,11 @@ const exploreLinks: GooeyNavChild[] = [
         href: '/#testimonials',
         icon: navArrowIcon,
     },
+    {
+        label: 'FAQ',
+        href: '/#faq',
+        icon: navArrowIcon,
+    },
 ]
 
 const adminLinks: GooeyNavChild[] = [
@@ -76,7 +92,6 @@ const adminLinks: GooeyNavChild[] = [
 const adminItem: GooeyNavItem = {
     label: 'Admin',
     href: '/dashboard',
-    align: 'end',
     children: adminLinks,
 }
 
@@ -85,7 +100,12 @@ const getActiveIndex = (pathname: string, hash: string, isAdmin: boolean) => {
         return 4
     }
     if (pathname === '/services' || pathname === '/bookings') return 1
-    if (hash === '#about' || hash === '#gallery' || hash === '#testimonials') {
+    if (
+        hash === '#about' ||
+        hash === '#gallery' ||
+        hash === '#testimonials' ||
+        hash === '#faq'
+    ) {
         return 2
     }
     if (hash === '#contact') return 3
@@ -183,10 +203,23 @@ const Navbar = () => {
 
     const [isOpen, setIsOpen] = useState(false)
     const [mobileGroup, setMobileGroup] = useState<MobileGroup | null>(null)
-    const [fullMenuOpen, setFullMenuOpen] = useState(false)
+    const [dropdownState, setDropdownState] = useState<{
+        key: string
+        index: number | null
+    }>({ key: location.key, index: null })
+    const [lastDropdownIndex, setLastDropdownIndex] = useState<number | null>(
+        null,
+    )
+    const openDropdownIndex =
+        dropdownState.key === location.key ? dropdownState.index : null
+    const setOpenDropdownIndex = useCallback(
+        (index: number | null) => setDropdownState({ key: location.key, index }),
+        [location.key],
+    )
     const toggleRef = useRef<HTMLButtonElement>(null)
     const panelRef = useRef<HTMLDivElement>(null)
     const desktopMenuRef = useRef<HTMLDivElement>(null)
+    const desktopPanelRef = useRef<HTMLDivElement>(null)
     const menuCloseTimerRef = useRef<number | null>(null)
 
     const isAdmin = user?.role === 'admin'
@@ -198,7 +231,14 @@ const Navbar = () => {
     useEffect(() => {
         if (location.pathname !== '/') return
 
-        const sectionIds = ['home', 'about', 'contact']
+        const sectionIds = [
+            'home',
+            'about',
+            'gallery',
+            'testimonials',
+            'faq',
+            'contact',
+        ]
         const observer = new IntersectionObserver(
             (entries) => {
                 const visible = entries.filter(
@@ -256,19 +296,87 @@ const Navbar = () => {
         [isAdmin, siteItems],
     )
 
-    const menuGroups = useMemo(
-        () =>
-            items
-                .filter(
-                    (item): item is GooeyNavItem & { children: NonNullable<GooeyNavItem['children']> } =>
-                        Boolean(item.children?.length),
-                )
-                .map((item) => ({ label: item.label, links: item.children })),
-        [items],
-    )
+    const activeMenu =
+        openDropdownIndex === null ? null : items[openDropdownIndex]
+    const activeMenuLinks = activeMenu?.children?.length
+        ? activeMenu.children
+        : null
+    const dropdownOpen = activeMenuLinks !== null
+    const panelMenu =
+        activeMenu ??
+        (lastDropdownIndex === null ? null : (items[lastDropdownIndex] ?? null))
+    const panelMenuLinks = panelMenu?.children?.length
+        ? panelMenu.children
+        : null
 
-    const menuGridClassName =
-        menuGroups.length > 2 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+    useLayoutEffect(() => {
+        const host = desktopMenuRef.current
+        const panel = desktopPanelRef.current
+        if (!host || !panel) return
+        if (openDropdownIndex === null) return
+
+        const index = openDropdownIndex
+        const trigger = host.querySelector<HTMLElement>(
+            `[data-gooey-index="${index}"] a, [data-gooey-index="${index}"] > button`,
+        )
+        if (!trigger) return
+
+        let cancelled = false
+        let frame: number | null = null
+
+        const updatePosition = () => {
+            if (cancelled) return
+
+            const hostBox = host.getBoundingClientRect()
+            const triggerBox = trigger.getBoundingClientRect()
+            const panelWidth = panel.offsetWidth
+            const preferredLeft = triggerBox.left
+
+            const relativeLeft = preferredLeft - hostBox.left
+            const gutter = 8
+            const viewportWidth = document.documentElement.clientWidth
+            const minLeft = gutter - hostBox.left
+            const maxLeft = viewportWidth - gutter - panelWidth - hostBox.left
+            const left = Math.min(
+                Math.max(relativeLeft, minLeft),
+                Math.max(minLeft, maxLeft),
+            )
+
+            panel.style.left = `${Math.round(left)}px`
+        }
+
+        const scheduleUpdate = () => {
+            if (cancelled || frame !== null) return
+            frame = window.requestAnimationFrame(() => {
+                frame = null
+                updatePosition()
+            })
+        }
+
+        updatePosition()
+        scheduleUpdate()
+
+        const observers: ResizeObserver[] = []
+        if (typeof ResizeObserver !== 'undefined') {
+            const observer = new ResizeObserver(scheduleUpdate)
+            observer.observe(host)
+            observer.observe(trigger)
+            observers.push(observer)
+        }
+
+        const visualViewport = window.visualViewport
+        window.addEventListener('resize', scheduleUpdate)
+        visualViewport?.addEventListener('resize', scheduleUpdate)
+        document.fonts?.ready.then(scheduleUpdate)
+
+        return () => {
+            cancelled = true
+            if (frame !== null) window.cancelAnimationFrame(frame)
+            observers.forEach((observer) => observer.disconnect())
+            window.removeEventListener('resize', scheduleUpdate)
+            visualViewport?.removeEventListener('resize', scheduleUpdate)
+        }
+    }, [openDropdownIndex, panelMenuLinks])
 
     const activeIndex = getActiveIndex(
         location.pathname,
@@ -279,6 +387,7 @@ const Navbar = () => {
     const closeMobile = () => {
         setIsOpen(false)
         setMobileGroup(null)
+        setOpenDropdownIndex(null)
     }
 
     const toggleGroup = (group: MobileGroup) => {
@@ -291,16 +400,23 @@ const Navbar = () => {
         menuCloseTimerRef.current = null
     }
 
-    const openMenu = () => {
+    const closeDropdown = () => {
         clearMenuClose()
-        setFullMenuOpen(true)
+        setOpenDropdownIndex(null)
+    }
+
+    const openDropdown = (index: number) => {
+        if (!items[index]?.children?.length) return
+        clearMenuClose()
+        setLastDropdownIndex(index)
+        setOpenDropdownIndex(index)
     }
 
     const scheduleMenuClose = () => {
         clearMenuClose()
         menuCloseTimerRef.current = window.setTimeout(() => {
             menuCloseTimerRef.current = null
-            setFullMenuOpen(false)
+            setOpenDropdownIndex(null)
         }, 160)
     }
 
@@ -313,15 +429,25 @@ const Navbar = () => {
     }, [])
 
     useEffect(() => {
-        if (!fullMenuOpen) return
+        if (!dropdownOpen) return
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setFullMenuOpen(false)
+            if (event.key !== 'Escape') return
+
+            const menu = document.getElementById('desktop-menu')
+            if (menu?.contains(document.activeElement) && openDropdownIndex !== null) {
+                desktopMenuRef.current
+                    ?.querySelector<HTMLElement>(
+                        `[data-gooey-index="${openDropdownIndex}"] > button`,
+                    )
+                    ?.focus()
+            }
+            setOpenDropdownIndex(null)
         }
 
         const handlePointerDown = (event: PointerEvent) => {
             if (desktopMenuRef.current?.contains(event.target as Node)) return
-            setFullMenuOpen(false)
+            setOpenDropdownIndex(null)
         }
 
         document.addEventListener('keydown', handleKeyDown)
@@ -330,7 +456,7 @@ const Navbar = () => {
             document.removeEventListener('keydown', handleKeyDown)
             document.removeEventListener('pointerdown', handlePointerDown)
         }
-    }, [fullMenuOpen])
+    }, [dropdownOpen, openDropdownIndex, setOpenDropdownIndex])
 
     useEffect(() => {
         const desktop = window.matchMedia('(min-width: 1024px)')
@@ -338,12 +464,14 @@ const Navbar = () => {
             if (event.matches) {
                 setIsOpen(false)
                 setMobileGroup(null)
+            } else {
+                setOpenDropdownIndex(null)
             }
         }
 
         desktop.addEventListener('change', handleChange)
         return () => desktop.removeEventListener('change', handleChange)
-    }, [])
+    }, [location.key, setOpenDropdownIndex])
 
     useEffect(() => {
         if (!isOpen) return
@@ -382,7 +510,7 @@ const Navbar = () => {
      */
     const goTo = (href: string) => {
         closeMobile()
-        setFullMenuOpen(false)
+        closeDropdown()
 
         const hashIndex = href.indexOf('#')
         const path = hashIndex === -1 ? href : href.slice(0, hashIndex) || '/'
@@ -402,23 +530,12 @@ const Navbar = () => {
             href === activeHref ? mobileSubItemActiveClassName : ''
         }`
 
-    const desktopAction = loading
-        ? null
-        : user
-          ? {
-                label: 'SETTINGS',
-                onClick: () => {
-                    setFullMenuOpen(false)
-                    navigate('/settings')
-                },
-            }
-          : {
-                label: 'LOGIN',
-                onClick: () => {
-                    setFullMenuOpen(false)
-                    navigate('/auth?mode=login')
-                },
-            }
+    const desktopActionLabel = loading ? null : user ? 'SETTINGS' : 'LOGIN'
+
+    const handleDesktopAction = () => {
+        setOpenDropdownIndex(null)
+        navigate(user ? '/settings' : '/auth?mode=login')
+    }
 
     return (
         <nav
@@ -458,7 +575,7 @@ const Navbar = () => {
                                 to="/#home"
                                 onClick={() => {
                                     closeMobile()
-                                    setFullMenuOpen(false)
+                                    closeDropdown()
                                     if (
                                         location.pathname === '/' &&
                                         location.hash === '#home'
@@ -471,11 +588,7 @@ const Navbar = () => {
                                 dangerouslySetInnerHTML={{ __html: logoMarkup }}
                             />
 
-                            <div
-                                className="absolute left-1/2 hidden -translate-x-1/2 lg:block"
-                                onPointerEnter={openMenu}
-                                onFocus={openMenu}
-                            >
+                            <div className="absolute left-1/2 hidden -translate-x-1/2 lg:block">
                                 <GooeyNav
                                     key={isAdmin ? 'admin-nav' : 'guest-nav'}
                                     items={items}
@@ -487,20 +600,27 @@ const Navbar = () => {
                                     listClassName={gooeyListClassName}
                                     linkClassName={gooeyLinkClassName}
                                     renderPanels={false}
-                                    dropdownOpenIndex={null}
+                                    dropdownOpenIndex={openDropdownIndex}
                                     dropdownPanelId="desktop-menu"
+                                    onDropdownHover={openDropdown}
+                                    onDropdownLeave={scheduleMenuClose}
+                                    onDropdownToggle={(index, open) => {
+                                        if (open) openDropdown(index)
+                                        else closeDropdown()
+                                    }}
+                                    onDropdownDismiss={closeDropdown}
                                 />
                             </div>
 
-                            {desktopAction && (
+                            {desktopActionLabel && (
                                 <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 lg:block">
                                     <DirectionalButton
                                         fillColor="#ffffff"
                                         textColor="#006dfc"
-                                        onClick={desktopAction.onClick}
+                                        onClick={handleDesktopAction}
                                         className="bg-[#006dfc] px-4 py-2 font-poppins text-[clamp(0.625rem,0.75vw,0.75rem)] font-semibold tracking-wide text-white"
                                     >
-                                        {desktopAction.label}
+                                        {desktopActionLabel}
                                     </DirectionalButton>
                                 </div>
                             )}
@@ -515,7 +635,7 @@ const Navbar = () => {
                                     if (isOpen) {
                                         closeMobile()
                                     } else {
-                                        setFullMenuOpen(false)
+                                        closeDropdown()
                                         setIsOpen(true)
                                     }
                                 }}
@@ -541,57 +661,46 @@ const Navbar = () => {
                         </div>
 
                         <div
+                            ref={desktopPanelRef}
                             id="desktop-menu"
-                            inert={!fullMenuOpen}
-                            aria-hidden={!fullMenuOpen}
+                            inert={!dropdownOpen}
+                            aria-hidden={!dropdownOpen}
                             onPointerEnter={clearMenuClose}
-                            className={`mx-1 mt-1 grid rounded-[18px] bg-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.45)] transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${
-                                fullMenuOpen
+                            className={`absolute left-0 top-full z-50 mt-1 hidden w-[22rem] max-w-[calc(100%-1rem)] rounded-[18px] bg-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.45)] transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none lg:grid ${
+                                dropdownOpen
                                     ? 'pointer-events-auto grid-rows-[1fr] opacity-100'
                                     : 'pointer-events-none grid-rows-[0fr] opacity-0'
                             }`}
                         >
                             <div className="overflow-hidden rounded-[18px]">
-                                <div className="px-6 pb-5 pt-4 sm:px-8">
-                                    <div
-                                        className={`grid gap-x-8 gap-y-5 sm:grid-cols-2 ${menuGridClassName}`}
-                                    >
-                                        {menuGroups.map((group) => (
-                                            <div key={group.label}>
-                                                <p className="mb-2 font-poppins text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                                                    {group.label}
-                                                </p>
-                                                <ul className="flex flex-col gap-0.5">
-                                                    {group.links.map((link) => (
-                                                        <li key={link.href}>
-                                                            <Link
-                                                                to={link.href}
-                                                                onClick={(
-                                                                    event,
-                                                                ) => {
-                                                                    event.preventDefault()
-                                                                    goTo(
-                                                                        link.href,
-                                                                    )
-                                                                }}
-                                                                className={`group flex items-center gap-2.5 rounded-md py-1.5 font-poppins text-[13px] font-semibold text-slate-700 transition-colors hover:bg-transparent hover:text-[#003079] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] ${
-                                                                    link.href ===
-                                                                    activeHref
-                                                                        ? 'text-[#003079]'
-                                                                        : ''
-                                                                }`}
-                                                            >
-                                                                {link.icon}
-                                                                <span>
-                                                                    {link.label}
-                                                                </span>
-                                                            </Link>
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
+                                <div className="px-5 pb-4 pt-3">
+                                    {panelMenu && (
+                                        <p className="mb-2 font-poppins text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                                            {panelMenu.label}
+                                        </p>
+                                    )}
+                                    <ul className="flex flex-col gap-0.5">
+                                        {panelMenuLinks?.map((link) => (
+                                            <li key={link.href}>
+                                                <Link
+                                                    to={link.href}
+                                                    onClick={(event) => {
+                                                        if (!isPlainClick(event)) return
+                                                        event.preventDefault()
+                                                        goTo(link.href)
+                                                    }}
+                                                    className={`group flex items-center gap-2.5 rounded-md py-1.5 font-poppins text-[13px] font-semibold text-slate-700 transition-colors hover:bg-transparent hover:text-[#003079] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] ${
+                                                        link.href === activeHref
+                                                            ? 'text-[#003079]'
+                                                            : ''
+                                                    }`}
+                                                >
+                                                    {link.icon}
+                                                    <span>{link.label}</span>
+                                                </Link>
+                                            </li>
                                         ))}
-                                    </div>
+                                    </ul>
                                 </div>
                             </div>
                         </div>

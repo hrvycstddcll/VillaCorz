@@ -1,9 +1,17 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Offers from '../assets/components/pages/Offers'
+import { getAmenities } from '../services/amenityService'
 import { getDashboard } from '../services/dashboardService'
 import { getServices } from '../services/serviceService'
 import type { DashboardSummary, Service } from '../services/types'
+
+vi.mock('../services/amenityService', () => ({
+    createAmenity: vi.fn(),
+    deleteAmenity: vi.fn(),
+    getAmenities: vi.fn(),
+    updateAmenity: vi.fn(),
+}))
 
 vi.mock('../services/dashboardService', () => ({
     getDashboard: vi.fn(),
@@ -56,6 +64,7 @@ const summary = {
 const renderOffers = async () => {
     vi.mocked(getServices).mockResolvedValue({ data: { data: services } } as never)
     vi.mocked(getDashboard).mockResolvedValue({ data: { data: summary } } as never)
+    vi.mocked(getAmenities).mockResolvedValue({ data: { data: [] } } as never)
     render(
         <MemoryRouter>
             <Offers />

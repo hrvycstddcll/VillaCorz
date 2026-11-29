@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminAssistantController;
 use App\Http\Controllers\Api\AdminBackupController;
+use App\Http\Controllers\Api\AdminCancellationRequestController;
 use App\Http\Controllers\Api\AdminOfferController;
 use App\Http\Controllers\Api\AdminReportController;
+use App\Http\Controllers\Api\AmenityController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BookingController;
@@ -86,6 +88,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:10,1');
 });
 
+Route::get('/payments/{reference}/public-status', [PaymentController::class, 'publicStatus'])
+    ->middleware('throttle:30,1');
+
 // Public service routes
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/services/availability', [AvailabilityController::class, 'range'])
@@ -113,6 +118,11 @@ Route::post('/page-views', [DashboardController::class, 'trackPageView'])
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/system/status', SystemStatusController::class);
 
+    Route::get('/admin/amenities', [AmenityController::class, 'index']);
+    Route::post('/admin/amenities', [AmenityController::class, 'store']);
+    Route::put('/admin/amenities/{amenity}', [AmenityController::class, 'update']);
+    Route::delete('/admin/amenities/{amenity}', [AmenityController::class, 'destroy']);
+
     Route::get('/activity-logs/summary', [ActivityLogController::class, 'summary']);
     Route::get('/activity-logs/export', [ActivityLogController::class, 'export']);
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
@@ -135,6 +145,10 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/reports/schedules', [AdminReportController::class, 'schedule']);
     Route::delete('/reports/schedules/{id}', [AdminReportController::class, 'deleteSchedule']);
     Route::patch('/reports/contacts/{id}/read', [AdminReportController::class, 'markContactRead']);
+    Route::patch('/cancellation-requests/{id}/approve', [AdminCancellationRequestController::class, 'approve']);
+    Route::patch('/cancellation-requests/{id}/reject', [AdminCancellationRequestController::class, 'reject']);
+    Route::patch('/cancellation-requests/{id}/refund', [AdminCancellationRequestController::class, 'markRefunded']);
+    Route::get('/cancellation-requests/{id}/proof', [AdminCancellationRequestController::class, 'proof']);
 
     Route::post('/services', [ServiceController::class, 'store']);
     Route::put('/services/{id}', [ServiceController::class, 'update']);

@@ -1,4 +1,4 @@
-import type { Service } from '../../../services/types'
+import type { Amenity, Service } from '../../../services/types'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import { getOfferBadgeLabel, getOfferPricing } from '../../../lib/pricing'
 
@@ -25,6 +25,7 @@ export type Stay = {
     discountLabel?: string
     description: string
     amenities: string[]
+    amenityItems?: Amenity[]
     capacity: string
     rating?: string
     ratingAverage?: number | null
@@ -113,6 +114,7 @@ export const toStay = (service: Service): Stay => {
             service.description?.trim() ||
             'A comfortable room for a relaxed beach-house stay.',
         amenities: service.amenities ?? [],
+        amenityItems: service.amenity_items ?? [],
         capacity:
             service.pax != null
                 ? `Good for ${service.pax} pax`
@@ -181,6 +183,7 @@ export const toExclusiveStay = (service: Service): Stay => {
         description:
             service.description?.trim() || exclusiveDefaults.description,
         amenities: service.amenities ?? exclusiveDefaults.amenities,
+        amenityItems: service.amenity_items ?? [],
         capacity:
             service.pax != null
                 ? `Good for ${service.pax} pax`
@@ -204,23 +207,4 @@ export const dateParts = (value: string) => {
         }).format(date),
         weekday: new Intl.DateTimeFormat('en', { weekday: 'long' }).format(date),
     }
-}
-
-export type AmenityIcon = 'tv' | 'cr' | 'ac' | 'fan'
-
-export const amenityIcon = (amenity: string): AmenityIcon | null => {
-    const value = amenity.toLowerCase()
-
-    if (value.includes('tv') || value.includes('television')) return 'tv'
-    if (
-        value.includes('cr') ||
-        value.includes('bath') ||
-        value.includes('toilet')
-    ) {
-        return 'cr'
-    }
-    if (value.includes('fan')) return 'fan'
-    if (value.includes('air') || value.includes('ac')) return 'ac'
-
-    return null
 }

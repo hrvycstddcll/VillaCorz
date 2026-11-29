@@ -7,6 +7,7 @@ use App\Mail\ContactMessage;
 use App\Models\ContactSubmission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class ContactController extends Controller
 {
@@ -26,17 +27,28 @@ class ContactController extends Controller
             ], 503);
         }
 
+        $recipient = trim($recipient);
+
         $submission = ContactSubmission::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'message' => $validated['message'],
         ]);
 
-        Mail::to($recipient)->send(new ContactMessage(
-            name: $validated['name'],
-            senderEmail: $validated['email'],
-            messageText: $validated['message'],
-        ));
+        try {
+            Mail::to($recipient)->send(new ContactMessage(
+                name: $validated['name'],
+                senderEmail: $validated['email'],
+                messageText: $validated['message'],
+            ));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => 'Your message was received, but email delivery failed. Please try again later.',
+            ], 502);
+        }
+
         $submission->forceFill(['mailed_at' => now()])->save();
 
         return response()->json([

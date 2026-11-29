@@ -12,6 +12,7 @@ import {
     Archive,
     CalendarDays,
     CircleAlert,
+    ListChecks,
     MoreVertical,
     Plus,
     RefreshCw,
@@ -23,7 +24,8 @@ import {
 import { Link, useSearchParams } from 'react-router-dom'
 import { money } from '../../../lib/format'
 import { phtDateKey } from '../../../lib/stayDateTime'
-import type { Service } from '../../../services/types'
+import type { Amenity, Service } from '../../../services/types'
+import { getAmenities } from '../../../services/amenityService'
 import { getDashboard } from '../../../services/dashboardService'
 import {
     deleteService,
@@ -36,6 +38,7 @@ import AdminEmptyState from '../admin/AdminEmptyState'
 import AdminFilterPills from '../admin/AdminFilterPills'
 import AdminStatStrip, { type AdminStat } from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
+import AmenityManager from '../offers/AmenityManager'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import OfferFormModal from '../offers/OfferFormModal'
 
@@ -262,11 +265,13 @@ const Offers = () => {
         : 'name') as OfferSort
     const search = searchParams.get('search') ?? ''
     const [services, setServices] = useState<Service[]>([])
+    const [amenities, setAmenities] = useState<Amenity[]>([])
     const [summary, setSummary] = useState<DashboardSummary | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [notice, setNotice] = useState<Notice | null>(null)
     const [formOpen, setFormOpen] = useState(false)
+    const [amenityManagerOpen, setAmenityManagerOpen] = useState(false)
     const [editingService, setEditingService] = useState<Service | null>(null)
     const [deletingService, setDeletingService] = useState<Service | null>(null)
     const [deleteError, setDeleteError] = useState('')
@@ -277,13 +282,18 @@ const Offers = () => {
         setLoading(true)
         setError('')
         try {
-            const [serviceResponse, dashboardResponse] = await Promise.all([
-                getServices(),
-                getDashboard(30),
-            ])
+            const [serviceResponse, dashboardResponse, amenityResponse] =
+                await Promise.all([
+                    getServices(),
+                    getDashboard(30),
+                    getAmenities().catch(() => null),
+                ])
             const nextServices = serviceResponse.data.data ?? []
             setServices(nextServices)
             setSummary(dashboardResponse.data.data)
+            if (amenityResponse) {
+                setAmenities(amenityResponse.data.data ?? [])
+            }
         } catch (loadFailure) {
             setError(getErrorMessage(loadFailure))
         } finally {
@@ -553,7 +563,15 @@ const Offers = () => {
                     </div>
                 </section>
 
-                <div className="flex justify-end">
+                <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setAmenityManagerOpen(true)}
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white px-4 text-xs font-semibold text-slate-600 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] ${focusRing}`}
+                    >
+                        <ListChecks className="size-4" aria-hidden="true" />
+                        Manage amenities
+                    </button>
                     <button
                         type="button"
                         onClick={openAddForm}
@@ -820,12 +838,22 @@ const Offers = () => {
                 <OfferFormModal
                     key={editingService?.id ?? 'new-offer'}
                     service={editingService}
+                    amenities={amenities}
+                    onManageAmenities={() => setAmenityManagerOpen(true)}
                     onClose={closeForm}
                     onSaved={handleSaved}
                     onDelete={(service) => {
                         closeForm()
                         setDeletingService(service)
                     }}
+                />
+            )}
+
+            {amenityManagerOpen && (
+                <AmenityManager
+                    amenities={amenities}
+                    onClose={() => setAmenityManagerOpen(false)}
+                    onUpdated={setAmenities}
                 />
             )}
 

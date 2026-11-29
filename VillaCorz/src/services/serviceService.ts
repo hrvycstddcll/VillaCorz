@@ -57,10 +57,13 @@ export const createServiceReview = (id: number, payload: FormData) =>
         headers: { 'Content-Type': 'multipart/form-data' },
     })
 
-export const updateServiceReview = (id: number, payload: FormData) =>
-    api.post<ApiEnvelope<ServiceReview>>(`/reviews/${id}`, payload, {
+export const updateServiceReview = (id: number, payload: FormData) => {
+    payload.append('_method', 'PUT')
+
+    return api.post<ApiEnvelope<ServiceReview>>(`/reviews/${id}`, payload, {
         headers: { 'Content-Type': 'multipart/form-data' },
     })
+}
 
 export const deleteServiceReview = (id: number) =>
     api.delete<ApiEnvelope<null>>(`/reviews/${id}`)

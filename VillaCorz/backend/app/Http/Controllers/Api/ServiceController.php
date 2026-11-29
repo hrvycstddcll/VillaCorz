@@ -20,11 +20,15 @@ class ServiceController extends Controller
 
     public function index(): JsonResponse
     {
-        $services = Service::with('images')
+        $services = Service::with(['images', 'catalogAmenities'])
             ->withAvg('reviews as rating_average', 'rating')
             ->withCount(['reviews as reviews_count'])
             ->latest()
             ->get();
+
+        $services->each(function (Service $service): void {
+            $this->appendAmenityItems($service);
+        });
 
         return response()->json([
             'success' => true,
@@ -64,8 +68,10 @@ class ServiceController extends Controller
             }
         }
 
+        $amenityIds = $this->normalizeAmenityIds($validated['amenity_ids'] ?? []);
+
         try {
-            $service = DB::transaction(function () use ($request, $validated, $orderTokens, $uploaded) {
+            $service = DB::transaction(function () use ($request, $validated, $orderTokens, $uploaded, $amenityIds) {
                 $service = Service::create([
                     'created_by' => $request->user()?->id,
                     'kind' => $validated['kind'] ?? 'room',
@@ -88,6 +94,10 @@ class ServiceController extends Controller
                     'amenities' => $this->cleanList($validated['amenities'] ?? []),
                     'status' => $validated['status'],
                 ]);
+
+                if ($request->boolean('amenities_present')) {
+                    $this->syncAmenities($service, $amenityIds);
+                }
 
                 $primaryToken = $this->resolvePrimaryToken(
                     $orderTokens,
@@ -119,7 +129,9 @@ class ServiceController extends Controller
             throw $exception;
         }
 
-        $service = $service->fresh('images');
+        $service = $this->appendAmenityItems(
+            $service->fresh(['images', 'catalogAmenities'])
+        );
 
         ActivityLogger::record(
             'created',
@@ -154,10 +166,12 @@ class ServiceController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $service = Service::with('images')
+        $service = Service::with(['images', 'catalogAmenities'])
             ->withAvg('reviews as rating_average', 'rating')
             ->withCount(['reviews as reviews_count'])
             ->findOrFail($id);
+
+        $this->appendAmenityItems($service);
 
         return response()->json([
             'success' => true,
@@ -167,7 +181,7 @@ class ServiceController extends Controller
 
     public function update(Request $request, int $id, CloudinaryService $cloudinary): JsonResponse
     {
-        $service = Service::with('images')
+        $service = Service::with(['images', 'catalogAmenities'])
             ->withAvg('reviews as rating_average', 'rating')
             ->withCount(['reviews as reviews_count'])
             ->findOrFail($id);
@@ -268,6 +282,9 @@ class ServiceController extends Controller
                 : null;
         }
 
+        $amenityIds = $this->normalizeAmenityIds($validated['amenity_ids'] ?? []);
+        $syncAmenities = $request->boolean('amenities_present');
+
         try {
             DB::transaction(function () use (
                 $service,
@@ -275,6 +292,8 @@ class ServiceController extends Controller
                 $detailUpdates,
                 $orderTokens,
                 $uploaded,
+                $amenityIds,
+                $syncAmenities,
                 &$removedPublicIds,
             ) {
                 $service->update(array_merge([
@@ -283,9 +302,14 @@ class ServiceController extends Controller
                     'description' => $validated['description'] ?? null,
                     'price' => $validated['price'],
                     'status' => $validated['status'],
-                ], $detailUpdates));
+                    ], $detailUpdates));
+
+                if ($syncAmenities) {
+                    $this->syncAmenities($service, $amenityIds);
+                }
 
                 $existing = $service->images()->get()->keyBy('id');
+
                 $primaryToken = $this->resolvePrimaryToken(
                     $orderTokens,
                     $validated['primary_image'] ?? null,
@@ -349,7 +373,9 @@ class ServiceController extends Controller
             $cloudinary->destroy($publicId);
         }
 
-        $service = $service->fresh('images');
+        $service = $this->appendAmenityItems(
+            $service->fresh(['images', 'catalogAmenities'])
+        );
 
         $after = $service->only(array_keys($before));
         $changedFields = [];
@@ -508,6 +534,8 @@ class ServiceController extends Controller
             'features.*' => ['string', 'max:80'],
             'amenities' => ['nullable', 'array', 'max:20'],
             'amenities.*' => ['string', 'max:80'],
+            'amenity_ids' => ['nullable', 'array', 'max:20'],
+            'amenity_ids.*' => ['integer', 'exists:amenities,id'],
             'features_present' => ['sometimes', 'boolean'],
             'amenities_present' => ['sometimes', 'boolean'],
             'status' => ['required', 'in:active,inactive'],
@@ -593,6 +621,56 @@ class ServiceController extends Controller
                 $field => 'Fixed discount cannot exceed the offer price.',
             ]);
         }
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return array<int, int>
+     */
+    private function normalizeAmenityIds(array $ids): array
+    {
+        $normalized = [];
+
+        foreach ($ids as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+
+            $value = (int) $id;
+
+            if ($value > 0 && ! in_array($value, $normalized, true)) {
+                $normalized[] = $value;
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  array<int, int>  $ids
+     */
+    private function syncAmenities(Service $service, array $ids): void
+    {
+        $pivot = [];
+
+        foreach ($ids as $position => $id) {
+            $pivot[$id] = ['sort_order' => $position];
+        }
+
+        $service->catalogAmenities()->sync($pivot);
+    }
+
+    private function appendAmenityItems(Service $service): Service
+    {
+        $service->loadMissing('catalogAmenities');
+        $service->setAttribute('amenity_items', $service->catalogAmenities->map(
+            fn ($amenity): array => [
+                'id' => $amenity->id,
+                'name' => $amenity->name,
+            ],
+        )->all());
+
+        return $service;
     }
 
     /**
