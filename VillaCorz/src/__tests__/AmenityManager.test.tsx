@@ -12,13 +12,13 @@ vi.mock('../services/amenityService', () => ({
     updateAmenity: vi.fn(),
 }))
 
-const karaoke: Amenity = { id: 7, name: 'Karaoke', icon: 'mic' }
+const karaoke: Amenity = { id: 7, name: 'Karaoke' }
 
 beforeEach(() => {
     vi.clearAllMocks()
 })
 
-it('adds an arbitrary amenity with the selected lucide icon', async () => {
+it('adds an arbitrary amenity by name', async () => {
     vi.mocked(createAmenity).mockResolvedValue({
         data: { data: karaoke },
     } as never)
@@ -35,14 +35,10 @@ it('adds an arbitrary amenity with the selected lucide icon', async () => {
     fireEvent.change(screen.getByLabelText(/amenity name/i), {
         target: { value: 'Karaoke' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Microphone' }))
     fireEvent.click(screen.getByRole('button', { name: /add amenity/i }))
 
     await waitFor(() => {
-        expect(createAmenity).toHaveBeenCalledWith({
-            name: 'Karaoke',
-            icon: 'mic',
-        })
+        expect(createAmenity).toHaveBeenCalledWith({ name: 'Karaoke' })
     })
     expect(onUpdated).toHaveBeenCalledWith([karaoke])
 })

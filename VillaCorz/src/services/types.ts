@@ -52,39 +52,13 @@ export type ServiceReview = {
     images: ServiceReviewImage[]
 }
 
-export type AmenityIconKey =
-    | 'tv'
-    | 'bath'
-    | 'air-vent'
-    | 'fan'
-    | 'sparkles'
-    | 'speaker'
-    | 'mic'
-    | 'wifi'
-    | 'waves'
-    | 'microwave'
-    | 'cooking-pot'
-    | 'refrigerator'
-    | 'coffee'
-    | 'music'
-    | 'sun'
-    | 'umbrella'
-    | 'car'
-    | 'dumbbell'
-    | 'flame'
-    | 'shower'
-    | 'bed'
-    | 'lamp'
-
 export type Amenity = {
     id: number
     name: string
-    icon: AmenityIconKey | string
 }
 
 export type AmenityPayload = {
     name: string
-    icon: AmenityIconKey
 }
 
 export type Service = {

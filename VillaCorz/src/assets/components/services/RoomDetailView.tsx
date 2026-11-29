@@ -1,10 +1,6 @@
-import { Fan } from 'lucide-react'
 import { money } from '../../../lib/format'
-const airConditioningIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364138/villacorz/ui/src/assets/images/AC.png'
-const tvIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364143/villacorz/ui/src/assets/images/Tv.png'
-const privateBathroomIcon = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364142/villacorz/ui/src/assets/images/Cr.png'
-import { AmenityGlyph } from '../offers/amenityIcons'
-import { amenityIcon, stayCategoryConflictMessage, type Stay } from './shared'
+import { AmenityTag } from '../ui/AmenityTag'
+import { stayCategoryConflictMessage, type Stay } from './shared'
 
 export function RoomDetailView({
     stay,
@@ -88,55 +84,19 @@ export function RoomDetailView({
                             <h3 className="font-jakarta text-sm font-semibold text-slate-700 sm:text-base md:text-sm lg:text-lg">
                                 Room Features
                             </h3>
-                            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-2 text-xs font-semibold text-emerald-700 sm:text-sm md:text-xs lg:text-base">
+                            <div className="mt-2 flex flex-wrap gap-2">
                                 {amenityItems.map((amenity) => (
-                                    <span
-                                        key={`catalog-${amenity.id}`}
-                                        className="inline-flex items-center gap-1"
-                                    >
-                                        <AmenityGlyph icon={amenity.icon} />
+                                    <AmenityTag key={`catalog-${amenity.id}`}>
                                         {amenity.name}
-                                    </span>
+                                    </AmenityTag>
                                 ))}
-                                {legacyAmenities.map((amenity, index) => {
-                                    const icon = amenityIcon(amenity)
-
-                                    return (
-                                        <span
-                                            key={`legacy-${amenity}-${index}`}
-                                            className="inline-flex items-center gap-1"
-                                        >
-                                            {icon === 'tv' && (
-                                                <img
-                                                    src={tvIcon}
-                                                    alt=""
-                                                    className="size-4 object-contain"
-                                                />
-                                            )}
-                                            {icon === 'cr' && (
-                                                <img
-                                                    src={privateBathroomIcon}
-                                                    alt=""
-                                                    className="size-4 object-contain"
-                                                />
-                                            )}
-                                            {icon === 'ac' && (
-                                                <img
-                                                    src={airConditioningIcon}
-                                                    alt=""
-                                                    className="size-4 object-contain"
-                                                />
-                                            )}
-                                            {icon === 'fan' && (
-                                                <Fan
-                                                    aria-hidden="true"
-                                                    className="size-4"
-                                                />
-                                            )}
-                                            {amenity}
-                                        </span>
-                                    )
-                                })}
+                                {legacyAmenities.map((amenity, index) => (
+                                    <AmenityTag
+                                        key={`legacy-${amenity}-${index}`}
+                                    >
+                                        {amenity}
+                                    </AmenityTag>
+                                ))}
                             </div>
                         </div>
                     )}

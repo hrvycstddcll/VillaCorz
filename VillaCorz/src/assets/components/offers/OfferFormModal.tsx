@@ -17,7 +17,6 @@ import {
     getOfferPricing,
     type OfferPricing,
 } from '../../../lib/pricing'
-import { AmenityGlyph } from './amenityIcons'
 import OfferImageManager, {
     type ManagedOfferImage,
 } from './OfferImageManager'
@@ -1097,19 +1096,6 @@ const OfferFormModal = ({
                                                     }
                                                     className="size-4 shrink-0 accent-[#0066FF]"
                                                 />
-                                                <span
-                                                    className={`inline-grid size-7 shrink-0 place-items-center rounded-lg ${
-                                                        checked
-                                                            ? 'bg-[#0066FF]/10 text-[#0066FF]'
-                                                            : 'bg-slate-100 text-slate-500'
-                                                    }`}
-                                                    aria-hidden="true"
-                                                >
-                                                    <AmenityGlyph
-                                                        icon={amenity.icon}
-                                                        className="size-4"
-                                                    />
-                                                </span>
                                                 <span className="truncate font-medium">
                                                     {amenity.name}
                                                 </span>

@@ -6,12 +6,8 @@ import {
     deleteAmenity,
     updateAmenity,
 } from '../../../services/amenityService'
-import type { Amenity, AmenityIconKey, AmenityPayload } from '../../../services/types'
-import {
-    amenityIconLabel,
-    amenityIconOptions,
-} from './amenityIconOptions'
-import { AmenityGlyph } from './amenityIcons'
+import type { Amenity, AmenityPayload } from '../../../services/types'
+import { AmenityTag } from '../ui/AmenityTag'
 
 type AmenityManagerProps = {
     amenities: Amenity[]
@@ -41,7 +37,6 @@ const AmenityManager = ({
     onUpdated,
 }: AmenityManagerProps) => {
     const [name, setName] = useState('')
-    const [icon, setIcon] = useState<AmenityIconKey>('sparkles')
     const [editing, setEditing] = useState<Amenity | null>(null)
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
@@ -63,7 +58,6 @@ const AmenityManager = ({
 
     const resetForm = () => {
         setName('')
-        setIcon('sparkles')
         setEditing(null)
     }
 
@@ -78,7 +72,7 @@ const AmenityManager = ({
             return
         }
 
-        const payload: AmenityPayload = { name: trimmedName, icon }
+        const payload: AmenityPayload = { name: trimmedName }
         setSaving(true)
 
         try {
@@ -136,11 +130,6 @@ const AmenityManager = ({
         setError('')
         setEditing(amenity)
         setName(amenity.name)
-        setIcon(
-            amenityIconOptions.some((option) => option.value === amenity.icon)
-                ? (amenity.icon as AmenityIconKey)
-                : 'sparkles',
-        )
     }
 
     return (
@@ -168,7 +157,7 @@ const AmenityManager = ({
                             Amenity catalog
                         </h2>
                         <p className="mt-1 text-sm text-slate-500">
-                            Add the amenities you offer and choose an icon for each one.
+                            Add and manage the amenities you offer.
                         </p>
                     </div>
                     <button
@@ -219,41 +208,6 @@ const AmenityManager = ({
                             className="mt-1.5 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0066FF] focus:ring-4 focus:ring-[#0066FF]/15 disabled:opacity-60"
                         />
 
-                        <fieldset className="mt-4">
-                            <legend className="text-xs font-semibold text-slate-600">
-                                Icon
-                            </legend>
-                            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-                                {amenityIconOptions.map((option) => {
-                                    const selected = icon === option.value
-
-                                    return (
-                                        <button
-                                            key={option.value}
-                                            type="button"
-                                            aria-pressed={selected}
-                                            title={option.label}
-                                            disabled={saving}
-                                            onClick={() => setIcon(option.value)}
-                                            className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-medium transition disabled:opacity-50 ${focusRing} ${
-                                                selected
-                                                    ? 'border-[#0066FF]/40 bg-[#0066FF]/10 text-[#0066FF]'
-                                                    : 'border-[rgba(0,0,0,0.08)] bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                                            }`}
-                                        >
-                                            <option.Icon
-                                                aria-hidden="true"
-                                                className="size-4 shrink-0"
-                                            />
-                                            <span className="truncate">
-                                                {option.label}
-                                            </span>
-                                        </button>
-                                    )
-                                })}
-                            </div>
-                        </fieldset>
-
                         <div className="mt-5 flex flex-wrap gap-2">
                             <button
                                 type="submit"
@@ -297,16 +251,8 @@ const AmenityManager = ({
                                         key={amenity.id}
                                         className="flex items-center gap-3 px-3.5 py-3"
                                     >
-                                        <span className="inline-grid size-8 shrink-0 place-items-center rounded-lg bg-[#0066FF]/10 text-[#0066FF]">
-                                            <AmenityGlyph icon={amenity.icon} className="size-4" />
-                                        </span>
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium text-slate-900">
-                                                {amenity.name}
-                                            </p>
-                                            <p className="text-xs text-slate-500">
-                                                {amenityIconLabel(amenity.icon)}
-                                            </p>
+                                            <AmenityTag>{amenity.name}</AmenityTag>
                                         </div>
                                         <button
                                             type="button"

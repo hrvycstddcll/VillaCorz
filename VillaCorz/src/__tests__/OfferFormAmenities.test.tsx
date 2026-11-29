@@ -8,7 +8,7 @@ vi.mock('../services/serviceService', () => ({
     updateService: vi.fn(),
 }))
 
-const karaoke: Amenity = { id: 7, name: 'Karaoke', icon: 'mic' }
+const karaoke: Amenity = { id: 7, name: 'Karaoke' }
 
 const service = {
     id: 12,

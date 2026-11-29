@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Amenity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class AmenityController extends Controller
 {
@@ -16,7 +15,7 @@ class AmenityController extends Controller
             'success' => true,
             'data' => Amenity::query()
                 ->orderBy('name')
-                ->get(['id', 'name', 'icon']),
+                ->get(['id', 'name']),
         ]);
     }
 
@@ -29,12 +28,10 @@ class AmenityController extends Controller
                 'max:80',
                 $this->uniqueNameRule(),
             ],
-            'icon' => ['required', 'string', Rule::in(Amenity::ICONS)],
         ]);
 
         $amenity = Amenity::create([
             'name' => trim($validated['name']),
-            'icon' => $validated['icon'],
         ]);
 
         return response()->json([
@@ -53,12 +50,10 @@ class AmenityController extends Controller
                 'max:80',
                 $this->uniqueNameRule($amenity->id),
             ],
-            'icon' => ['required', 'string', Rule::in(Amenity::ICONS)],
         ]);
 
         $amenity->update([
             'name' => trim($validated['name']),
-            'icon' => $validated['icon'],
         ]);
 
         return response()->json([

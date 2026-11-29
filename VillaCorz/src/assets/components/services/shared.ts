@@ -208,22 +208,3 @@ export const dateParts = (value: string) => {
         weekday: new Intl.DateTimeFormat('en', { weekday: 'long' }).format(date),
     }
 }
-
-export type AmenityIcon = 'tv' | 'cr' | 'ac' | 'fan'
-
-export const amenityIcon = (amenity: string): AmenityIcon | null => {
-    const value = amenity.toLowerCase()
-
-    if (value.includes('tv') || value.includes('television')) return 'tv'
-    if (
-        value.includes('cr') ||
-        value.includes('bath') ||
-        value.includes('toilet')
-    ) {
-        return 'cr'
-    }
-    if (value.includes('fan')) return 'fan'
-    if (value.includes('air') || value.includes('ac')) return 'ac'
-
-    return null
-}

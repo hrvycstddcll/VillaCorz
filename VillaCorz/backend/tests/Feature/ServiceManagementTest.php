@@ -120,8 +120,8 @@ class ServiceManagementTest extends TestCase
     public function test_amenity_ids_are_synced_and_returned(): void
     {
         $admin = $this->makeUser('admin');
-        $speakers = Amenity::create(['name' => 'Speakers', 'icon' => 'speaker']);
-        $mic = Amenity::create(['name' => 'Karaoke', 'icon' => 'mic']);
+        $speakers = Amenity::create(['name' => 'Speakers']);
+        $mic = Amenity::create(['name' => 'Karaoke']);
 
         $create = $this->actingAs($admin)->postJson('/api/services', [
             'name' => 'Amenity Room',

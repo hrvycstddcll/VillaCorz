@@ -667,7 +667,6 @@ class ServiceController extends Controller
             fn ($amenity): array => [
                 'id' => $amenity->id,
                 'name' => $amenity->name,
-                'icon' => $amenity->icon,
             ],
         )->all());
 

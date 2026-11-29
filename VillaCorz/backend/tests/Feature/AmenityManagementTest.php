@@ -23,7 +23,7 @@ class AmenityManagementTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($customer)
-            ->postJson('/api/admin/amenities', ['name' => 'Karaoke', 'icon' => 'mic'])
+            ->postJson('/api/admin/amenities', ['name' => 'Karaoke'])
             ->assertForbidden();
     }
 
@@ -32,11 +32,10 @@ class AmenityManagementTest extends TestCase
         $this->actingAs($this->makeUser('admin'))
             ->postJson('/api/admin/amenities', [
                 'name' => '  Karaoke  ',
-                'icon' => 'mic',
             ])
             ->assertCreated()
             ->assertJsonPath('data.name', 'Karaoke')
-            ->assertJsonPath('data.icon', 'mic');
+            ->assertJsonMissingPath('data.icon');
 
         $this->actingAs($this->makeUser('admin'))
             ->getJson('/api/admin/amenities')
@@ -47,51 +46,37 @@ class AmenityManagementTest extends TestCase
 
     public function test_duplicate_names_are_rejected_case_insensitively(): void
     {
-        Amenity::create(['name' => 'Speakers', 'icon' => 'speaker']);
+        Amenity::create(['name' => 'Speakers']);
 
         $this->actingAs($this->makeUser('admin'))
             ->postJson('/api/admin/amenities', [
                 'name' => 'speakers',
-                'icon' => 'speaker',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('name');
     }
 
-    public function test_icon_must_be_from_the_curated_set(): void
-    {
-        $this->actingAs($this->makeUser('admin'))
-            ->postJson('/api/admin/amenities', [
-                'name' => 'Projector',
-                'icon' => 'not-a-real-icon',
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('icon');
-    }
-
     public function test_admin_can_update_an_amenity(): void
     {
-        $amenity = Amenity::create(['name' => 'Speakers', 'icon' => 'speaker']);
+        $amenity = Amenity::create(['name' => 'Speakers']);
 
         $this->actingAs($this->makeUser('admin'))
             ->putJson("/api/admin/amenities/{$amenity->id}", [
                 'name' => 'Bluetooth Speakers',
-                'icon' => 'music',
             ])
             ->assertOk()
             ->assertJsonPath('data.name', 'Bluetooth Speakers')
-            ->assertJsonPath('data.icon', 'music');
+            ->assertJsonMissingPath('data.icon');
 
         $this->assertDatabaseHas('amenities', [
             'id' => $amenity->id,
             'name' => 'Bluetooth Speakers',
-            'icon' => 'music',
         ]);
     }
 
     public function test_amenity_used_by_an_offer_cannot_be_deleted(): void
     {
-        $amenity = Amenity::create(['name' => 'Karaoke', 'icon' => 'mic']);
+        $amenity = Amenity::create(['name' => 'Karaoke']);
         $service = Service::create([
             'name' => 'Room 1',
             'price' => 3000,
@@ -109,7 +94,7 @@ class AmenityManagementTest extends TestCase
 
     public function test_unused_amenity_can_be_deleted(): void
     {
-        $amenity = Amenity::create(['name' => 'Projector', 'icon' => 'sparkles']);
+        $amenity = Amenity::create(['name' => 'Projector']);
 
         $this->actingAs($this->makeUser('admin'))
             ->deleteJson("/api/admin/amenities/{$amenity->id}")

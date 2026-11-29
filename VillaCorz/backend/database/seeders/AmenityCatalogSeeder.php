@@ -8,13 +8,6 @@ use Illuminate\Database\Seeder;
 
 class AmenityCatalogSeeder extends Seeder
 {
-    private const ICONS = [
-        'TV' => 'tv',
-        'Private CR' => 'bath',
-        'Airconditioned' => 'air-vent',
-        '2 Fans' => 'fan',
-    ];
-
     public function run(): void
     {
         $this->syncForServices();
@@ -35,10 +28,7 @@ class AmenityCatalogSeeder extends Seeder
                 $pivot = [];
 
                 foreach ($labels as $position => $label) {
-                    $amenity = Amenity::firstOrCreate(
-                        ['name' => $label],
-                        ['icon' => self::ICONS[$label] ?? 'sparkles'],
-                    );
+                    $amenity = Amenity::firstOrCreate(['name' => $label]);
 
                     $pivot[$amenity->id] = ['sort_order' => $position];
                 }
