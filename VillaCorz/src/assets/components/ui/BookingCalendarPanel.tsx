@@ -8,6 +8,7 @@ import {
     Trash2,
 } from 'lucide-react'
 import type { BookingRoomChoice, RoomGuests } from './ServicesFooter'
+import GlideSelect from './ReactBits/GlideSelect'
 
 type BookingCalendarPanelProps = {
     checkIn: string
@@ -284,12 +285,9 @@ const BookingCalendarPanel = ({
                         }`}
                     >
                         <div className="mb-2 flex items-center justify-between gap-2">
-                            <label
-                                htmlFor={`booking-room-${index}`}
-                                className="text-[10px] font-medium text-slate-700"
-                            >
+                            <span className="text-[10px] font-medium text-slate-700">
                                 Room {index + 1} / selected room
-                            </label>
+                            </span>
                             {roomGuests.length > 1 && (
                                 <button
                                     type="button"
@@ -314,46 +312,49 @@ const BookingCalendarPanel = ({
                                 </button>
                             )}
                         </div>
-                        <select
-                            id={`booking-room-${index}`}
-                            value={room.stayId ?? ''}
-                            onFocus={() => onSelectedRoomIndexChange(index)}
-                            onChange={(event) => {
-                                onSelectedRoomIndexChange(index)
-                                setRoomGuests((current) =>
-                                    current.map((item, roomIndex) =>
-                                        roomIndex === index
-                                            ? { ...item, stayId: event.target.value || null }
-                                            : item,
-                                    ),
-                                )
-                            }}
-                            className="mb-2 w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] text-slate-700 focus:border-[#0875f9] focus:outline-none"
+                        <div
+                            onFocusCapture={() => onSelectedRoomIndexChange(index)}
+                            className="mb-2 min-w-0"
                         >
-                            <option value="">Choose room or villa</option>
-                            {roomChoices.map((choice) => {
-                                const selectedElsewhere = roomGuests.some(
-                                    (otherRoom, otherIndex) =>
-                                        otherIndex !== index &&
-                                        otherRoom.stayId === choice.id,
-                                )
-                                return (
-                                    <option
-                                        key={choice.id}
-                                        value={choice.id}
-                                        disabled={
-                                            selectedElsewhere ||
-                                            (choice.category === 'exclusive' &&
-                                                otherRoomsAssigned) ||
-                                            (choice.category === 'public' &&
-                                                villaAssignedElsewhere)
+                            <GlideSelect
+                                ariaLabel={`Room ${index + 1}`}
+                                value={room.stayId ?? ''}
+                                onChange={(stayId) => {
+                                    onSelectedRoomIndexChange(index)
+                                    setRoomGuests((current) =>
+                                        current.map((item, roomIndex) =>
+                                            roomIndex === index
+                                                ? { ...item, stayId: stayId || null }
+                                                : item,
+                                        ),
+                                    )
+                                }}
+                                options={[
+                                    { value: '', label: 'Choose room or villa' },
+                                    ...roomChoices.map((choice) => {
+                                        const selectedElsewhere = roomGuests.some(
+                                            (otherRoom, otherIndex) =>
+                                                otherIndex !== index &&
+                                                otherRoom.stayId === choice.id,
+                                        )
+                                        return {
+                                            value: choice.id,
+                                            label: choice.title,
+                                            disabled:
+                                                selectedElsewhere ||
+                                                (choice.category === 'exclusive' &&
+                                                    otherRoomsAssigned) ||
+                                                (choice.category === 'public' &&
+                                                    villaAssignedElsewhere),
                                         }
-                                    >
-                                        {choice.title}
-                                    </option>
-                                )
-                            })}
-                        </select>
+                                    }),
+                                ]}
+                                showTags={false}
+                                size="md"
+                                menuWidth={260}
+                                className="glide-select--fill"
+                            />
+                        </div>
                         {(['adults', 'kids'] as const).map((guestType) => (
                             <div
                                 key={guestType}

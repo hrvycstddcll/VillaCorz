@@ -13,6 +13,7 @@ use App\Models\Service;
 use App\Models\ServiceReview;
 use App\Models\User;
 use App\Queries\Offers\OfferMetricsQuery;
+use App\Support\DashboardRange;
 use App\Support\StayPolicy;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,8 +25,6 @@ use Throwable;
 
 class DashboardController extends Controller
 {
-    private const ALLOWED_RANGES = [7, 30, 90];
-
     private const ALLOWED_FORECAST_PRESETS = ['14', '30', '60'];
 
     private const ALLOWED_BACKTEST_RANGES = [7, 14, 30];
@@ -38,10 +37,15 @@ class DashboardController extends Controller
 
     public function summary(Request $request): JsonResponse
     {
-        $range = (int) $request->integer('range', 30);
-        if (! in_array($range, self::ALLOWED_RANGES, true)) {
-            $range = 30;
-        }
+        $window = DashboardRange::window($request->input('range'));
+        $range = $window['range'];
+        $days = $window['days'];
+        $start = Carbon::instance($window['start']);
+        $end = Carbon::instance($window['end']);
+        $prevStart = Carbon::instance($window['prev_start']);
+        $prevEnd = Carbon::instance($window['prev_end']);
+        $startDate = $window['start_date'];
+        $endDate = $window['end_date'];
 
         $forecastPreset = (string) $request->input('forecast_preset', '30');
         if (! in_array($forecastPreset, self::ALLOWED_FORECAST_PRESETS, true)) {
@@ -55,15 +59,6 @@ class DashboardController extends Controller
 
         $includeHolidays = $request->boolean('include_holidays', true);
         $includeWeekends = $request->boolean('include_weekends', true);
-
-        $start = now()->startOfDay()->subDays($range - 1);
-        $end = now()->endOfDay();
-
-        $prevEnd = $start->copy()->subDay()->endOfDay();
-        $prevStart = $prevEnd->copy()->startOfDay()->subDays($range - 1);
-
-        $startDate = $start->toDateString();
-        $endDate = $end->toDateString();
 
         // --- Current window metrics ---
         $revenue = (float) Payment::query()
@@ -138,7 +133,7 @@ class DashboardController extends Controller
 
         $offerMetricsQuery = app(OfferMetricsQuery::class);
         $services = $offerMetricsQuery->services();
-        $offerMetrics = $offerMetricsQuery->metricsFor($services, $range, $start, $end);
+        $offerMetrics = $offerMetricsQuery->metricsFor($services, $days, $start, $end);
 
         $paidStayRooms = BookingRoom::query()
             ->whereHas('booking', function ($query) use ($start, $end) {
@@ -173,7 +168,7 @@ class DashboardController extends Controller
             return (float) $room->line_total * ($nightsInRange / $booking->nights);
         });
         $activeServiceCount = $services->where('status', 'active')->count();
-        $availableRoomNights = $activeServiceCount * $range;
+        $availableRoomNights = $activeServiceCount * $days;
         $bookedForwardRevenue = (float) Payment::query()
             ->where('status', 'paid')
             ->whereHas('booking', function ($query) {
@@ -283,7 +278,7 @@ class DashboardController extends Controller
             ->pluck('total', 'day');
 
         $series = [];
-        $cursor = $start->copy();
+        $cursor = $start;
         while ($cursor->lte($end)) {
             $day = $cursor->toDateString();
             $series[] = [
@@ -292,7 +287,7 @@ class DashboardController extends Controller
                 'revenue' => (float) ($revenueByDay[$day] ?? 0),
                 'visits' => (int) ($visitsByDay[$day] ?? 0),
             ];
-            $cursor->addDay();
+            $cursor = $cursor->addDay();
         }
 
         // --- Top services by bookings in the selected window ---

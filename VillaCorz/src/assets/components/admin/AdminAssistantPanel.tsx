@@ -14,6 +14,7 @@ import type {
     AssistantChatContext,
     AssistantChatMessage,
     AssistantPage,
+    DashboardRange,
 } from '../../../services/types'
 
 type DisplayMessage = AssistantChatMessage & { id: string }
@@ -38,6 +39,8 @@ const allowedReports: Array<AdminReportKind | 'activity'> = [
     'traffic',
     'activity',
 ]
+
+const allowedDashboardRanges: DashboardRange[] = ['week', 'month', 'year']
 
 const getErrorMessage = (error: unknown) => {
     if (axios.isAxiosError(error)) {
@@ -78,10 +81,8 @@ const AdminAssistantPanel = () => {
             : undefined
         const from = searchParams.get('from') ?? undefined
         const to = searchParams.get('to') ?? undefined
-        const rawRange = Number(searchParams.get('range'))
-        const range = [7, 30, 90].includes(rawRange)
-            ? (rawRange as 7 | 30 | 90)
-            : undefined
+        const rawRange = searchParams.get('range')
+        const range = allowedDashboardRanges.find((item) => item === rawRange)
 
         return {
             page,

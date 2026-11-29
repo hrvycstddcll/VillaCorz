@@ -27,11 +27,13 @@ import type {
     AdminReportKind,
     AdminReportRow,
     AdminReportSchedule,
+    DashboardRange,
 } from '../../../services/types'
 import { money } from '../../../lib/format'
 import AdminCard from '../admin/AdminCard'
 import AdminEmptyState from '../admin/AdminEmptyState'
 import AdminFilterPills from '../admin/AdminFilterPills'
+import GlideSelect from '../ui/ReactBits/GlideSelect'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
 
@@ -49,6 +51,18 @@ const reportOptions: Array<{ value: AdminReportKind | 'activity'; label: string 
 ]
 
 type ReportTab = (typeof reportOptions)[number]['value']
+type ReportRange = '' | DashboardRange
+
+const dateRangeOptions: Array<{ value: ReportRange; label: string }> = [
+    { value: '', label: 'All time' },
+    { value: 'week', label: 'Week' },
+    { value: 'month', label: 'Month' },
+    { value: 'year', label: 'Year' },
+]
+
+const parseRange = (value: string | null): ReportRange =>
+    value === 'week' || value === 'month' || value === 'year' ? value : ''
+
 type SavedView = { name: string; query: string }
 type ReportResult = {
     key: string
@@ -108,6 +122,7 @@ const Reports = () => {
     const to = searchParams.get('to') ?? ''
     const dateField =
         searchParams.get('date_field') === 'check_in' ? 'check_in' : undefined
+    const range = parseRange(searchParams.get('range'))
     const search = searchParams.get('search') ?? ''
     const status = searchParams.get('status') ?? ''
     const category = (searchParams.get('category') ?? 'all') as ActivityLogCategory
@@ -151,6 +166,7 @@ const Reports = () => {
     const requestKey = [
         report,
         refreshKey,
+        range,
         from,
         to,
         search,
@@ -162,13 +178,14 @@ const Reports = () => {
     const activityQuery = useMemo<ActivityLogQuery>(
         () => ({
             category,
+            range: range || undefined,
             from: from || undefined,
             to: to || undefined,
             search: search || undefined,
             page,
             per_page: pageSize,
         }),
-        [category, from, to, search, page],
+        [category, range, from, to, search, page],
     )
     const loading = result?.key !== requestKey && failure?.key !== requestKey
     const error = failure?.key === requestKey ? failure.message : ''
@@ -232,6 +249,7 @@ const Reports = () => {
         } else {
             getAdminReport({
                 report,
+                range: range || undefined,
                 from: from || undefined,
                 to: to || undefined,
                 date_field: dateField,
@@ -265,7 +283,19 @@ const Reports = () => {
         return () => {
             active = false
         }
-    }, [activityQuery, dateField, from, page, report, refreshKey, requestKey, search, status, to])
+    }, [
+        activityQuery,
+        dateField,
+        from,
+        page,
+        range,
+        report,
+        refreshKey,
+        requestKey,
+        search,
+        status,
+        to,
+    ])
 
     const updateParams = (updates: Record<string, string | null>) => {
         setExpandedRow(null)
@@ -279,11 +309,8 @@ const Reports = () => {
         setSearchParams(next, { replace: true })
     }
 
-    const handleDatePreset = (days: number) => {
-        const today = new Date()
-        const first = new Date(today)
-        first.setDate(today.getDate() - days + 1)
-        updateParams({ from: dateValue(first), to: dateValue(today) })
+    const handleDateRange = (value: ReportRange) => {
+        updateParams({ range: value || null, from: null, to: null })
     }
 
     const handleExport = async () => {
@@ -296,6 +323,7 @@ const Reports = () => {
                     ? await exportActivityLogs(activityQuery)
                     : await exportAdminReport({
                           report,
+                          range: range || undefined,
                           from: from || undefined,
                           to: to || undefined,
                           date_field: dateField,
@@ -716,7 +744,10 @@ const Reports = () => {
                                     max={to || undefined}
                                     placeholder="mm/dd/yyyy"
                                     onChange={(event) =>
-                                        updateParams({ from: event.target.value || null })
+                                        updateParams({
+                                            from: event.target.value || null,
+                                            range: null,
+                                        })
                                     }
                                     className={`h-11 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-3 text-sm tabular-nums outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/20 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 ${focusRing}`}
                                 />
@@ -731,7 +762,10 @@ const Reports = () => {
                                     min={from || undefined}
                                     placeholder="mm/dd/yyyy"
                                     onChange={(event) =>
-                                        updateParams({ to: event.target.value || null })
+                                        updateParams({
+                                            to: event.target.value || null,
+                                            range: null,
+                                        })
                                     }
                                     className={`h-11 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-3 text-sm tabular-nums outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/20 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 ${focusRing}`}
                                 />
@@ -739,20 +773,26 @@ const Reports = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            {[7, 30, 90].map((days) => (
+                            {dateRangeOptions.map(({ value, label }) => (
                                 <button
-                                    key={days}
+                                    key={value || 'all'}
                                     type="button"
-                                    onClick={() => handleDatePreset(days)}
-                                    className={`min-h-11 rounded-lg px-3 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 ${focusRing}`}
+                                    aria-pressed={range === value}
+                                    onClick={() => handleDateRange(value)}
+                                    className={`min-h-11 rounded-lg px-3 text-[10px] font-semibold ${focusRing} ${
+                                        range === value
+                                            ? 'bg-white text-[#006dfc]'
+                                            : 'text-slate-600 hover:bg-slate-100'
+                                    }`}
                                 >
-                                    {days} days
+                                    {label}
                                 </button>
                             ))}
                             <button
                                 type="button"
                                 onClick={() =>
                                     updateParams({
+                                        range: null,
                                         from: null,
                                         to: null,
                                         search: null,
@@ -1088,21 +1128,26 @@ const Reports = () => {
                                     className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm outline-none focus:border-[#006dfc] focus:ring-2 focus:ring-[#006dfc]/20 ${focusRing}`}
                                 />
                             </label>
-                            <label className="mt-3 block">
+                            <div className="mt-3 block min-w-0">
                                 <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                     Frequency
                                 </span>
-                                <select
+                                <GlideSelect
+                                    ariaLabel="Frequency"
                                     value={scheduleFrequency}
-                                    onChange={(event) =>
-                                        setScheduleFrequency(event.target.value as 'weekly' | 'monthly')
+                                    onChange={(value) =>
+                                        setScheduleFrequency(value as 'weekly' | 'monthly')
                                     }
-                                    className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] bg-white px-3 text-sm ${focusRing}`}
-                                >
-                                    <option value="weekly">Weekly · last 7 days</option>
-                                    <option value="monthly">Monthly · last 30 days</option>
-                                </select>
-                            </label>
+                                    options={[
+                                        { value: 'weekly', label: 'Weekly · completed Sun–Sat' },
+                                        { value: 'monthly', label: 'Monthly · completed month' },
+                                    ]}
+                                    showTags={false}
+                                    size="md"
+                                    menuWidth={240}
+                                    className="glide-select--fill"
+                                />
+                            </div>
                             <p className="mt-2 text-xs leading-5 text-slate-500">
                                 CSV exports are sent at 8:00 AM on the next scheduled run. The server scheduler must be active.
                             </p>

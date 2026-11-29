@@ -11,7 +11,6 @@ type AdminFilterPillsProps<Value extends string | number> = {
     options: AdminFilterOption<Value>[]
     value: Value
     onChange: (value: Value) => void
-    /** Styling only: renders each option as a rounded pill instead of a rounded rectangle. */
     pill?: boolean
 }
 

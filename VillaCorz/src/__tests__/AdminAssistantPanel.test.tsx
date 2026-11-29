@@ -13,7 +13,7 @@ const answer = 'Revenue rose in the selected window. Verify figures in Reports b
 
 const renderPanel = () =>
     render(
-        <MemoryRouter initialEntries={['/reports?report=revenue&from=2026-11-01&to=2026-11-18&range=30']}>
+        <MemoryRouter initialEntries={['/reports?report=revenue&from=2026-11-01&to=2026-11-18&range=month']}>
             <AdminAssistantPanel />
         </MemoryRouter>,
     )
@@ -61,7 +61,7 @@ test('sends page context and renders the assistant answer', async () => {
             report: 'revenue',
             from: '2026-11-01',
             to: '2026-11-18',
-            range: 30,
+            range: 'month',
         },
         history: [],
     })

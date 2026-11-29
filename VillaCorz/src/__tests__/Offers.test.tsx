@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Offers from '../assets/components/pages/Offers'
 import { getAmenities } from '../services/amenityService'
@@ -77,6 +77,21 @@ beforeEach(() => {
     vi.clearAllMocks()
 })
 
+const press = (element: HTMLElement) => {
+    fireEvent.pointerDown(element, {
+        button: 0,
+        pointerId: 1,
+        clientX: 10,
+        timeStamp: 10,
+    })
+    fireEvent.pointerUp(element, {
+        button: 0,
+        pointerId: 1,
+        clientX: 10,
+        timeStamp: 20,
+    })
+}
+
 it('opens the edit form when an offer row is clicked', async () => {
     const table = await renderOffers()
     const villaRow = within(table).getByText('Villa A').closest('tr')
@@ -115,4 +130,13 @@ it('keeps the action menu open when the page scrolls', async () => {
     fireEvent.scroll(window)
 
     expect(screen.getByRole('menu')).toBeInTheDocument()
+})
+
+it('filters performance by status with a RubberSegment', async () => {
+    await renderOffers()
+
+    const promotion = screen.getByRole('radio', { name: /On promotion/i })
+    press(promotion)
+
+    await waitFor(() => expect(promotion).toHaveAttribute('aria-checked', 'true'))
 })

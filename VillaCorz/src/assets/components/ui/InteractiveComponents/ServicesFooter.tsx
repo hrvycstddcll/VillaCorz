@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import StayDateTimeFields from './StayDateTimeFields'
 import ChoosingMascotPrompt from './ChoosingMascotPrompt'
+import GlideSelect from '../ReactBits/GlideSelect'
 import { formatStayDateTime, type StayDateFields } from '../../../../lib/stayDateTime'
 
 export type RoomGuests = {
@@ -515,15 +516,12 @@ const ServicesFooter = ({
                                                     )}
                                                 </div>
                                             </div>
-                                            <label className="mb-2 block">
-                                                <span className="sr-only">
-                                                    Preferred accommodation
-                                                </span>
-                                                <select
+                                            <div className="mb-2 block min-w-0">
+                                                <GlideSelect
+                                                    ariaLabel="Preferred accommodation"
                                                     value={room.stayId ?? ''}
-                                                    onChange={(event) => {
-                                                        const stayId =
-                                                            event.target.value || null
+                                                    onChange={(value) => {
+                                                        const stayId = value || null
                                                         setRoomGuests((currentRooms) => {
                                                             if (!stayId) {
                                                                 return currentRooms.filter(
@@ -543,33 +541,28 @@ const ServicesFooter = ({
                                                             )
                                                         })
                                                     }}
-                                                    className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] sm:text-sm"
-                                                >
-                                                    <option value="">
-                                                        Choose room or villa
-                                                    </option>
-                                                    {roomChoices.map((choice) => {
-                                                        const selectedElsewhere =
-                                                            roomGuests.some(
-                                                                (
-                                                                    otherRoom,
-                                                                    index,
-                                                                ) =>
-                                                                    index !==
-                                                                        roomIndex &&
-                                                                    otherRoom.stayId ===
-                                                                        choice.id,
-                                                            )
-                                                        const unavailable =
-                                                            unavailableRoomIds.includes(
-                                                                choice.id,
-                                                            )
-
-                                                        return (
-                                                            <option
-                                                                key={choice.id}
-                                                                value={choice.id}
-                                                                disabled={
+                                                    options={[
+                                                        { value: '', label: 'Choose room or villa' },
+                                                        ...roomChoices.map((choice) => {
+                                                            const selectedElsewhere =
+                                                                roomGuests.some(
+                                                                    (
+                                                                        otherRoom,
+                                                                        index,
+                                                                    ) =>
+                                                                        index !==
+                                                                            roomIndex &&
+                                                                        otherRoom.stayId ===
+                                                                            choice.id,
+                                                                )
+                                                            const unavailable =
+                                                                unavailableRoomIds.includes(
+                                                                    choice.id,
+                                                                )
+                                                            return {
+                                                                value: choice.id,
+                                                                label: `${choice.title}${unavailable ? ' (unavailable)' : ''}`,
+                                                                disabled:
                                                                     selectedElsewhere ||
                                                                     (unavailable &&
                                                                         room.stayId !==
@@ -579,18 +572,16 @@ const ServicesFooter = ({
                                                                         otherRoomsAssigned) ||
                                                                     (choice.category ===
                                                                         'public' &&
-                                                                        villaAssignedElsewhere)
-                                                                }
-                                                            >
-                                                                {choice.title}
-                                                                {unavailable
-                                                                    ? ' (unavailable)'
-                                                                    : ''}
-                                                            </option>
-                                                        )
-                                                    })}
-                                                </select>
-                                            </label>
+                                                                        villaAssignedElsewhere),
+                                                            }
+                                                        }),
+                                                    ]}
+                                                    showTags={false}
+                                                    size="md"
+                                                    menuWidth={260}
+                                                    className="glide-select--fill"
+                                                />
+                                            </div>
                                             {(
                                                 [
                                                     {

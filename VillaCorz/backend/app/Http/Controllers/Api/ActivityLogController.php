@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Support\DashboardRange;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -108,6 +109,7 @@ class ActivityLogController extends Controller
     {
         $request->validate([
             'category' => ['nullable', 'in:all,changes,access'],
+            'range' => ['nullable', 'in:'.implode(',', DashboardRange::RANGES)],
             'action' => ['nullable', 'string', 'max:40'],
             'subject_type' => ['nullable', 'string', 'max:255'],
             'user_id' => ['nullable', 'integer', 'min:1'],
@@ -140,6 +142,14 @@ class ActivityLogController extends Controller
             ->when($request->filled('subject_type'), function (Builder $query) use ($request) {
                 $query->where('subject_type', (string) $request->string('subject_type'));
             })
+            ->when(
+                ! $request->filled('from') && ! $request->filled('to') && $request->filled('range'),
+                function (Builder $query) use ($request) {
+                    $window = DashboardRange::window($request->string('range')->toString());
+
+                    $query->whereBetween('created_at', [$window['start'], $window['end']]);
+                }
+            )
             ->when($request->filled('from'), function (Builder $query) use ($request) {
                 $query->whereDate('created_at', '>=', $request->date('from'));
             })

@@ -20,6 +20,7 @@ import {
 import OfferImageManager, {
     type ManagedOfferImage,
 } from './OfferImageManager'
+import GlideSelect from '../ui/ReactBits/GlideSelect'
 
 type OfferFormModalProps = {
     service: Service | null
@@ -519,29 +520,28 @@ const OfferFormModal = ({
 
         return (
             <>
-                <div>
-                    <label
-                        htmlFor={`offer-${group}-discount-type`}
-                        className="text-xs font-semibold text-slate-600"
-                    >
+                <div className="min-w-0">
+                    <span className="text-xs font-semibold text-slate-600">
                         Discount type
-                    </label>
-                    <select
-                        id={`offer-${group}-discount-type`}
+                    </span>
+                    <GlideSelect
+                        ariaLabel={`Discount type ${group}`}
                         value={entry.type}
                         disabled={submitting}
-                        onChange={(event) =>
+                        onChange={(value) =>
                             changeType(
-                                event.target.value as
-                                    | ServiceDiscountType
-                                    | 'none',
+                                value as ServiceDiscountType | 'none',
                             )
                         }
-                        className={inputClass(Boolean(typeError))}
-                    >
-                        <option value="none">No discount</option>
-                        <option value="fixed">Discount value (₱)</option>
-                    </select>
+                        options={[
+                            { value: 'none', label: 'No discount' },
+                            { value: 'fixed', label: 'Discount value (₱)' },
+                        ]}
+                        showTags={false}
+                        size="md"
+                        menuWidth={220}
+                        className="glide-select--fill mt-1"
+                    />
                     {typeError && (
                         <p className="mt-1.5 text-xs text-rose-600">
                             {typeError}
@@ -752,28 +752,27 @@ const OfferFormModal = ({
 
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     {!isEditing && (
-                                        <div>
-                                            <label
-                                                htmlFor="offer-kind"
-                                                className="text-xs font-semibold text-slate-600"
-                                            >
+                                        <div className="min-w-0">
+                                            <span className="text-xs font-semibold text-slate-600">
                                                 Accommodation type{' '}
                                                 <span className="text-rose-500">*</span>
-                                            </label>
-                                            <select
-                                                id="offer-kind"
+                                            </span>
+                                            <GlideSelect
+                                                ariaLabel="Accommodation type"
                                                 value={kind}
                                                 disabled={submitting}
-                                                onChange={(event) =>
-                                                    setKind(event.target.value as ServiceKind)
+                                                onChange={(value) =>
+                                                    setKind(value as ServiceKind)
                                                 }
-                                                className={inputClass(Boolean(fieldErrors.kind))}
-                                            >
-                                                <option value="room">Room</option>
-                                                <option value="exclusive">
-                                                    Whole villa
-                                                </option>
-                                            </select>
+                                                options={[
+                                                    { value: 'room', label: 'Room' },
+                                                    { value: 'exclusive', label: 'Whole villa' },
+                                                ]}
+                                                showTags={false}
+                                                size="md"
+                                                menuWidth={220}
+                                                className="glide-select--fill mt-1"
+                                            />
                                             {fieldErrors.kind && (
                                                 <p className="mt-1.5 text-xs text-rose-600">
                                                     {fieldErrors.kind}
@@ -827,26 +826,25 @@ const OfferFormModal = ({
 
                         {isEditing && (
                             <div className="grid gap-5 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="offer-status"
-                                        className="text-xs font-semibold text-slate-600"
-                                    >
+                                <div className="min-w-0">
+                                    <span className="text-xs font-semibold text-slate-600">
                                         Status <span className="text-rose-500">*</span>
-                                    </label>
-                                    <select
-                                        id="offer-status"
+                                    </span>
+                                    <GlideSelect
+                                        ariaLabel="Status"
                                         value={status}
-                                        onChange={(event) =>
-                                            setStatus(
-                                                event.target.value as ServiceStatus,
-                                            )
+                                        onChange={(value) =>
+                                            setStatus(value as ServiceStatus)
                                         }
-                                        className={inputClass(Boolean(fieldErrors.status))}
-                                    >
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
+                                        options={[
+                                            { value: 'active', label: 'Active' },
+                                            { value: 'inactive', label: 'Inactive' },
+                                        ]}
+                                        showTags={false}
+                                        size="md"
+                                        menuWidth={220}
+                                        className="glide-select--fill mt-1"
+                                    />
                                     {fieldErrors.status && (
                                         <p className="mt-1.5 text-xs text-rose-600">
                                             {fieldErrors.status}

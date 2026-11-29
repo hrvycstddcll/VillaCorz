@@ -7,6 +7,8 @@ use App\Models\BookingRoom;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +17,13 @@ use Tests\TestCase;
 class AdminAssistantTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
 
     private function makeUser(string $role): User
     {
@@ -146,6 +155,8 @@ class AdminAssistantTest extends TestCase
 
     public function test_admin_can_ask_a_grounded_question(): void
     {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
         config()->set('assistant.enabled', true);
         $admin = $this->makeUser('admin');
         $this->seedData($admin);
@@ -156,7 +167,7 @@ class AdminAssistantTest extends TestCase
             'context' => [
                 'page' => 'reports',
                 'report' => 'revenue',
-                'range' => 30,
+                'range' => 'month',
             ],
             'history' => [
                 ['role' => 'user', 'content' => 'Hello'],
@@ -168,6 +179,8 @@ class AdminAssistantTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.sources.page', 'reports')
             ->assertJsonPath('data.sources.report', 'revenue')
+            ->assertJsonPath('data.sources.window.start', '2026-11-01')
+            ->assertJsonPath('data.sources.window.end', '2026-11-30')
             ->assertJsonPath('data.sources.window.days', 30)
             ->assertJsonPath('data.answer', "Revenue rose in the selected window.\nVerify figures in Reports before acting.");
 

@@ -10,6 +10,7 @@ import {
     Plus,
     UsersRound,
 } from 'lucide-react'
+import GlideSelect from './ReactBits/GlideSelect'
 
 export type RoomGuests = {
     stayId: string | null
@@ -504,13 +505,11 @@ const ServicesFooter = ({
                                                     </button>
                                                 )}
                                             </div>
-                                            <label className="mb-2 block">
-                                                <span className="sr-only">
-                                                    Preferred accommodation
-                                                </span>
-                                                <select
+                                            <div className="mb-2 block min-w-0">
+                                                <GlideSelect
+                                                    ariaLabel="Preferred accommodation"
                                                     value={room.stayId ?? ''}
-                                                    onChange={(event) =>
+                                                    onChange={(value) =>
                                                         setRoomGuests(
                                                             (currentRooms) =>
                                                                 currentRooms.map(
@@ -523,53 +522,47 @@ const ServicesFooter = ({
                                                                             ? {
                                                                                   ...currentRoom,
                                                                                   stayId:
-                                                                                      event
-                                                                                          .target
-                                                                                          .value ||
+                                                                                      value ||
                                                                                       null,
                                                                               }
                                                                             : currentRoom,
                                                                 ),
                                                         )
                                                     }
-                                                    className="w-full rounded border border-slate-200 bg-white px-2.5 py-2 text-[10px] text-slate-700 outline-none focus:border-[#0875f9] focus:ring-1 focus:ring-[#0875f9]"
-                                                >
-                                                    <option value="">
-                                                        Choose room or villa
-                                                    </option>
-                                                    {roomChoices.map((choice) => {
-                                                        const selectedElsewhere =
-                                                            roomGuests.some(
-                                                                (
-                                                                    otherRoom,
-                                                                    index,
-                                                                ) =>
-                                                                    index !==
-                                                                        roomIndex &&
-                                                                    otherRoom.stayId ===
-                                                                        choice.id,
-                                                            )
-
-                                                        return (
-                                                            <option
-                                                                key={choice.id}
-                                                                value={choice.id}
-                                                                disabled={
+                                                    options={[
+                                                        { value: '', label: 'Choose room or villa' },
+                                                        ...roomChoices.map((choice) => {
+                                                            const selectedElsewhere =
+                                                                roomGuests.some(
+                                                                    (
+                                                                        otherRoom,
+                                                                        index,
+                                                                    ) =>
+                                                                        index !==
+                                                                            roomIndex &&
+                                                                        otherRoom.stayId ===
+                                                                            choice.id,
+                                                                )
+                                                            return {
+                                                                value: choice.id,
+                                                                label: choice.title,
+                                                                disabled:
                                                                     selectedElsewhere ||
                                                                     (choice.category ===
                                                                         'exclusive' &&
                                                                         otherRoomsAssigned) ||
                                                                     (choice.category ===
                                                                         'public' &&
-                                                                        villaAssignedElsewhere)
-                                                                }
-                                                            >
-                                                                {choice.title}
-                                                            </option>
-                                                        )
-                                                    })}
-                                                </select>
-                                            </label>
+                                                                        villaAssignedElsewhere),
+                                                            }
+                                                        }),
+                                                    ]}
+                                                    showTags={false}
+                                                    size="md"
+                                                    menuWidth={260}
+                                                    className="glide-select--fill"
+                                                />
+                                            </div>
                                             {(
                                                 [
                                                     {

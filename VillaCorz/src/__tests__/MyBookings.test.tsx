@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MyBookings from '../assets/components/pages/MyBookings'
 import { getBookings } from '../services/bookingService'
@@ -112,5 +112,20 @@ describe('MyBookings', () => {
         await screen.findByText('VC-LEGACY-1')
 
         expect(screen.getByText(/2 nights/)).toBeInTheDocument()
+    })
+
+    it('switches booking status with tabs', async () => {
+        renderBookings([
+            makeBooking('VC-BOOKED-2', 'booked', addDays(20)),
+            makeBooking('VC-CANCELLED-2', 'cancelled', addDays(20)),
+        ])
+
+        await screen.findByText('VC-BOOKED-2')
+        fireEvent.click(screen.getByRole('tab', { name: /Cancelled/i }))
+
+        await waitFor(() => {
+            expect(screen.getByText('VC-CANCELLED-2')).toBeInTheDocument()
+            expect(screen.queryByText('VC-BOOKED-2')).not.toBeInTheDocument()
+        })
     })
 })

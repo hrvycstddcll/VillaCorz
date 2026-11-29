@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\StayPolicy;
 use App\Support\StayTime;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -18,6 +19,13 @@ use Tests\TestCase;
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
 
     private function fakeSarimaxForecast(array $overrides = []): void
     {
@@ -132,16 +140,20 @@ class DashboardTest extends TestCase
 
     public function test_admin_gets_dashboard_summary_with_expected_shape(): void
     {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
         $this->fakeSarimaxForecast();
         $admin = $this->makeUser('admin');
 
         $response = $this->actingAs($admin)
-            ->getJson('/api/dashboard?range=7')
+            ->getJson('/api/dashboard?range=week')
             ->assertOk()
             ->assertJsonPath('success', true);
 
         $data = $response->json('data');
-        $this->assertSame(7, $data['range']);
+        $this->assertSame('week', $data['range']);
+        $this->assertSame('2026-11-15', $data['start']);
+        $this->assertSame('2026-11-21', $data['end']);
         $this->assertArrayHasKey('revenue', $data['metrics']);
         $this->assertArrayHasKey('check_ins', $data['metrics']);
         $this->assertArrayHasKey('new_bookings', $data['metrics']);
@@ -158,6 +170,8 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_reflects_a_paid_booking_in_the_range(): void
     {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
         $this->fakeSarimaxForecast();
         $admin = $this->makeUser('admin');
         $customer = $this->makeUser('customer');
@@ -166,7 +180,7 @@ class DashboardTest extends TestCase
         $booking = $this->seedPaidBooking($customer, $service);
 
         $response = $this->actingAs($admin)
-            ->getJson('/api/dashboard?range=30')
+            ->getJson('/api/dashboard?range=month')
             ->assertOk();
 
         $metrics = $response->json('data.metrics');
@@ -176,6 +190,41 @@ class DashboardTest extends TestCase
 
         $references = collect($response->json('data.recent_bookings'))->pluck('reference');
         $this->assertTrue($references->contains($booking->reference));
+    }
+
+    public function test_dashboard_supports_calendar_month_and_year_ranges(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        $this->fakeSarimaxForecast();
+        $admin = $this->makeUser('admin');
+
+        $month = $this->actingAs($admin)
+            ->getJson('/api/dashboard?range=month')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('month', $month['range']);
+        $this->assertSame('2026-11-01', $month['start']);
+        $this->assertSame('2026-11-30', $month['end']);
+        $this->assertCount(30, $month['series']);
+
+        $year = $this->actingAs($admin)
+            ->getJson('/api/dashboard?range=year')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('year', $year['range']);
+        $this->assertSame('2026-01-01', $year['start']);
+        $this->assertSame('2026-12-31', $year['end']);
+        $this->assertCount(365, $year['series']);
+
+        $fallback = $this->actingAs($admin)
+            ->getJson('/api/dashboard?range=7')
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('month', $fallback['range']);
     }
 
     public function test_occupancy_forecast_uses_paid_stay_room_nights_and_returns_room_recommendations(): void

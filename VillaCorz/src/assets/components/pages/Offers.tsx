@@ -35,7 +35,9 @@ import {
 import type { DashboardSummary } from '../../../services/types'
 import AdminCard from '../admin/AdminCard'
 import AdminEmptyState from '../admin/AdminEmptyState'
-import AdminFilterPills from '../admin/AdminFilterPills'
+import GlideSelect from '../ui/ReactBits/GlideSelect'
+import RubberSegment from '../ui/ReactBits/RubberSegment'
+import { adminSegmentTheme } from '../ui/ReactBits/adminSegmentTheme'
 import AdminStatStrip, { type AdminStat } from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
 import AmenityManager from '../offers/AmenityManager'
@@ -285,7 +287,7 @@ const Offers = () => {
             const [serviceResponse, dashboardResponse, amenityResponse] =
                 await Promise.all([
                     getServices(),
-                    getDashboard(30),
+                    getDashboard('month'),
                     getAmenities().catch(() => null),
                 ])
             const nextServices = serviceResponse.data.data ?? []
@@ -668,44 +670,53 @@ const Offers = () => {
                                         />
                                     </span>
                                 </label>
-                                <label>
+                                <div className="min-w-0">
                                     <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                         Sort by
                                     </span>
-                                    <select
+                                    <GlideSelect
+                                        ariaLabel="Sort by"
                                         value={sort}
-                                        onChange={(event) =>
-                                            updateParams({ sort: event.target.value })
+                                        onChange={(value) =>
+                                            updateParams({ sort: value })
                                         }
-                                        className={`h-11 min-w-40 rounded-lg border border-[rgba(0,0,0,0.1)] bg-white px-3 text-sm ${focusRing}`}
-                                    >
-                                        {sortOptions.map((option) => (
-                                            <option key={option.value} value={option.value}>
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
+                                        options={sortOptions.map((option) => ({
+                                            value: option.value,
+                                            label: option.label,
+                                        }))}
+                                        showTags={false}
+                                        size="md"
+                                        menuWidth={200}
+                                    />
+                                </div>
                             </div>
                         </div>
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <AdminFilterPills
-                                label="Filter offers by status"
+                            <RubberSegment
+                                {...adminSegmentTheme}
+                                aria-label="Filter offers by status"
                                 value={filter}
                                 onChange={(value) =>
                                     updateParams({ status: value === 'all' ? null : value })
                                 }
-                                options={filters.map((option) => ({
-                                    ...option,
-                                    count: metricsUnavailable
+                                items={filters.map((option) => {
+                                    const count = metricsUnavailable
                                         ? undefined
                                         :
                                         option.value === 'all'
                                             ? services.length
                                             : option.value === 'promotion'
                                               ? onSaleCount
-                                            : services.filter((service) => service.status === option.value).length,
-                                }))}
+                                            : services.filter((service) => service.status === option.value).length
+
+                                    return {
+                                        value: option.value,
+                                        label: option.label,
+                                        count,
+                                    }
+                                })}
+                                equalSlots
+                                className="max-w-full min-w-0"
                             />
                         </div>
                     </div>

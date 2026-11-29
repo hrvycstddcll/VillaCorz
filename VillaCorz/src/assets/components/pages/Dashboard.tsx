@@ -24,6 +24,7 @@ import {
 import { adjustServicePrice } from '../../../services/serviceService'
 import type {
     AdminReportKind,
+    DashboardRange,
     DashboardRecentBooking,
     DashboardSummary,
 } from '../../../services/types'
@@ -37,13 +38,19 @@ import AdminCard from '../admin/AdminCard'
 import AdminEmptyState from '../admin/AdminEmptyState'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
-import AdminFilterPills from '../admin/AdminFilterPills'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import AdminPageHeader from '../ui/InteractiveComponents/AdminPageHeader'
+import GlideSelect from '../ui/ReactBits/GlideSelect'
+import RubberSegment from '../ui/ReactBits/RubberSegment'
+import { adminSegmentTheme } from '../ui/ReactBits/adminSegmentTheme'
 import { WarmTooltip } from '../ui/WarmTooltip'
 
-const ranges = [7, 30, 90] as const
-type Range = (typeof ranges)[number]
+const ranges: DashboardRange[] = ['week', 'month', 'year']
+const rangeLabels: Record<DashboardRange, string> = {
+    week: 'This week',
+    month: 'This month',
+    year: 'This year',
+}
 const forecastPresets = ['14', '30', '60'] as const
 const backtestRanges = [7, 14, 30] as const
 type AnalysisView = 'accuracy' | 'forecast'
@@ -69,8 +76,8 @@ const occupancyChartSeries: DashboardChartSeries[] = [
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]'
 
-const parseRange = (value: string | null): Range =>
-    ranges.includes(Number(value) as Range) ? (Number(value) as Range) : 30
+const parseRange = (value: string | null): DashboardRange =>
+    ranges.find((item) => item === value) ?? 'month'
 
 const statusTone = (status: string) => {
     if (status === 'confirmed' || status === 'completed' || status === 'paid') {
@@ -567,9 +574,9 @@ const Dashboard = () => {
         },
     ]
 
-    const setRange = (next: Range) => {
+    const setRange = (next: DashboardRange) => {
         const nextParams = new URLSearchParams(searchParams)
-        nextParams.set('range', String(next))
+        nextParams.set('range', next)
         setSearchParams(nextParams, { replace: true })
     }
 
@@ -706,15 +713,20 @@ const Dashboard = () => {
                                     side="bottom"
                                     size="sm"
                                 >
-                                    <span className="inline-flex">
-                                        <AdminFilterPills
-                                            label="Dashboard date range"
-                                            value={range}
-                                            onChange={setRange}
-                                            options={ranges.map((value) => ({
+                                    <span className="inline-flex max-w-full min-w-0">
+                                        <RubberSegment
+                                            {...adminSegmentTheme}
+                                            aria-label="Dashboard date range"
+                                            items={ranges.map((value) => ({
                                                 value,
-                                                label: `${value} days`,
+                                                label: rangeLabels[value],
                                             }))}
+                                            value={range}
+                                            onChange={(value) =>
+                                                setRange(value as DashboardRange)
+                                            }
+                                            equalSlots
+                                            className="max-w-full"
                                         />
                                     </span>
                                 </WarmTooltip>
@@ -784,14 +796,14 @@ const Dashboard = () => {
                         Action center
                     </h2>
                     {loading ? (
-                        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div data-testid="action-center-grid" className="mt-3 grid grid-cols-2 gap-2 min-[560px]:max-[639px]:grid-cols-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
                             {Array.from({ length: 4 }).map((_, i) => (
-                                <div key={i} className="h-full w-full rounded-xl border-2 border-slate-200 bg-white/60 p-4">
-                                    <div className="flex items-center justify-between">
-                                        <div className="h-8 w-16 animate-pulse rounded bg-slate-200/80" />
-                                        <div className="h-6 w-6 animate-pulse rounded bg-slate-200/80" />
+                                <div key={i} className="h-full w-full rounded-xl border-2 border-slate-200 bg-white/60 p-3 sm:p-4">
+                                    <div className="flex items-center justify-between gap-2 sm:gap-3">
+                                        <div className="h-6 w-10 animate-pulse rounded bg-slate-200/80 sm:h-8 sm:w-16" />
+                                        <div className="size-5 shrink-0 animate-pulse rounded bg-slate-200/80 sm:size-6" />
                                     </div>
-                                    <div className="mt-3 h-4 w-32 animate-pulse rounded bg-slate-200/80" />
+                                    <div className="mt-2 h-3 w-20 animate-pulse rounded bg-slate-200/80 sm:mt-3 sm:h-4 sm:w-32" />
                                 </div>
                             ))}
                         </div>
@@ -811,7 +823,7 @@ const Dashboard = () => {
                             </button>
                         </div>
                     ) : (
-                        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div data-testid="action-center-grid" className="mt-3 grid grid-cols-2 gap-2 min-[560px]:max-[639px]:grid-cols-4 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
                             {actionItems.map((item, index) => {
                                 const Icon = item.icon
                                 const colorStyles = 'bg-white border border-gray-200 text-slate-900 shadow-sm'
@@ -827,19 +839,19 @@ const Dashboard = () => {
                                     <Link
                                         key={item.label}
                                         to={item.href}
-                                        className={`flex h-full w-full flex-col justify-between rounded-xl p-4 transition-all duration-200 hover:shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] ${focusRing} ${colorStyles}`}
+                                        className={`flex h-full w-full flex-col justify-between rounded-xl p-3 transition-all duration-200 hover:shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] sm:p-4 ${focusRing} ${colorStyles}`}
                                     >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex flex-col items-start">
-                                                <span className="text-3xl font-bold font-jakarta-serif tabular-nums">
+                                        <div className="flex items-start justify-between gap-2 sm:gap-3">
+                                            <div className="flex min-w-0 flex-col items-start">
+                                                <span className="text-2xl font-bold font-jakarta-serif tabular-nums sm:text-3xl">
                                                     {numberFormatter.format(item.count)}
                                                 </span>
-                                                <p className="mt-3 text-sm font-medium text-gray-700">
+                                                <p className="mt-2 text-[11px] leading-tight font-medium text-gray-700 sm:mt-3 sm:text-sm">
                                                     {item.label}
                                                 </p>
                                             </div>
-                                            <div className={`w-12 h-12 rounded-2xl backdrop-blur-lg border shadow-md flex items-center justify-center text-white shrink-0 ${iconStyles}`}>
-                                                <Icon className="w-6 h-6" aria-hidden="true" />
+                                            <div className={`size-10 shrink-0 rounded-xl backdrop-blur-lg border shadow-md flex items-center justify-center text-white sm:size-12 sm:rounded-2xl ${iconStyles}`}>
+                                                <Icon className="size-5 sm:size-6" aria-hidden="true" />
                                             </div>
                                         </div>
                                     </Link>
@@ -1031,7 +1043,7 @@ const Dashboard = () => {
                                         series={revenueChartSeries}
 
 
-                                        ariaLabel={`Daily revenue for the last ${range} days`}
+                                        ariaLabel={`Daily revenue for ${rangeLabels[range].toLowerCase()}`}
 
 
                                         formatValue={money}
@@ -1222,38 +1234,33 @@ const Dashboard = () => {
                         ))}
                     </div>
 
-                    <div className="flex gap-2 border-b border-[rgba(0,0,0,0.06)]">
-                        {[
-                            {
-                                key: 'accuracy' as const,
-                                label: 'Backtest accuracy',
-                                tip: 'Compare actual vs predicted paid days.',
-                            },
-                            {
-                                key: 'forecast' as const,
-                                label: 'Occupancy outlook',
-                                tip: 'View forecast occupancy by day.',
-                            },
-                        ].map((tab) => (
-                            <WarmTooltip
-                                key={tab.key}
-                                content={tab.tip}
-                                side="bottom"
-                                size="sm"
-                            >
-                                <button
-                                    type="button"
-                                    aria-pressed={analysisView === tab.key}
-                                    onClick={() => setAnalysisView(tab.key)}
-                                    className={`min-h-11 border-b-2 px-3 text-xs font-semibold transition-colors ${focusRing} ${analysisView === tab.key
-                                            ? 'border-[#006dfc] text-[#006dfc]'
-                                            : 'border-transparent text-slate-500 hover:text-slate-900'
-                                        }`}
-                                >
-                                    {tab.label}
-                                </button>
-                            </WarmTooltip>
-                        ))}
+                    <div className="border-b border-[rgba(0,0,0,0.06)] pb-3">
+                        <WarmTooltip
+                            content={
+                                isAccuracy
+                                    ? 'Compare actual vs predicted paid days.'
+                                    : 'View forecast occupancy by day.'
+                            }
+                            side="bottom"
+                            size="sm"
+                        >
+                            <span className="inline-flex max-w-full min-w-0">
+                                <RubberSegment
+                                    {...adminSegmentTheme}
+                                    aria-label="Analysis view"
+                                    items={[
+                                        { value: 'accuracy', label: 'Backtest accuracy' },
+                                        { value: 'forecast', label: 'Occupancy outlook' },
+                                    ]}
+                                    value={analysisView}
+                                    onChange={(value) =>
+                                        setAnalysisView(value as AnalysisView)
+                                    }
+                                    size="sm"
+                                    className="max-w-full"
+                                />
+                            </span>
+                        </WarmTooltip>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1274,7 +1281,7 @@ const Dashboard = () => {
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-end gap-3">
-                                        <label className="grid gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                        <div className="grid min-w-0 gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                                             <WarmTooltip
                                                 content={isAccuracy ? 'Past days to compare results.' : 'Days to forecast occupancy.'}
                                                 side="top"
@@ -1285,22 +1292,24 @@ const Dashboard = () => {
                                                     <Info className="size-3" aria-hidden="true" />
                                                 </span>
                                             </WarmTooltip>
-                                            <select
-                                                value={isAccuracy ? backtestRange : forecastPreset}
-                                                onChange={(event) => {
+                                            <GlideSelect
+                                                ariaLabel={isAccuracy ? 'Backtest window' : 'Forecast window'}
+                                                value={isAccuracy ? String(backtestRange) : forecastPreset}
+                                                onChange={(value) => {
                                                     if (isAccuracy) {
-                                                        setBacktestRange(Number(event.target.value) as (typeof backtestRanges)[number]);
+                                                        setBacktestRange(Number(value) as (typeof backtestRanges)[number]);
                                                     } else {
-                                                        setForecastPreset(event.target.value as (typeof forecastPresets)[number]);
+                                                        setForecastPreset(value as (typeof forecastPresets)[number]);
                                                     }
                                                 }}
-                                                className={`min-h-11 rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 text-xs font-medium normal-case tracking-normal text-slate-800 ${focusRing}`}
-                                            >
-                                                {isAccuracy
-                                                    ? backtestRanges.map((days) => (<option key={days} value={days}>Last {days} days</option>))
-                                                    : forecastPresets.map((days) => (<option key={days} value={days}>{days} days</option>))}
-                                            </select>
-                                        </label>
+                                                options={isAccuracy
+                                                    ? backtestRanges.map((days) => ({ value: String(days), label: `Last ${days} days` }))
+                                                    : forecastPresets.map((days) => ({ value: days, label: `${days} days` }))}
+                                                showTags={false}
+                                                size="md"
+                                                menuWidth={160}
+                                            />
+                                        </div>
                                     </div>
                                 </div>
 
