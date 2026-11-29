@@ -99,5 +99,6 @@ class DatabaseSeeder extends Seeder
         $this->call(DemoReseedSeeder::class);
         $this->call(DevelopmentParitySeeder::class);
         $this->call(AmenityCatalogSeeder::class);
+        $this->call(ActivitySeeder::class);
     }
 }

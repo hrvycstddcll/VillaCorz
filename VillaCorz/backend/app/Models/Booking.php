@@ -59,6 +59,11 @@ class Booking extends Model
         return $this->hasMany(BookingRoom::class);
     }
 
+    public function addOns(): HasMany
+    {
+        return $this->hasMany(BookingAddOn::class);
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

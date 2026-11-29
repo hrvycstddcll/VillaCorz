@@ -25,6 +25,7 @@ import AccountSettings from './assets/components/pages/AccountSettings'
 import SettingsHub from './assets/components/pages/SettingsHub'
 import PasswordRecovery from './assets/components/pages/PasswordRecovery'
 import ManageOffers from './assets/components/pages/Offers'
+import ManageActivities from './assets/components/pages/ManageActivities'
 import Contact from './assets/components/pages/Contact'
 import Navbar from './assets/components/ui/InteractiveComponents/Navbar'
 import AdminAssistantPanel from './assets/components/admin/AdminAssistantPanel'
@@ -248,6 +249,10 @@ function AppRoutes() {
                         <Route
                             path="/manageOffers"
                             element={<ManageOffers />}
+                        />
+                        <Route
+                            path="/manageActivities"
+                            element={<ManageActivities />}
                         />
                         <Route path="/reports" element={<Reports />} />
                     </Route>

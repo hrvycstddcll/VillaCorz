@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Activity;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
@@ -34,7 +35,7 @@ class BookingController extends Controller
 
         $query = Booking::query()
             ->where('user_id', $request->user()->id)
-            ->with(['rooms.service.images', 'payment', 'latestCancellationRequest'])
+            ->with(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest'])
             ->latest();
 
         if ($status !== 'all' && $status !== null && $status !== '') {
@@ -56,7 +57,7 @@ class BookingController extends Controller
         foreach ($bookings as $booking) {
             if ($booking->payment?->isExpired()) {
                 $booking->payment->markExpired();
-                $booking->load(['rooms.service.images', 'payment', 'latestCancellationRequest']);
+                $booking->load(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest']);
             }
         }
 
@@ -70,14 +71,14 @@ class BookingController extends Controller
     {
         $booking = Booking::query()
             ->where('reference', $reference)
-            ->with(['rooms.service.images', 'payment', 'latestCancellationRequest'])
+            ->with(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest'])
             ->firstOrFail();
 
         $this->authorizeOwner($request, $booking);
 
         if ($booking->payment?->isExpired()) {
             $booking->payment->markExpired();
-            $booking->load(['rooms.service.images', 'payment', 'latestCancellationRequest']);
+            $booking->load(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest']);
         }
 
         return response()->json([
@@ -111,6 +112,9 @@ class BookingController extends Controller
             'contact_email' => ['required', 'email', 'max:254'],
             'contact_phone' => ['required', 'string', 'max:32', new PhoneNumberRule()],
             'payment_method' => ['required', 'string', 'max:40'],
+            'add_ons' => ['sometimes', 'array', 'max:20'],
+            'add_ons.*.activity_id' => ['required', 'integer', 'exists:activities,id'],
+            'add_ons.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
         ]);
 
         $paidDays = (int) ($validated['paid_days'] ?? $validated['nights'] ?? 1);
@@ -136,6 +140,15 @@ class BookingController extends Controller
             ->all();
 
         $serviceIds = array_column($roomsInput, 'service_id');
+
+        $addOnInput = collect($validated['add_ons'] ?? [])
+            ->map(fn (array $addOn) => [
+                'activity_id' => (int) $addOn['activity_id'],
+                'quantity' => (int) $addOn['quantity'],
+            ])
+            ->sortBy('activity_id')
+            ->values()
+            ->all();
 
         if (count($serviceIds) !== count(array_unique($serviceIds))) {
             throw ValidationException::withMessages([
@@ -163,6 +176,7 @@ class BookingController extends Controller
             'contact_email' => $validated['contact_email'],
             'contact_phone' => $contactPhone,
             'payment_method' => $validated['payment_method'],
+            'add_ons' => $addOnInput,
         ]));
 
         $existing = Booking::query()
@@ -182,6 +196,7 @@ class BookingController extends Controller
                 $paidDays,
                 $contactPhone,
                 $roomsInput,
+                $addOnInput,
                 $serviceIds,
                 $idempotencyKey,
                 $requestHash,
@@ -244,6 +259,40 @@ class BookingController extends Controller
                     ]);
                 }
 
+                $addOnsById = collect();
+                $addOnTotal = 0.0;
+
+                if ($addOnInput !== []) {
+                    $addOnIds = array_column($addOnInput, 'activity_id');
+
+                    if (count($addOnIds) !== count(array_unique($addOnIds))) {
+                        throw ValidationException::withMessages([
+                            'add_ons' => 'The same activity cannot be added twice to one booking.',
+                        ]);
+                    }
+
+                    $addOnsById = Activity::query()
+                        ->whereIn('id', $addOnIds)
+                        ->where('is_active', true)
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    if ($addOnsById->count() !== count($addOnIds)) {
+                        throw ValidationException::withMessages([
+                            'add_ons' => 'One or more selected activities are no longer available.',
+                        ]);
+                    }
+
+                    foreach ($addOnInput as $addOn) {
+                        /** @var Activity $activity */
+                        $activity = $addOnsById->get($addOn['activity_id']);
+                        $addOnTotal += (float) $activity->price * $addOn['quantity'];
+                    }
+
+                    $addOnTotal = round($addOnTotal, 2);
+                }
+
                 $roomInputsById = collect($roomsInput)->keyBy('service_id');
                 $adults = (int) collect($roomsInput)->sum('adults');
                 $kids = (int) collect($roomsInput)->sum('kids');
@@ -260,8 +309,8 @@ class BookingController extends Controller
                     'paid_days' => $quote['paid_days'],
                     'adults' => $adults,
                     'kids' => $kids,
-                    'subtotal' => $quote['subtotal'],
-                    'total' => $quote['total'],
+                    'subtotal' => round($quote['subtotal'] + $addOnTotal, 2),
+                    'total' => round($quote['total'] + $addOnTotal, 2),
                     'currency' => 'PHP',
                     'status' => 'pending_payment',
                     'payment_method' => $validated['payment_method'],
@@ -291,6 +340,20 @@ class BookingController extends Controller
                     ]);
                 }
 
+                foreach ($addOnInput as $addOn) {
+                    /** @var Activity $activity */
+                    $activity = $addOnsById->get($addOn['activity_id']);
+
+                    $booking->addOns()->create([
+                        'activity_id' => $activity->id,
+                        'name' => $activity->name,
+                        'image_url' => $activity->image_url,
+                        'unit_price' => $activity->price,
+                        'quantity' => $addOn['quantity'],
+                        'line_total' => round((float) $activity->price * $addOn['quantity'], 2),
+                    ]);
+                }
+
                 $rawToken = Str::random(48);
                 $publicUrl = rtrim((string) config('payments.public_url'), '/');
 
@@ -298,7 +361,7 @@ class BookingController extends Controller
                     'reference' => $this->makePaymentReference(),
                     'provider' => 'demo',
                     'method' => $validated['payment_method'],
-                    'amount' => $quote['total'],
+                    'amount' => round($quote['total'] + $addOnTotal, 2),
                     'currency' => 'PHP',
                     'status' => 'pending',
                     'idempotency_key' => $idempotencyKey,
@@ -368,7 +431,7 @@ class BookingController extends Controller
             return $this->replayBooking($existing, $requestHash);
         }
 
-        $booking = $booking->fresh(['rooms', 'payment']);
+        $booking = $booking->fresh(['rooms', 'addOns', 'payment']);
 
         ActivityLogger::record(
             'booking_created',
@@ -395,7 +458,7 @@ public function cancel(Request $request, string $reference): JsonResponse
     {
         $booking = Booking::query()
             ->where('reference', $reference)
-            ->with(['rooms.service.images', 'payment', 'latestCancellationRequest'])
+            ->with(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest'])
             ->firstOrFail();
 
         $this->authorizeOwner($request, $booking);
@@ -457,7 +520,7 @@ public function cancel(Request $request, string $reference): JsonResponse
         return response()->json([
             'success' => true,
             'message' => 'Booking cancelled.',
-            'data' => $this->bookingPayload($booking->fresh(['rooms', 'payment'])),
+            'data' => $this->bookingPayload($booking->fresh(['rooms', 'addOns', 'payment'])),
         ]);
     }
 
@@ -468,7 +531,7 @@ public function cancel(Request $request, string $reference): JsonResponse
     ): JsonResponse {
         $booking = Booking::query()
             ->where('reference', $reference)
-            ->with(['rooms.service.images', 'payment', 'latestCancellationRequest'])
+            ->with(['rooms.service.images', 'addOns', 'payment', 'latestCancellationRequest'])
             ->firstOrFail();
 
         $this->authorizeOwner($request, $booking);
@@ -614,7 +677,7 @@ public function cancel(Request $request, string $reference): JsonResponse
         return response()->json([
             'success' => true,
             'message' => 'This booking was already created.',
-            'data' => $this->bookingPayload($booking->fresh(['rooms', 'payment'])),
+            'data' => $this->bookingPayload($booking->fresh(['rooms', 'addOns', 'payment'])),
         ]);
     }
 
@@ -720,6 +783,15 @@ public function cancel(Request $request, string $reference): JsonResponse
                 'line_total' => (string) $room->line_total,
                 'description' => $room->service?->description,
                 'image_url' => $room->service?->images?->first()?->image_url,
+            ])->values(),
+            'add_ons' => $booking->addOns->map(fn ($addOn) => [
+                'id' => $addOn->id,
+                'activity_id' => $addOn->activity_id,
+                'name' => $addOn->name,
+                'image_url' => $addOn->image_url,
+                'unit_price' => (string) $addOn->unit_price,
+                'quantity' => $addOn->quantity,
+                'line_total' => (string) $addOn->line_total,
             ])->values(),
             'payment' => $payment ? [
                 'reference' => $payment->reference,
