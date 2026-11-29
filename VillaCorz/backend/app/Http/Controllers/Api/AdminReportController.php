@@ -206,7 +206,7 @@ class AdminReportController extends Controller
             'cancellations' => CancellationRequest::query()
                 ->with([
                     'booking:id,reference,contact_name,contact_email,status,total,payment_method',
-                    'booking.payment:id,booking_id,status,amount,method',
+                    'booking.payment:id,payments.booking_id,status,amount,method',
                     'proof:id,cancellation_request_id,original_name,mime,size',
                     'reviewer:id,firstname,lastname',
                     'refundActor:id,firstname,lastname',
