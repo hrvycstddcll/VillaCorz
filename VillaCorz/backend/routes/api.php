@@ -2,6 +2,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminAssistantController;
 use App\Http\Controllers\Api\AdminBackupController;
@@ -91,6 +92,9 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::get('/payments/{reference}/public-status', [PaymentController::class, 'publicStatus'])
     ->middleware('throttle:30,1');
 
+// Public activity (add-ons) catalog
+Route::get('/activities', [ActivityController::class, 'index']);
+
 // Public service routes
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/services/availability', [AvailabilityController::class, 'range'])
@@ -122,6 +126,12 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/admin/amenities', [AmenityController::class, 'store']);
     Route::put('/admin/amenities/{amenity}', [AmenityController::class, 'update']);
     Route::delete('/admin/amenities/{amenity}', [AmenityController::class, 'destroy']);
+
+    Route::get('/admin/activities', [ActivityController::class, 'adminIndex']);
+    Route::post('/admin/activities', [ActivityController::class, 'store']);
+    Route::put('/admin/activities/{activity}', [ActivityController::class, 'update']);
+    Route::patch('/admin/activities/{activity}/status', [ActivityController::class, 'updateStatus']);
+    Route::delete('/admin/activities/{activity}', [ActivityController::class, 'destroy']);
 
     Route::get('/activity-logs/summary', [ActivityLogController::class, 'summary']);
     Route::get('/activity-logs/export', [ActivityLogController::class, 'export']);

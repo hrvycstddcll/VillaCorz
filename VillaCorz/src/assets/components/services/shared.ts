@@ -1,4 +1,4 @@
-import type { Amenity, Service } from '../../../services/types'
+import type { Amenity, SelectedAddOn, Service } from '../../../services/types'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import { getOfferBadgeLabel, getOfferPricing } from '../../../lib/pricing'
 
@@ -37,6 +37,8 @@ export type ServicesRouteState = {
     booking?: BookingRequest
     reservation?: ReservationRequest
     reviewServiceId?: number
+    step?: number
+    addOns?: SelectedAddOn[]
 }
 
 export const stayCategoryConflicts = (stay: Stay, selectedStays: Stay[]) =>
@@ -49,6 +51,12 @@ export const stayCategoryConflictMessage = (stay: Stay) =>
     stay.category === 'exclusive'
         ? 'Remove your private rooms before adding the whole villa.'
         : 'Remove the whole villa before adding a private room.'
+
+export const getPaxRange = (stay: Stay) => {
+    const match = stay.capacity.match(/\d+(?:\s*-\s*\d+)?/)
+    if (match) return match[0].replace(/\s*-\s*/g, '-')
+    return stay.pax != null ? String(stay.pax) : '—'
+}
 
 export const exclusiveDefaults = {
     badge: 'Best Value',

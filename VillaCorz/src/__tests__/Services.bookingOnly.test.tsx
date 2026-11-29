@@ -168,22 +168,28 @@ describe('Services availability flows', () => {
         } as never)
 
         render(
-            <MemoryRouter>
+            <MemoryRouter
+                initialEntries={[
+                    { pathname: '/services', state: { step: 1 } },
+                ]}
+            >
                 <Services />
             </MemoryRouter>,
         )
 
         const addVilla = await screen.findByRole('button', {
-            name: 'Add Whole Villa to your booking',
+            name: 'Book Whole Villa',
         })
         const addRoom = screen.getByRole('button', {
-            name: 'Add Ocean Room to your booking, good for Good for 2 pax',
+            name: 'Book Ocean Room',
         })
         expect(addRoom).toBeEnabled()
 
         fireEvent.click(addVilla)
         expect(
-            screen.getByRole('button', { name: 'Remove Whole Villa from your booking' }),
+            screen.getByRole('button', {
+                name: 'Whole Villa booked. Continue to guest details',
+            }),
         ).toBeInTheDocument()
         expect(
             screen.getByRole('button', {
@@ -193,11 +199,13 @@ describe('Services availability flows', () => {
 
         fireEvent.click(
             screen.getByRole('button', {
-                name: 'View Ocean Room photo and details',
+                name: 'View Ocean Room photos and details',
             }),
         )
         expect(screen.getByRole('button', { name: 'Blocked' })).toBeDisabled()
-        fireEvent.click(screen.getByRole('button', { name: 'Back to rooms' }))
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'Back to rooms' })[0],
+        )
 
         fireEvent.click(
             screen.getByRole('button', {
@@ -206,7 +214,7 @@ describe('Services availability flows', () => {
         )
         expect(
             screen.getByRole('button', {
-                name: 'Add Ocean Room to your booking, good for Good for 2 pax',
+                name: 'Book Ocean Room',
             }),
         ).toBeEnabled()
     })

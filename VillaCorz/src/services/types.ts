@@ -61,6 +61,43 @@ export type AmenityPayload = {
     name: string
 }
 
+export type Activity = {
+    id: number
+    name: string
+    description: string | null
+    price: string | number
+    image_url: string | null
+    is_active: boolean
+    created_at?: string
+    updated_at?: string
+}
+
+export type ActivityPayload = {
+    name: string
+    description: string
+    price: string | number
+    is_active?: boolean
+    image?: File | null
+}
+
+export type SelectedAddOn = {
+    activity_id: number
+    name: string
+    price: number
+    image_url: string | null
+    quantity: number
+}
+
+export type BookingAddOn = {
+    id: number
+    activity_id: number | null
+    name: string
+    image_url: string | null
+    unit_price: string
+    quantity: number
+    line_total: string
+}
+
 export type Service = {
     id: number
     created_by: number | null
@@ -161,6 +198,7 @@ export type Booking = {
         phone: string | null
     }
     rooms: BookingRoom[]
+    add_ons?: BookingAddOn[]
     payment: BookingPayment | null
     cancellation_request: CancellationRequest | null
     created_at: string
@@ -342,6 +380,7 @@ export type CreateBookingInput = {
     contact_email: string
     contact_phone: string
     payment_method: string
+    add_ons?: Array<{ activity_id: number; quantity: number }>
 }
 
 export type PaymentStatus = {

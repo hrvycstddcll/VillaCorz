@@ -83,6 +83,11 @@ const adminLinks: GooeyNavChild[] = [
         icon: navArrowIcon,
     },
     {
+        label: 'Manage activities',
+        href: '/manageActivities',
+        icon: navArrowIcon,
+    },
+    {
         label: 'Reports',
         href: '/reports',
         icon: navArrowIcon,

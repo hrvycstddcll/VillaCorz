@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import ServicesFooter, {
     type RoomGuests,
 } from '../ui/InteractiveComponents/ServicesFooter'
-import BookingCalendarPanel from '../ui/InteractiveComponents/BookingCalendarPanel'
 import HomeAvailabilityPanel from '../ui/InteractiveComponents/HomeAvailabilityPanel'
 import ServiceReviews from '../ui/InteractiveComponents/ServiceReviews'
+import BookingStepper, { BOOKING_STEPS } from '../services/BookingStepper'
+import ServicesStepperFooter from '../services/ServicesStepperFooter'
+import AddOnsStep from '../services/AddOnsStep'
+import GuestDetailsStep, {
+    type GuestDetails,
+    emptyGuestDetails,
+} from '../services/GuestDetailsStep'
+import ConfirmationStep from '../services/ConfirmationStep'
+import RoomSelectionRow from '../services/RoomSelectionRow'
+import BookingDetailsPanel from '../services/BookingDetailsPanel'
 import { money } from '../../../lib/format'
 import { getReservationPrice } from '../../../lib/reservation'
 import {
@@ -15,7 +24,6 @@ import {
     getStayWindow,
     isPastInstant,
     paidDayStartDates,
-    PAID_DAY_HINT,
     phtToday,
     type StayDateFields,
 } from '../../../lib/stayDateTime'
@@ -25,10 +33,16 @@ import {
     wholeVillaIsBooked,
 } from '../../../services/availabilityService'
 import { getServices } from '../../../services/serviceService'
-import type { Service } from '../../../services/types'
+import { getActivities } from '../../../services/activityService'
+import { createBooking } from '../../../services/bookingService'
+import { getApiErrorMessage } from '../../../lib/apiError'
+import { AuthContext } from '../../../services/AuthContextValue'
+import type {
+    Activity,
+    SelectedAddOn,
+    Service,
+} from '../../../services/types'
 const wholeVilla = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364279/villacorz/ui/src/assets/images/wholevilla.png'
-import { ExclusiveAccommodationSection } from '../services/ExclusiveAccommodationSection'
-import { PublicAccommodationSection } from '../services/PublicAccommodationSection'
 import { ReservationView } from '../services/ReservationView'
 import { RoomDetailView } from '../services/RoomDetailView'
 import {
@@ -56,11 +70,14 @@ export default function Services({
 }) {
     const navigate = useNavigate()
     const location = useLocation()
+    const auth = useContext(AuthContext)
+    const user = auth?.user ?? null
     const routeState = (location.state as ServicesRouteState | null) ?? null
     const incomingBooking = routeState?.booking
     const incomingReservation = routeState?.reservation
     const reviewServiceId = routeState?.reviewServiceId ?? null
     const [activeFilter, setActiveFilter] = useState<'all' | StayCategory>('all')
+    const [showAllRooms, setShowAllRooms] = useState(false)
     const [rooms, setRooms] = useState<{
         key: number
         services: Service[]
@@ -110,7 +127,6 @@ export default function Services({
         setNotice(message)
         setNoticeTone(tone)
     }
-    const [isBookingPanelOpen, setIsBookingPanelOpen] = useState(false)
     const [availabilityByServiceId, setAvailabilityByServiceId] = useState<
         Record<number, boolean>
     >({})
@@ -121,6 +137,32 @@ export default function Services({
     const [blockedDatesError, setBlockedDatesError] = useState('')
     const [checkingAvailability, setCheckingAvailability] = useState(false)
     const availabilityRequestRef = useRef(0)
+
+    const initialStep = Math.min(
+        BOOKING_STEPS.length,
+        Math.max(
+            1,
+            routeState?.step ?? (incomingReservation ? 4 : incomingBooking ? 2 : 1),
+        ),
+    )
+    const [step, setStep] = useState(initialStep)
+    const [maxReachedStep, setMaxReachedStep] = useState(initialStep)
+    const [activities, setActivities] = useState<Activity[]>([])
+    const [activitiesLoading, setActivitiesLoading] = useState(false)
+    const [activitiesError, setActivitiesError] = useState('')
+    const [selectedAddOns, setSelectedAddOns] = useState<SelectedAddOn[]>(
+        () => routeState?.addOns ?? [],
+    )
+    const [guest, setGuest] = useState<GuestDetails>(() => ({
+        ...emptyGuestDetails(),
+        firstName: user?.firstname ?? '',
+        lastName: user?.lastname ?? '',
+        email: user?.email ?? '',
+    }))
+    const [contactPhone, setContactPhone] = useState('')
+    const [submitting, setSubmitting] = useState(false)
+    const [submitError, setSubmitError] = useState('')
+    const idempotencyKeyRef = useRef<string | null>(null)
 
     useEffect(() => {
         let active = true
@@ -149,10 +191,43 @@ export default function Services({
     }, [reloadKey])
 
     useEffect(() => {
-        if (reservationOnly && !incomingReservation) {
-            navigate('/services', { replace: true })
-        }
+        if (!reservationOnly) return
+
+        navigate('/services', {
+            replace: true,
+            state: {
+                reservation: incomingReservation ?? undefined,
+                step: incomingReservation ? 4 : 1,
+            },
+        })
     }, [incomingReservation, navigate, reservationOnly])
+
+    useEffect(() => {
+        if (bookingOnly || reservationOnly) return
+
+        let active = true
+        setActivitiesLoading(true)
+        setActivitiesError('')
+
+        getActivities()
+            .then((response) => {
+                if (!active) return
+                setActivities(response.data.data ?? [])
+            })
+            .catch(() => {
+                if (!active) return
+                setActivitiesError(
+                    'Unable to load activities right now. You can skip this step.',
+                )
+            })
+            .finally(() => {
+                if (active) setActivitiesLoading(false)
+            })
+
+        return () => {
+            active = false
+        }
+    }, [bookingOnly, reservationOnly])
 
     const publicRooms = useMemo(
         () =>
@@ -208,13 +283,6 @@ export default function Services({
             return stay ? [stay] : []
         })
     }, [selectedRoomIds, publicRooms, exclusiveStay])
-    const hasSelectedExclusive = selectedStays.some(
-        (stay) => stay.category === 'exclusive',
-    )
-    const hasSelectedPublic = selectedStays.some(
-        (stay) => stay.category === 'public',
-    )
-
     useEffect(() => {
         if (services.length === 0 || reservationOnly) return
 
@@ -540,6 +608,21 @@ export default function Services({
         showNotice(`${stay.title} removed from your booking.`, 'success')
     }
 
+    const updateRoomGuest = (stayId: string, patch: Partial<RoomGuests>) => {
+        setRoomGuests((current) =>
+            current.map((room) =>
+                room.stayId === stayId
+                    ? {
+                          ...room,
+                          ...patch,
+                          adults: Math.max(1, patch.adults ?? room.adults),
+                          kids: Math.max(0, patch.kids ?? room.kids),
+                      }
+                    : room,
+            ),
+        )
+    }
+
     const toggleStayReservation = (stay: Stay) => {
         if (selectedRoomIds.includes(stay.id)) {
             removeStayFromBooking(stay)
@@ -611,12 +694,186 @@ export default function Services({
         })
     }
 
+    const canContinueFromDates =
+        stayWindow.valid &&
+        !checkingAvailability &&
+        !availabilityError &&
+        !blockedDatesError &&
+        !isPastInstant(checkIn)
+
+    const goToStep = (target: number) => {
+        const destination = Math.min(
+            BOOKING_STEPS.length,
+            Math.max(1, target),
+        )
+
+        if (destination <= step) {
+            setStep(destination)
+            setSubmitError('')
+            showNotice('')
+            return
+        }
+
+        for (let next = Math.min(step + 1, maxReachedStep + 1); next <= destination; next += 1) {
+            if (next === 2 && !canContinueFromDates) {
+                showNotice(
+                    stayWindow.error ||
+                        availabilityError ||
+                        blockedDatesError ||
+                        'Choose valid dates and wait for availability to finish.',
+                )
+                setStep(1)
+                return
+            }
+            if (next === 3 && !hasSelectedRooms) {
+                showNotice('Choose at least one room before continuing.')
+                setStep(2)
+                return
+            }
+            if (
+                next === 5 &&
+                (!contactPhone ||
+                    !guest.firstName.trim() ||
+                    !guest.lastName.trim() ||
+                    !guest.email.trim())
+            ) {
+                showNotice('Complete your guest details before confirming.')
+                setStep(4)
+                return
+            }
+        }
+
+        setStep(destination)
+        setMaxReachedStep((current) => Math.max(current, destination))
+        setSubmitError('')
+        showNotice('')
+    }
+
+    const handleReadyForConfirmation = (normalizedPhone: string) => {
+        setContactPhone(normalizedPhone)
+        setStep(5)
+        setMaxReachedStep((current) => Math.max(current, 5))
+        setSubmitError('')
+        showNotice('')
+    }
+
+    const confirmBooking = async () => {
+        if (assignedRooms.length === 0) {
+            showNotice('Choose at least one room before confirming.')
+            setStep(2)
+            return
+        }
+        if (!contactPhone) {
+            setStep(4)
+            return
+        }
+        if (!idempotencyKeyRef.current) {
+            idempotencyKeyRef.current = window.crypto.randomUUID()
+        }
+
+        setSubmitting(true)
+        setSubmitError('')
+
+        try {
+            const response = await createBooking(
+                {
+                    check_in: checkIn,
+                    paid_days: paidDays,
+                    check_out: checkOut,
+                    rooms: assignedRooms.map(({ room, stay }) => ({
+                        service_id: Number(stay.id),
+                        adults: room.adults,
+                        kids: room.kids,
+                    })),
+                    contact_name: [guest.firstName.trim(), guest.lastName.trim()]
+                        .filter(Boolean)
+                        .join(' '),
+                    contact_email: guest.email.trim(),
+                    contact_phone: contactPhone,
+                    payment_method: guest.paymentMethod,
+                    add_ons: selectedAddOns.map((addOn) => ({
+                        activity_id: addOn.activity_id,
+                        quantity: addOn.quantity,
+                    })),
+                },
+                idempotencyKeyRef.current,
+            )
+
+            navigate(`/payment/${response.data.data.reference}`)
+        } catch (error) {
+            setSubmitError(
+                getApiErrorMessage(
+                    error,
+                    'Unable to create your booking. Please try again.',
+                ),
+            )
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
     const handleUnavailableDate = (date: string) => {
         showNotice(`${date} is already booked for this stay. Choose another date.`)
     }
 
+    const roomStepReady =
+        canContinueFromDates && hasSelectedRooms && blockedReason === ''
+
+    const footerNext =
+        step === 5
+            ? {
+                  label: 'Confirm booking',
+                  disabled: submitting,
+                  onClick: () => void confirmBooking(),
+              }
+            : step === 4
+              ? {
+                    label: BOOKING_STEPS[4].label,
+                    disabled: !contactPhone,
+                    onClick: () => goToStep(5),
+                }
+              : step === 1 || step === 2
+                ? {
+                      label: BOOKING_STEPS[2].label,
+                      disabled: !roomStepReady,
+                      onClick: () => goToStep(3),
+                  }
+                : {
+                      label: BOOKING_STEPS[step].label,
+                      disabled: false,
+                      onClick: () => goToStep(step + 1),
+                  }
+
     const showPublic = activeFilter !== 'exclusive'
     const showExclusive = activeFilter !== 'public'
+    const visiblePublicRooms = showAllRooms
+        ? publicRooms
+        : publicRooms.slice(0, 4)
+
+    const renderStayRow = (stay: Stay) => {
+        const assigned = roomGuests.find((room) => room.stayId === stay.id)
+        const guests = assigned
+            ? assigned.adults + assigned.kids
+            : stay.pax ?? 2
+        const roomNumber = selectedRoomIds.indexOf(stay.id) + 1 || undefined
+
+        return (
+            <RoomSelectionRow
+                key={stay.id}
+                stay={stay}
+                guests={guests}
+                roomNumber={roomNumber}
+                checkIn={checkIn}
+                paidDays={paidDays}
+                selected={selectedRoomIds.includes(stay.id)}
+                unavailable={unavailableRoomIds.includes(stay.id)}
+                reservationBlocked={stayCategoryConflicts(stay, selectedStays)}
+                onSelectStay={selectStay}
+                onToggleReservation={toggleStayReservation}
+                onOpenGuestDetails={() => goToStep(4)}
+            />
+        )
+    }
 
     return (
         <>
@@ -630,339 +887,379 @@ export default function Services({
             />
         )}
         {!bookingOnly && !reservationOnly && (
-        <main className="min-h-svh overflow-x-clip bg-white px-4 pb-32 pt-24 font-poppins sm:px-6 sm:pt-28 md:px-5 md:pb-28 md:pt-20 lg:px-6 lg:pb-12">
-            <div className="mx-auto grid max-w-7xl items-start gap-7 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)] md:gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-stretch lg:gap-6">
-                <div className="relative min-w-0 lg:self-stretch">
-                    <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -top-28 -bottom-12 -left-[100vw] right-0 hidden bg-[#006dfc] lg:block"
+        <main className="min-h-svh overflow-x-clip bg-white px-4 pb-24 pt-24 font-poppins sm:px-6 sm:pt-28 md:px-5 md:pb-20 md:pt-20 lg:px-6 lg:pb-16">
+            <div className="mx-auto max-w-7xl">
+                <div className="mt-1 md:mt-2">
+                    <BookingStepper
+                        currentStep={step}
+                        maxReachedStep={maxReachedStep}
+                        onSelect={goToStep}
                     />
-                    <div className="relative space-y-4 md:space-y-3 md:py-4 md:pr-3 md:pl-2 lg:py-4 lg:pr-4 lg:pl-2">
-                    <BookingCalendarPanel
+                </div>
+
+                <div className="mt-4">
+                    <ServicesStepperFooter
                         fields={stayFields}
                         hasSelectedRooms={hasSelectedRooms}
+                        datesEnabled
                         onChange={updateStayFields}
+                        checkIn={checkIn}
+                        checkOut={checkOut}
+                        paidDays={paidDays}
                         roomGuests={roomGuests}
                         setRoomGuests={setRoomGuests}
                         roomChoices={roomChoices}
-                        notice={notice}
-                        noticeTone={noticeTone}
-                        unavailableRoomIds={unavailableRoomIds}
                         unavailableDates={unavailableDates}
-                        blockedReason={blockedReason}
-                        checkingAvailability={checkingAvailability}
                         onUnavailableDate={handleUnavailableDate}
-                        isOpen={isBookingPanelOpen}
-                        onOpenChange={setIsBookingPanelOpen}
-                        onCheckAvailability={handleCheckAvailability}
+                        nextLabel={footerNext.label}
+                        nextDisabled={footerNext.disabled}
+                        onNext={footerNext.onClick}
+                        onBrowseRooms={() => goToStep(1)}
                     />
+                </div>
 
-                    <section
-                        aria-labelledby="selected-stays-heading"
-                        className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] md:p-3"
+                {notice && (
+                    <p
+                        role="status"
+                        className={`mt-3 rounded-lg border px-4 py-3 font-poppins text-[13px] sm:text-sm ${
+                            noticeTone === 'success'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border-blue-100 bg-blue-50 text-blue-900'
+                        }`}
                     >
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                                <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-xs md:text-[11px] lg:text-sm">
-                                    Your stay
-                                </p>
-                                <h2
-                                    id="selected-stays-heading"
-                                    className="mt-1 font-jakarta text-sm font-semibold tracking-[-0.01em] text-slate-950 sm:text-base md:text-sm"
-                                >
-                                    {assignedRooms.length === 1
-                                        ? '1 room in this stay'
-                                        : `${assignedRooms.length} rooms in this stay`}
-                                </h2>
-                            </div>
-                            <span
-                                aria-hidden="true"
-                                className="shrink-0 border-b-2 border-[#006dfc] pb-0.5 font-jakarta text-xs font-semibold tabular-nums text-[#006dfc] sm:text-sm md:text-xs"
-                            >
-                                {String(assignedRooms.length).padStart(2, '0')}
-                            </span>
-                        </div>
+                        {notice}
+                    </p>
+                )}
 
-                        <div className="mt-3 border-y border-slate-100 py-2.5 md:mt-2 md:py-2">
-                            {hasDates ? (
-                                <>
-                                    <p className="font-jakarta text-xs leading-relaxed text-slate-900 sm:text-sm md:text-xs">
-                                        {formatStayDateTime(checkIn, {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            hour: 'numeric',
-                                            minute: '2-digit',
-                                        })}
-                                        <span aria-hidden="true" className="px-1.5 text-slate-300">
-                                            →
-                                        </span>
-                                        {formatStayDateTime(checkOut, {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            hour: 'numeric',
-                                            minute: '2-digit',
-                                        })}
-                                    </p>
-                                    <p className="mt-1 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                                        {formatPaidDays(paidDays)} · {assignedGuestCount} guest
-                                        {assignedGuestCount === 1 ? '' : 's'} · PHP
-                                    </p>
-                                </>
-                            ) : (
-                                <p className="font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                                    Set your dates to see room pricing.
-                                </p>
+                {step === 5 ? (
+                    <div className="mt-6">
+                        {step === 5 && (
+                        <ConfirmationStep
+                            checkIn={checkIn}
+                            checkOut={checkOut}
+                            paidDays={paidDays}
+                            assignedRooms={assignedRooms}
+                            addOns={selectedAddOns}
+                            guest={guest}
+                            contactPhone={contactPhone}
+                            roomTotal={bookingSummary.total}
+                            submitting={submitting}
+                            submitError={submitError}
+                            onConfirm={() => void confirmBooking()}
+                            onBack={() => goToStep(4)}
+                        />
+                    )}
+                    </div>
+                ) : (
+                    <div
+                        className={`mt-6 grid gap-6 ${
+                            assignedRooms.length > 0
+                                ? 'lg:grid-cols-[minmax(0,68%)_minmax(300px,32%)]'
+                                : ''
+                        }`}
+                    >
+                        <div className="min-w-0 space-y-6">
+                            {step === 1 && (
+                        <section aria-labelledby="rooms-step-heading" className="min-w-0">
+                            {isRoomDetailOpen && selectedStay && (
+                                <div className="mb-5">
+                                    <RoomDetailView
+                                        stay={selectedStay}
+                                        selectedPhoto={selectedRoomPhoto || activePhoto}
+                                        isReservationSelected={selectedRoomIds.includes(
+                                            selectedStay.id,
+                                        )}
+                                        reservationBlocked={stayCategoryConflicts(
+                                            selectedStay,
+                                            selectedStays,
+                                        )}
+                                        onReserve={() => {
+                                            reserveStay(selectedStay)
+                                            setIsRoomDetailOpen(false)
+                                        }}
+                                        onSelectPhoto={setSelectedRoomPhoto}
+                                        onBack={() => setIsRoomDetailOpen(false)}
+                                    />
+                                    <div
+                                        id="guest-reviews"
+                                        ref={reviewsAnchorRef}
+                                        className="mt-4 scroll-mt-24"
+                                    >
+                                        <ServiceReviews
+                                            serviceId={Number(selectedStay.id)}
+                                            averageRating={
+                                                selectedStay.ratingAverage ?? null
+                                            }
+                                            reviewsCount={selectedStay.reviewsCount ?? 0}
+                                            onReviewChange={() =>
+                                                setReloadKey((key) => key + 1)
+                                            }
+                                        />
+                                    </div>
+                                </div>
                             )}
-                        </div>
 
-                        {assignedRooms.length > 0 ? (
-                            <ol className="divide-y divide-slate-100">
-                                {assignedRooms.slice(0, 3).map(({ room, stay, index }) => {
-                                    const guests = room.adults + room.kids
-                                    const lineTotal = hasDates
-                                        ? getReservationPrice(stay, checkIn, paidDays, guests).total
-                                        : null
-
-                                    return (
-                                        <li
-                                            key={`${stay.id}-${index}`}
-                                            className="flex min-w-0 items-start gap-3 py-3 md:gap-2 md:py-2"
+                            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-3">
+                                <div className="min-w-0">
+                                    <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-[#006dfc]">
+                                        Choose date
+                                    </p>
+                                    <h2
+                                        id="rooms-step-heading"
+                                        className="mt-1 font-jakarta text-lg font-bold tracking-[-0.02em] text-[#171717] sm:text-xl"
+                                    >
+                                        Choose your rooms
+                                    </h2>
+                                    <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm">
+                                        Set your dates above, then add a private room or the
+                                        whole villa. You can add more than one room.
+                                    </p>
+                                </div>
+                                <div
+                                    className="flex flex-wrap gap-2"
+                                    aria-label="Filter accommodation"
+                                >
+                                    {[
+                                        { value: 'all', label: 'All' },
+                                        { value: 'public', label: 'Private rooms' },
+                                        { value: 'exclusive', label: 'Whole villa' },
+                                    ].map(({ value, label }) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() => setActiveFilter(value as 'all' | StayCategory)}
+                                            aria-pressed={activeFilter === value}
+                                            className={`min-h-11 rounded-full border px-4 py-2 font-poppins text-[13px] font-medium shadow-sm transition sm:text-sm ${
+                                                activeFilter === value
+                                                    ? 'border-[#006dfc] bg-[#006dfc] text-white'
+                                                    : 'border-slate-300/80 bg-white text-slate-700 hover:border-[#006dfc]/50 hover:text-[#006dfc]'
+                                            }`}
                                         >
-                                            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#eff6ff] font-jakarta text-xs font-semibold tabular-nums text-[#006dfc] ring-1 sm:text-sm md:text-xs ring-inset ring-[#d7e6ff]">
-                                                {String(index + 1).padStart(2, '0')}
-                                            </span>
-                                            <img
-                                                src={stay.image || wholeVilla}
-                                                alt=""
-                                                loading="lazy"
-                                                className="size-12 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-black/5 md:size-10"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <p className="break-words font-jakarta text-xs leading-relaxed text-slate-950 sm:text-sm md:text-xs">
-                                                    {stay.title}
-                                                </p>
-                                                <p className="mt-1 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                                                    {stay.category === 'exclusive'
-                                                        ? 'Whole villa'
-                                                        : 'Private room'}{' '}
-                                                    · {guests} guest{guests === 1 ? '' : 's'}
-                                                </p>
-                                                {unavailableRoomIds.includes(stay.id) && (
-                                                    <p className="mt-1 font-poppins text-[13px] leading-relaxed text-rose-600 sm:text-sm md:text-xs">
-                                                        Unavailable for these dates
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {roomsLoading ? (
+                                <div role="status" aria-label="Loading rooms" className="divide-y divide-gray-200">
+                                    {[1, 2, 3].map((item) => (
+                                        <div key={item} className="h-32 animate-pulse border-b border-gray-200 bg-slate-50" />
+                                    ))}
+                                </div>
+                            ) : roomsError ? (
+                                <div role="alert" className="border-b border-gray-200 px-4 py-8 text-center">
+                                    <p className="font-poppins text-sm font-medium text-rose-700">{roomsError}</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setReloadKey((key) => key + 1)}
+                                        className="mt-3 min-h-11 rounded-md bg-[#006dfc] px-4 font-poppins text-xs font-semibold text-white hover:bg-[#005bd4]"
+                                    >
+                                        Try again
+                                    </button>
+                                </div>
+                            ) : publicRooms.length === 0 && !exclusiveStay ? (
+                                <p className="border-b border-gray-200 px-4 py-8 text-center font-poppins text-sm text-slate-500">
+                                    No rooms are available right now. Please check back soon.
+                                </p>
+                            ) : (
+                                <div className="divide-y divide-gray-200">
+                                    {showPublic && visiblePublicRooms.map(renderStayRow)}
+                                    {showExclusive && exclusiveStay && renderStayRow(exclusiveStay)}
+                                </div>
+                            )}
+
+                            {!roomsLoading && !roomsError && !showAllRooms && publicRooms.length > 4 && (
+                                <div className="flex justify-center py-4">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllRooms(true)}
+                                        className="min-h-11 rounded-full border border-slate-200 px-5 font-poppins text-xs font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
+                                    >
+                                        Show more
+                                    </button>
+                                </div>
+                            )}
+                        </section>
+                    )}
+                    {step === 2 && (
+                        <section
+                            aria-labelledby="review-rooms-heading"
+                            className="rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"
+                        >
+                            <h2
+                                id="review-rooms-heading"
+                                className="font-jakarta text-lg font-bold tracking-[-0.02em] text-[#171717] sm:text-xl"
+                            >
+                                Review your rooms
+                            </h2>
+                            <p className="mt-1.5 font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm">
+                                These are the rooms you chose in Step 1. Use the date
+                                and guest controls above to make changes, or go back
+                                to the room list.
+                            </p>
+
+                            {assignedRooms.length === 0 ? (
+                                <p className="mt-4 rounded-xl border border-dashed border-slate-200 p-4 font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm">
+                                    No rooms selected yet. Go back to Step 1 to add a
+                                    private room or the whole villa.
+                                </p>
+                            ) : (
+                                <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                                    {assignedRooms.map(({ room, stay, index }) => {
+                                        const guests = room.adults + room.kids
+                                        const lineTotal = hasDates
+                                            ? getReservationPrice(
+                                                  stay,
+                                                  checkIn,
+                                                  paidDays,
+                                                  guests,
+                                              ).total
+                                            : null
+
+                                        return (
+                                            <li
+                                                key={`${stay.id}-${index}`}
+                                                className="flex min-w-0 items-start gap-3 p-3"
+                                            >
+                                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#eff6ff] font-jakarta text-xs font-semibold tabular-nums text-[#006dfc] ring-1 ring-inset ring-[#d7e6ff]">
+                                                    {String(index + 1).padStart(2, '0')}
+                                                </span>
+                                                <img
+                                                    src={stay.image || wholeVilla}
+                                                    alt=""
+                                                    loading="lazy"
+                                                    className="size-12 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-black/5"
+                                                />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="break-words font-jakarta text-xs leading-relaxed text-slate-950 sm:text-sm">
+                                                        {stay.title}
                                                     </p>
+                                                    <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500">
+                                                        {stay.category === 'exclusive'
+                                                            ? 'Whole villa'
+                                                            : 'Private room'}{' '}
+                                                        Â· {guests} guest
+                                                        {guests === 1 ? '' : 's'}
+                                                    </p>
+                                                    {unavailableRoomIds.includes(stay.id) && (
+                                                        <p className="mt-1 font-poppins text-[13px] leading-relaxed text-rose-600">
+                                                            Unavailable for these dates
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                {lineTotal !== null && (
+                                                    <strong className="shrink-0 font-jakarta text-xs font-semibold tabular-nums text-slate-900 sm:text-sm">
+                                                        {money(lineTotal)}
+                                                    </strong>
                                                 )}
-                                            </div>
-                                            {lineTotal !== null && (
-                                                <strong className="shrink-0 font-jakarta text-xs font-semibold tabular-nums text-slate-900 sm:text-sm md:text-xs">
-                                                    {money(lineTotal)}
-                                                </strong>
-                                            )}
-                                        </li>
-                                    )
-                                })}
-                            </ol>
-                        ) : (
-                            <p className="mt-3 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                                Rooms you add from the list will appear here.
-                            </p>
-                        )}
+                                            </li>
+                                        )
+                                    })}
+                                </ul>
+                            )}
 
-                        {assignedRooms.length > 3 && (
-                            <p className="pt-2 font-poppins text-xs text-slate-500 sm:text-sm md:text-xs">
-                                +{assignedRooms.length - 3} more rooms in this stay
-                            </p>
-                        )}
-
-                        {bookingSummary.lines > 0 && (
-                            <div className="mt-1 border-t border-slate-100 pt-3" aria-live="polite">
-                                <div className="flex items-end justify-between gap-3">
+                            {bookingSummary.lines > 0 && (
+                                <div
+                                    aria-live="polite"
+                                    className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4"
+                                >
                                     <div className="min-w-0">
-                                        <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-xs md:text-[11px] lg:text-sm">
+                                        <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                                             Estimated total
                                         </p>
-                                        <p className="mt-1 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
+                                        <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500">
                                             {bookingSummary.lines} room
-                                            {bookingSummary.lines === 1 ? '' : 's'} · {assignedGuestCount} guest
+                                            {bookingSummary.lines === 1 ? '' : 's'} Â·{' '}
+                                            {assignedGuestCount} guest
                                             {assignedGuestCount === 1 ? '' : 's'}
                                         </p>
                                     </div>
-                                    <strong className="shrink-0 font-jakarta text-xl font-semibold tracking-[-0.02em] tabular-nums text-[#006dfc] md:text-lg">
+                                    <strong className="shrink-0 font-jakarta text-xl font-semibold tracking-[-0.02em] tabular-nums text-[#006dfc]">
                                         {money(bookingSummary.total)}
                                     </strong>
                                 </div>
-                                <p className="mt-2 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-400">
-                                    Final amount is confirmed on the reservation page.
-                                </p>
-                            </div>
-                        )}
-                    </section>
-
-                    <section
-                        aria-labelledby="booking-guide-heading"
-                        className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] md:p-3"
-                    >
-                        <div className="flex items-center justify-between gap-3">
-                            <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 sm:text-xs md:text-[11px] lg:text-sm">
-                                How it works
-                            </p>
-                            <p className="font-poppins text-xs font-semibold text-[#006dfc] sm:text-sm md:text-xs">
-                                2 steps
-                            </p>
-                        </div>
-                        <h2 id="booking-guide-heading" className="sr-only">
-                            Booking guide
-                        </h2>
-                        <p className="mt-2 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                            Choose rooms first — dates appear after your first room.
-                        </p>
-                        <ul className="mt-3 space-y-3 border-t border-slate-100 pt-3 md:mt-2 md:space-y-2 md:pt-2">
-                            {[
-                                {
-                                    title: 'Pick your rooms',
-                                    description:
-                                        'Select a private room or the whole villa.',
-                                },
-                                {
-                                    title: 'Set arrival and paid days',
-                                    description: PAID_DAY_HINT,
-                                },
-                                {
-                                    title: 'Review and continue',
-                                    description:
-                                        'Your choices carry over to the reservation page.',
-                                },
-                            ].map((step) => (
-                                <li key={step.title} className="flex gap-3">
-                                    <span
-                                        className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#006dfc]"
-                                        aria-hidden="true"
-                                    />
-                                    <div className="min-w-0">
-                                        <p className="font-jakarta text-xs font-semibold tracking-[-0.01em] text-slate-950 sm:text-sm md:text-xs">
-                                            {step.title}
-                                        </p>
-                                        <p className="mt-0.5 font-poppins text-[13px] leading-relaxed sm:text-sm md:text-xs text-slate-500">
-                                            {step.description}
-                                        </p>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                    </div>
-                </div>
-                <div className="min-w-0 md:py-4 lg:py-6" inert={isBookingPanelOpen}>
-                {isRoomDetailOpen && selectedStay ? (
-                    <>
-                        <RoomDetailView
-                            stay={selectedStay}
-                            selectedPhoto={selectedRoomPhoto}
-                            isReservationSelected={selectedRoomIds.includes(selectedStay.id)}
-                            reservationBlocked={stayCategoryConflicts(
-                                selectedStay,
-                                selectedStays,
                             )}
-                            onReserve={() => {
-                                reserveStay(selectedStay)
-                                setIsRoomDetailOpen(false)
-                            }}
-                            onSelectPhoto={setSelectedRoomPhoto}
-                            onBack={() => setIsRoomDetailOpen(false)}
-                        />
-                        <div
-                            id="guest-reviews"
-                            ref={reviewsAnchorRef}
-                            className="mt-4 scroll-mt-24"
-                        >
-                            <ServiceReviews
-                                serviceId={Number(selectedStay.id)}
-                                averageRating={selectedStay.ratingAverage ?? null}
-                                reviewsCount={selectedStay.reviewsCount ?? 0}
-                                onReviewChange={() =>
-                                    setReloadKey((key) => key + 1)
-                                }
+
+                            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(1)}
+                                    className="min-h-12 rounded-lg border border-slate-200 bg-white px-5 font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
+                                >
+                                    Back to rooms
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!roomStepReady}
+                                    onClick={() => goToStep(3)}
+                                    className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-[13px] font-semibold text-white transition hover:bg-[#005bd4] disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-sm"
+                                >
+                                    Add-ons &amp; Activities
+                                </button>
+                            </div>
+                        </section>
+                    )}
+                    {step === 3 && (
+                        <>
+                            <AddOnsStep
+                                activities={activities}
+                                loading={activitiesLoading}
+                                error={activitiesError}
+                                selected={selectedAddOns}
+                                onChange={setSelectedAddOns}
+                                onSkip={() => goToStep(4)}
                             />
-                        </div>
-                    </>
-                ) : (
-                    <>
-                <header className="mb-7 sm:mb-9 md:mb-5">
-                    <div>
-                        <h1 className="font-jakarta text-xl font-bold leading-[1.2] tracking-[-0.02em] text-[#171717] sm:text-2xl md:text-xl lg:text-3xl">
-                            Choose your stay
-                        </h1>
-                        <p className="mt-1.5 max-w-2xl font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm md:text-xs lg:text-base">
-                            Add a private room or choose the whole villa. Dates appear after your first room, in PHT.
-                        </p>
-                    </div>
+                            <div className="flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(4)}
+                                    className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-[13px] font-semibold text-white transition hover:bg-[#005bd4] sm:text-sm"
+                                >
+                                    Guest Details
+                                </button>
+                            </div>
+                        </>
+                    )}
 
-                    <div className="mt-4 flex flex-wrap gap-2 md:mt-3 md:gap-1.5" aria-label="Filter accommodation">
-                        {[
-                            { value: 'all', label: 'All' },
-                            { value: 'public', label: 'Private rooms' },
-                            { value: 'exclusive', label: 'Whole villa' },
-                        ].map(({ value, label }) => (
+                    {step === 4 && (
+                        <div className="mx-auto max-w-3xl">
+                            <GuestDetailsStep
+                                details={guest}
+                                onChange={setGuest}
+                                onReady={handleReadyForConfirmation}
+                                rooms={assignedRooms}
+                                onRoomGuestChange={updateRoomGuest}
+                            />
                             <button
-                                key={value}
                                 type="button"
-                                onClick={() => setActiveFilter(value as 'all' | StayCategory)}
-                                aria-pressed={activeFilter === value}
-                                className={`min-h-11 rounded-full border px-4 py-2 font-poppins text-[13px] font-medium shadow-sm transition sm:text-sm md:min-h-10 md:px-3 md:py-1.5 md:text-xs lg:text-base ${
-                                    activeFilter === value
-                                        ? 'border-[#006dfc] bg-[#006dfc] text-white'
-                                        : 'border-slate-300/80 bg-white/75 text-slate-700 backdrop-blur-md hover:border-[#006dfc]/50 hover:text-[#006dfc]'
-                                }`}
+                                onClick={() => goToStep(3)}
+                                className="mt-3 min-h-11 rounded-lg border border-slate-200 bg-white px-5 font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
                             >
-                                {label}
+                                Back to add-ons
                             </button>
-                        ))}
-                    </div>
-                </header>
+                        </div>
+                    )}
 
-                {showPublic && (
-                    <PublicAccommodationSection
-                        rooms={publicRooms}
-                        loading={roomsLoading}
-                        error={roomsError}
-                        onRetry={() => setReloadKey((key) => key + 1)}
-                        selectedStay={selectedStay}
-                        selectedRoomIds={selectedRoomIds}
-                        unavailableRoomIds={unavailableRoomIds}
-                        reservationBlocked={hasSelectedExclusive}
-                        onSelectStay={selectStay}
-                        onReserve={toggleStayReservation}
-                    />
+                        </div>                        {assignedRooms.length > 0 && (
+                            <BookingDetailsPanel
+                                assignedRooms={assignedRooms}
+                                checkIn={checkIn}
+                                checkOut={checkOut}
+                                paidDays={paidDays}
+                                total={bookingSummary.total}
+                                guest={guest}
+                                onPaymentChange={(paymentMethod) =>
+                                    setGuest((current) => ({
+                                        ...current,
+                                        paymentMethod,
+                                    }))
+                                }
+                                onRemove={removeStayFromBooking}
+                                onBackToRooms={() => goToStep(1)}
+                            />
+                        )}                    </div>
                 )}
-
-                {showExclusive && (exclusiveStay || roomsLoading) && (
-                    <ExclusiveAccommodationSection
-                        stay={exclusiveStay}
-                        loading={roomsLoading}
-                        selectedStay={selectedStay}
-                        selectedRoomIds={selectedRoomIds}
-                        unavailable={
-                            exclusiveStay
-                                ? unavailableRoomIds.includes(exclusiveStay.id)
-                                : false
-                        }
-                        reservationBlocked={hasSelectedPublic}
-                        activePhoto={activePhoto}
-                        onSelectStay={selectStay}
-                        onToggleReservation={toggleStayReservation}
-                        onSelectPhoto={(image) => {
-                            if (exclusiveStay) setSelectedStay(exclusiveStay)
-                            setActivePhoto(image)
-                            setSelectedRoomPhoto(image)
-                            showNotice('')
-                            setIsRoomDetailOpen(false)
-                        }}
-                    />
-                )}
-
-                    </>
-                )}
-                </div>
             </div>
         </main>
         )}

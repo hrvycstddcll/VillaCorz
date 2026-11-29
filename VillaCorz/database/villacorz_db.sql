@@ -4490,6 +4490,48 @@ INSERT INTO `user_phone_numbers` (`id`, `user_id`, `phone_number`, `is_primary`,
 	(13, 2, '+639123456789', 1, NULL, '2026-11-12 22:46:42', '2026-11-12 22:46:42'),
 	(14, 1, '+639919602127', 1, '2026-11-12 23:34:21', '2026-11-12 23:33:39', '2026-11-12 23:34:21');
 
+-- Dumping structure for table villacorz_db.activities
+CREATE TABLE IF NOT EXISTS `activities` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `price` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `image_url` text COLLATE utf8mb4_unicode_ci,
+  `image_public_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `activities_is_active_index` (`is_active`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Dumping data for table villacorz_db.activities: ~5 rows (approximately)
+INSERT INTO `activities` (`id`, `name`, `description`, `price`, `image_url`, `image_public_id`, `is_active`, `created_at`, `updated_at`) VALUES
+	(1, 'Snorkeling & Reef Tours', 'Guided snorkeling trip along the nearby coral reefs with gear included.', '1500.00', 'https://res.cloudinary.com/ql4hruc3/image/upload/v1794497992/villacorz/services/d9prvrjz19lfwcxkkod3.png', NULL, 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'),
+	(2, 'Kayaking', 'Paddle the calm coastline with a kayak, life vest, and a short safety briefing.', '800.00', NULL, NULL, 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'),
+	(3, 'Floating Cottage', 'A private floating picnic cottage for a relaxed afternoon on the water.', '1200.00', NULL, NULL, 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'),
+	(4, 'Banana Boat', 'A fun, high-energy banana boat ride for the whole group.', '1000.00', NULL, NULL, 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00'),
+	(5, 'Jet Ski', 'Ride the waves on a jet ski with a guide and safety equipment.', '2500.00', NULL, NULL, 1, '2026-11-29 00:00:00', '2026-11-29 00:00:00');
+
+-- Dumping structure for table villacorz_db.booking_add_ons
+CREATE TABLE IF NOT EXISTS `booking_add_ons` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `booking_id` bigint unsigned NOT NULL,
+  `activity_id` bigint unsigned DEFAULT NULL,
+  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `image_url` text COLLATE utf8mb4_unicode_ci,
+  `unit_price` decimal(10,2) NOT NULL,
+  `quantity` smallint unsigned NOT NULL DEFAULT '1',
+  `line_total` decimal(10,2) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `booking_add_ons_booking_id_index` (`booking_id`),
+  KEY `booking_add_ons_activity_id_foreign` (`activity_id`),
+  CONSTRAINT `booking_add_ons_activity_id_foreign` FOREIGN KEY (`activity_id`) REFERENCES `activities` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `booking_add_ons_booking_id_foreign` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
 /*!40014 SET FOREIGN_KEY_CHECKS=IFNULL(@OLD_FOREIGN_KEY_CHECKS, 1) */;
