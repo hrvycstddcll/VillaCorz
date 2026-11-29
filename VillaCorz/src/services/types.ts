@@ -118,7 +118,7 @@ export type BookingPayment = {
     method: string
     amount: string
     currency: string
-    status: 'pending' | 'paid' | 'expired' | 'cancelled'
+    status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     qr_url: string
     qr_expires_at: string | null
     paid_at: string | null
@@ -130,6 +130,12 @@ export type CancellationRequest = {
     status: 'pending' | 'approved' | 'rejected'
     reason: string
     requested_at: string | null
+    decision_notes?: string | null
+    reviewed_at?: string | null
+    refund_status?: 'not_applicable' | 'refund_pending' | 'refunded' | null
+    refund_amount?: string | null
+    refund_method?: string | null
+    refund_processed_at?: string | null
 }
 
 export type Booking = {
@@ -339,7 +345,7 @@ export type CreateBookingInput = {
 export type PaymentStatus = {
     reference: string
     booking_reference: string | null
-    status: 'pending' | 'paid' | 'expired' | 'cancelled'
+    status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     booking_status: BookingStatus | null
     amount: string
     currency: string
@@ -453,6 +459,25 @@ export type AdminReportRow = {
     detail: string
     status: string
     amount: number | null
+    meta?: {
+        booking_reference?: string | null
+        booking_status?: string | null
+        booking_total?: number | null
+        payment_status?: string | null
+        payment_amount?: number | null
+        payment_method?: string | null
+        decision_notes?: string | null
+        reviewed_at?: string | null
+        reviewed_by?: string | null
+        refund_status?: string | null
+        refund_amount?: number | null
+        refund_method?: string | null
+        refund_notes?: string | null
+        refund_processed_at?: string | null
+        refund_actor?: string | null
+        has_proof?: boolean
+        proof_name?: string | null
+    }
 }
 
 export type AdminReportResponse = {

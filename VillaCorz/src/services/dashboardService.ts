@@ -59,6 +59,30 @@ export const exportAdminReport = (params: {
 export const markContactMessageRead = (id: number) =>
     api.patch(`/reports/contacts/${id}/read`)
 
+export const approveCancellationRequest = (
+    id: number,
+    payload: {
+        decision_notes?: string
+        refund_amount?: number
+        refund_method?: string
+        refund_notes?: string
+    },
+) => api.patch(`/cancellation-requests/${id}/approve`, payload)
+
+export const rejectCancellationRequest = (id: number, payload: { decision_notes?: string }) =>
+    api.patch(`/cancellation-requests/${id}/reject`, payload)
+
+export const markCancellationRefunded = (
+    id: number,
+    payload: { refund_amount: number; refund_method?: string; refund_notes?: string },
+) => api.patch(`/cancellation-requests/${id}/refund`, payload)
+
+export const downloadCancellationProof = (id: number) =>
+    api.get<Blob>(`/cancellation-requests/${id}/proof`, { responseType: 'blob' })
+
+export const setReviewStatus = (id: number, status: 'published' | 'pending' | 'hidden') =>
+    api.patch(`/reviews/${id}/status`, { status })
+
 export const getReportSchedules = () =>
     api.get<{ success: boolean; data: AdminReportSchedule[] }>('/reports/schedules')
 

@@ -77,7 +77,7 @@ const Payment = () => {
     const applyPublicStatus = useCallback((data: {
         reference: string
         booking_reference: string | null
-        status: 'pending' | 'paid' | 'expired' | 'cancelled'
+        status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
         qr_url: string
         paid_at: string | null
         is_expired: boolean
@@ -100,7 +100,7 @@ const Payment = () => {
             status:
                 data.status === 'paid'
                     ? 'success'
-                    : data.status === 'cancelled' || bookingData.status === 'cancelled'
+                    : data.status === 'cancelled' || data.status === 'refund_pending' || data.status === 'refunded' || bookingData.status === 'cancelled'
                       ? 'cancelled'
                       : data.status === 'expired' || data.is_expired
                         ? 'expired'

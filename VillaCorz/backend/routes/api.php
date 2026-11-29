@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminAssistantController;
 use App\Http\Controllers\Api\AdminBackupController;
+use App\Http\Controllers\Api\AdminCancellationRequestController;
 use App\Http\Controllers\Api\AdminOfferController;
 use App\Http\Controllers\Api\AdminReportController;
 use App\Http\Controllers\Api\AmenityController;
@@ -144,6 +145,10 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/reports/schedules', [AdminReportController::class, 'schedule']);
     Route::delete('/reports/schedules/{id}', [AdminReportController::class, 'deleteSchedule']);
     Route::patch('/reports/contacts/{id}/read', [AdminReportController::class, 'markContactRead']);
+    Route::patch('/cancellation-requests/{id}/approve', [AdminCancellationRequestController::class, 'approve']);
+    Route::patch('/cancellation-requests/{id}/reject', [AdminCancellationRequestController::class, 'reject']);
+    Route::patch('/cancellation-requests/{id}/refund', [AdminCancellationRequestController::class, 'markRefunded']);
+    Route::get('/cancellation-requests/{id}/proof', [AdminCancellationRequestController::class, 'proof']);
 
     Route::post('/services', [ServiceController::class, 'store']);
     Route::put('/services/{id}', [ServiceController::class, 'update']);
