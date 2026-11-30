@@ -134,7 +134,7 @@ const AmenityManager = ({
 
     return (
         <div
-            className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-4 pt-12 pb-4 backdrop-blur-[4px]"
+            className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/55 p-3 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[4px] sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !saving) onClose()
             }}
@@ -143,11 +143,11 @@ const AmenityManager = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="amenity-manager-title"
-                className="max-h-[calc(100vh-6rem)] w-full max-w-3xl overflow-y-auto rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.22)]"
+                className="max-h-[min(92dvh,48rem)] w-full min-w-0 max-w-3xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.22)]"
             >
                 <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] bg-white/95 px-5 py-5 backdrop-blur sm:px-6">
-                    <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0066FF]">
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0066FF]">
                             Catalogue / Features
                         </p>
                         <h2
@@ -165,7 +165,7 @@ const AmenityManager = ({
                         onClick={onClose}
                         disabled={saving}
                         aria-label="Close amenity catalog"
-                        className={`inline-grid size-10 shrink-0 place-items-center rounded-xl border border-[rgba(0,0,0,0.08)] bg-white text-slate-500 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
+                        className={`inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[rgba(0,0,0,0.08)] bg-white text-slate-500 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
                     >
                         <X className="size-5" aria-hidden="true" />
                     </button>
@@ -205,14 +205,14 @@ const AmenityManager = ({
                             }}
                             placeholder="e.g. Karaoke"
                             disabled={saving}
-                            className="mt-1.5 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0066FF] focus:ring-4 focus:ring-[#0066FF]/15 disabled:opacity-60"
+                            className="mt-1.5 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white px-3.5 py-2.5 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#0066FF] focus:ring-4 focus:ring-[#0066FF]/15 disabled:opacity-60 lg:text-sm"
                         />
 
                         <div className="mt-5 flex flex-wrap gap-2">
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className={`inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0066FF] px-4 text-xs font-semibold text-white transition hover:bg-[#0059df] disabled:opacity-60 ${focusRing}`}
+                                className={`inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0066FF] px-4 text-sm font-semibold text-white transition hover:bg-[#0059df] disabled:opacity-60 ${focusRing}`}
                             >
                                 {saving ? (
                                     <Check className="size-4 animate-pulse" aria-hidden="true" />
@@ -228,7 +228,7 @@ const AmenityManager = ({
                                     type="button"
                                     onClick={resetForm}
                                     disabled={saving}
-                                    className={`inline-flex min-h-11 items-center rounded-xl border border-[rgba(0,0,0,0.08)] px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 ${focusRing}`}
+                                    className={`inline-flex min-h-11 items-center rounded-xl border border-[rgba(0,0,0,0.08)] px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 ${focusRing}`}
                                 >
                                     Cancel
                                 </button>
@@ -259,7 +259,7 @@ const AmenityManager = ({
                                             onClick={() => startEditing(amenity)}
                                             disabled={saving || busyId !== null}
                                             aria-label={`Edit ${amenity.name}`}
-                                            className={`inline-grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
+                                            className={`inline-grid size-11 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
                                         >
                                             <Pencil className="size-4" aria-hidden="true" />
                                         </button>
@@ -268,7 +268,7 @@ const AmenityManager = ({
                                             onClick={() => void handleDelete(amenity)}
                                             disabled={saving || busyId === amenity.id}
                                             aria-label={`Delete ${amenity.name}`}
-                                            className={`inline-grid size-9 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 ${focusRing}`}
+                                            className={`inline-grid size-11 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 ${focusRing}`}
                                         >
                                             <Trash2 className="size-4" aria-hidden="true" />
                                         </button>

@@ -40,6 +40,7 @@ import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import AdminPageHeader from '../ui/InteractiveComponents/AdminPageHeader'
+import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import RubberSegment from '../ui/ReactBits/RubberSegment'
 import { adminSegmentTheme } from '../ui/ReactBits/adminSegmentTheme'
@@ -309,7 +310,7 @@ const RecentBookingsSkeleton = () => (
     <div role="status" aria-label="Loading recent bookings">
         <span className="sr-only">Loading recent bookings</span>
         <div className="hidden sm:block" aria-hidden="true">
-            <div className="overflow-x-auto">
+            <ScrollStrip>
                 <div className="w-full min-w-[28rem]">
                     <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6rem_5rem] gap-3 border-b border-[rgba(0,0,0,0.06)] pb-2 pt-1">
                         {Array.from({ length: 4 }).map((_, i) => (
@@ -328,7 +329,7 @@ const RecentBookingsSkeleton = () => (
                         </div>
                     ))}
                 </div>
-            </div>
+            </ScrollStrip>
         </div>
         <ul className="divide-y divide-[rgba(0,0,0,0.06)] sm:hidden" aria-hidden="true">
             {Array.from({ length: 4 }).map((_, i) => (

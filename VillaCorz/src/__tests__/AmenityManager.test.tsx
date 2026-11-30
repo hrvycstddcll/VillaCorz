@@ -70,3 +70,32 @@ it('shows the server reason when an in-use amenity cannot be deleted', async () 
     expect(alert).toHaveTextContent('used by 2 offer(s)')
     expect(onUpdated).not.toHaveBeenCalled()
 })
+
+it('keeps the amenity dialog responsive', () => {
+    render(
+        <AmenityManager
+            amenities={[karaoke]}
+            onClose={vi.fn()}
+            onUpdated={vi.fn()}
+        />,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: /amenity catalog/i })
+    expect(dialog).toHaveClass(
+        'max-h-[min(92dvh,48rem)]',
+        'min-w-0',
+        'overflow-y-auto',
+        'overscroll-contain',
+    )
+    expect(screen.getByLabelText(/amenity name/i)).toHaveClass(
+        'text-base',
+        'lg:text-sm',
+    )
+    expect(screen.getByRole('button', { name: /close amenity catalog/i })).toHaveClass(
+        'size-11',
+    )
+    expect(screen.getByRole('button', { name: /add amenity/i })).toHaveClass(
+        'min-h-11',
+        'text-sm',
+    )
+})

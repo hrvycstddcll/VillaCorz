@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ImageOff, Pencil, Trash2 } from 'lucide-react'
+import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
 import { money } from '../../../lib/format'
 import type { Service } from '../../../services/types'
 
@@ -65,9 +66,9 @@ const OfferCard = ({ service, onEdit, onDelete }: OfferCardProps) => {
             </div>
 
             {images.length > 1 && (
-                <div
-                    aria-label={`${service.name} images`}
-                    className="flex gap-2 overflow-x-auto border-b border-slate-100 px-4 py-3"
+                <ScrollStrip
+                    ariaLabel={`${service.name} images`}
+                    viewportClassName="flex gap-2 border-b border-slate-100 px-4 py-3"
                 >
                     {images.map((image, index) => {
                         const isSelected = image.id === activeImage?.id
@@ -79,7 +80,7 @@ const OfferCard = ({ service, onEdit, onDelete }: OfferCardProps) => {
                                 onClick={() => setActiveImageId(image.id)}
                                 aria-label={`Show image ${index + 1} of ${service.name}`}
                                 aria-pressed={isSelected}
-                                className={`relative size-12 shrink-0 overflow-hidden rounded-lg ring-2 transition ${focusRing} ${
+                                className={`snap-start relative size-12 shrink-0 overflow-hidden rounded-lg ring-2 transition ${focusRing} ${
                                     isSelected
                                         ? 'ring-[#006dfc]'
                                         : 'ring-transparent hover:ring-slate-200'
@@ -101,7 +102,7 @@ const OfferCard = ({ service, onEdit, onDelete }: OfferCardProps) => {
                             </button>
                         )
                     })}
-                </div>
+                </ScrollStrip>
             )}
 
             <div className="flex flex-1 flex-col p-5">

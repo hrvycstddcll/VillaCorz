@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Reports from '../assets/components/pages/Reports'
 import { getActivityLogSummary } from '../services/activityLogService'
@@ -96,4 +96,46 @@ it('clears explicit dates when a calendar range button is selected', async () =>
             }),
         ),
     )
+})
+
+it('renders report rows as mobile cards with inline details', async () => {
+    vi.mocked(getAdminReport).mockResolvedValue({
+        data: {
+            success: true,
+            data: [
+                {
+                    id: 12,
+                    reference: 'MSG-12',
+                    date: '2026-11-29T10:00:00+08:00',
+                    label: 'Jane Doe',
+                    detail: 'Need late check-out',
+                    status: 'unread',
+                    amount: null,
+                },
+            ],
+            meta: {
+                current_page: 1,
+                last_page: 1,
+                total: 1,
+                from: null,
+                to: null,
+            },
+            summary: { total: 1, amount: 0 },
+        },
+    } as never)
+
+    renderReports('/reports?report=contacts')
+
+    const list = await screen.findByRole('list', {
+        name: 'contacts report ledger',
+    })
+    const referenceButton = within(list).getByRole('button', { name: 'MSG-12' })
+
+    expect(referenceButton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(list).getByRole('button', { name: 'Mark read' })).toBeInTheDocument()
+
+    fireEvent.click(referenceButton)
+
+    expect(referenceButton).toHaveAttribute('aria-expanded', 'true')
+    expect(within(list).getByText('Need late check-out')).toBeInTheDocument()
 })

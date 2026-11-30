@@ -53,7 +53,7 @@ const ConfirmDialog = ({
 
     return (
         <div
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[3px] sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !loading) {
                     onCancel()
@@ -65,7 +65,7 @@ const ConfirmDialog = ({
                 aria-modal="true"
                 aria-labelledby="confirm-dialog-title"
                 aria-describedby="confirm-dialog-description"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+                className="max-h-[min(90dvh,40rem)] w-full min-w-0 max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.22)] sm:p-6"
             >
                 <div className="flex justify-end">
                     <button
@@ -73,7 +73,7 @@ const ConfirmDialog = ({
                         onClick={onCancel}
                         disabled={loading}
                         aria-label="Close dialog"
-                        className={`inline-grid size-8 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 ${focusRing}`}
+                        className={`inline-grid size-11 shrink-0 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 ${focusRing}`}
                     >
                         <X className="size-4" aria-hidden="true" />
                     </button>
@@ -92,7 +92,7 @@ const ConfirmDialog = ({
 
                 <h2
                     id="confirm-dialog-title"
-                    className="mt-4 font-jakarta-serif text-2xl font-bold text-[#003079]"
+                    className="mt-4 font-jakarta-serif text-xl font-bold text-[#003079] sm:text-2xl"
                 >
                     {title}
                 </h2>
@@ -106,7 +106,7 @@ const ConfirmDialog = ({
                 {error && (
                     <p
                         role="alert"
-                        className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700"
+                        className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm leading-6 text-rose-700"
                     >
                         {error}
                     </p>
@@ -117,7 +117,7 @@ const ConfirmDialog = ({
                         type="button"
                         onClick={onCancel}
                         disabled={loading}
-                        className={`inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}
+                        className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}
                     >
                         {cancelLabel}
                     </button>
@@ -125,7 +125,7 @@ const ConfirmDialog = ({
                         type="button"
                         onClick={onConfirm}
                         disabled={loading}
-                        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmButtonTone} ${focusRing}`}
+                        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmButtonTone} ${focusRing}`}
                     >
                         {loading && (
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

@@ -277,13 +277,65 @@
     background: #60a5fa;
   }
 
-  .hide-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+  .modal-glide-select {
+    --gs-font: 16px !important;
   }
 
-  .hide-scrollbar::-webkit-scrollbar {
+  @media (min-width: 1024px) {
+    .modal-glide-select {
+      --gs-font: 14px !important;
+    }
+  }
+
+  .admin-search-input::-webkit-search-cancel-button {
     display: none;
+  }
+
+  .scroll-strip,
+  .scroll-strip__viewport {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .scroll-strip {
+    position: relative;
+  }
+
+  .scroll-strip__viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
+  }
+
+  .scroll-strip__viewport::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .scroll-strip__viewport::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scroll-strip__viewport::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.2);
+  }
+
+  .scroll-strip__viewport::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 23, 42, 0.35);
+  }
+
+  .scroll-strip__edge {
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scroll-strip__edge {
+      transition: none;
+    }
   }
 
   .booking-field-label {

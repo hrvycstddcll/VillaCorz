@@ -190,7 +190,7 @@ const FAQ = () => {
           </p>
         </header>
 
-        <div className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-2 sm:justify-center sm:overflow-visible">
+        <div className="mb-6 flex flex-wrap justify-center gap-2">
           {categories.map((cat) => (
             <button
               key={cat}

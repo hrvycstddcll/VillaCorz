@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { getApiErrorMessage } from '../../../lib/apiError'
@@ -12,6 +20,7 @@ import type { Booking, BookingRoom, CancellationRequest } from '../../../service
 import BookingRoomsModal from '../ui/ModalComponents/BookingRoomsModal'
 import CancelRequestModal from '../ui/ModalComponents/CancelRequestModal'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
+import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
 
 const formatDate = (value: string) =>
     formatStayDateTime(value, {
@@ -341,6 +350,10 @@ const MyBookings = () => {
     const [activeTab, setActiveTab] = useState<'all' | 'booked' | 'cancelled' | 'completed'>('all')
     const [visibleCount, setVisibleCount] = useState(8)
     const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+    const tabsViewportRef = useRef<HTMLDivElement | null>(null)
+    const setTabsViewport = useCallback((node: HTMLDivElement | null) => {
+        tabsViewportRef.current = node
+    }, [])
 
     useEffect(() => {
         let active = true
@@ -484,6 +497,22 @@ const MyBookings = () => {
         tabRefs.current[next]?.focus()
     }
 
+    useEffect(() => {
+        const viewport = tabsViewportRef.current
+        const activeIndex = TABS.findIndex((tab) => tab.key === activeTab)
+        const activeTabNode = tabRefs.current[activeIndex]
+        if (!viewport || !activeTabNode) return
+
+        const viewportRect = viewport.getBoundingClientRect()
+        const tabRect = activeTabNode.getBoundingClientRect()
+
+        if (tabRect.left < viewportRect.left) {
+            viewport.scrollLeft -= viewportRect.left - tabRect.left
+        } else if (tabRect.right > viewportRect.right) {
+            viewport.scrollLeft += tabRect.right - viewportRect.right
+        }
+    }, [activeTab])
+
     return (
         <main className="min-h-svh bg-slate-50 px-4 pb-28 pt-24 font-jakarta text-slate-800 sm:px-6 sm:pb-20 sm:pt-24 lg:px-8">
             <div className="mx-auto max-w-4xl">
@@ -511,10 +540,13 @@ const MyBookings = () => {
                     our team will review it.
                 </div>
 
-                <div
+                <ScrollStrip
+                    className="mb-4"
+                    viewportClassName="flex gap-1.5 pb-1.5 sm:gap-2"
+                    surfaceClassName="from-slate-50"
                     role="tablist"
-                    aria-label="Booking status"
-                    className="hide-scrollbar mb-4 flex gap-1.5 overflow-x-auto sm:gap-2"
+                    ariaLabel="Booking status"
+                    onViewportReady={setTabsViewport}
                 >
                     {TABS.map(({ key, label }, index) => (
                         <button
@@ -530,7 +562,7 @@ const MyBookings = () => {
                             tabIndex={activeTab === key ? 0 : -1}
                             onClick={() => selectTab(key)}
                             onKeyDown={(event) => handleTabKeyDown(event, index)}
-                            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold transition-colors duration-150 motion-reduce:transition-none sm:px-4 sm:text-[13px] ${focusRing} ${
+                            className={`snap-start inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold transition-colors duration-150 motion-reduce:transition-none sm:px-4 sm:text-[13px] ${focusRing} ${
                                 activeTab === key
                                     ? 'bg-[#006dfc] text-white shadow-[0_2px_8px_rgba(0,109,252,0.18)]'
                                     : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:text-[#006dfc]'
@@ -548,7 +580,7 @@ const MyBookings = () => {
                             </span>
                         </button>
                     ))}
-                </div>
+                </ScrollStrip>
 
                 {error && (
                     <div

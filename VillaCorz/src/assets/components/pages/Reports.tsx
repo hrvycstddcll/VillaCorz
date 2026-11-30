@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Download, Mail, RefreshCw, Save, Search, X } from 'lucide-react'
+import { ChevronDown, Download, Mail, RefreshCw, Save, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
     exportActivityLogs,
@@ -33,6 +33,7 @@ import { money } from '../../../lib/format'
 import AdminCard from '../admin/AdminCard'
 import AdminEmptyState from '../admin/AdminEmptyState'
 import AdminFilterPills from '../admin/AdminFilterPills'
+import AdminSearchInput from '../admin/AdminSearchInput'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
@@ -113,6 +114,11 @@ const actorName = (log: ActivityLog) =>
 
 const humanize = (value: string) =>
     value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+
+const formatRowDate = (value: string | null) =>
+    value && !Number.isNaN(new Date(value).getTime())
+        ? dateFormatter.format(new Date(value))
+        : '—'
 
 const Reports = () => {
     const [searchParams, setSearchParams] = useSearchParams()
@@ -486,6 +492,12 @@ const Reports = () => {
         }
     }
 
+    const formatRowAmount = (row: AdminReportRow) => {
+        if (report === 'traffic') return '1'
+        if (row.amount === null) return '—'
+        return report === 'reviews' ? `${row.amount}/5` : money(row.amount)
+    }
+
     const reportColumns: AdminTableColumn<AdminReportRow>[] = [
         {
             key: 'reference',
@@ -514,9 +526,7 @@ const Reports = () => {
             className: 'hidden sm:table-cell',
             render: (row) => (
                 <span className="font-mono text-[11px] tabular-nums text-slate-600">
-                    {row.date && !Number.isNaN(new Date(row.date).getTime())
-                        ? dateFormatter.format(new Date(row.date))
-                        : '—'}
+                    {formatRowDate(row.date)}
                 </span>
             ),
         },
@@ -568,14 +578,9 @@ const Reports = () => {
             align: 'right',
             render: (row) => (
                 <span className="font-mono text-xs tabular-nums text-slate-800">
-                    {report === 'traffic'
-                        ? '1'
-                        : row.amount === null
-                          ? '—'
-                        : report === 'reviews'
-                          ? `${row.amount}/5`
-                          : money(row.amount)}
+                    {formatRowAmount(row)}
                 </span>
+
             ),
         },
         ...(report === 'contacts'
@@ -637,6 +642,102 @@ const Reports = () => {
                   ]
                 : []),
     ]
+
+    const renderExpandedDetails = (row: AdminReportRow) => (
+        <dl className="grid gap-3 sm:grid-cols-2">
+            <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    Reference
+                </dt>
+                <dd className="mt-1 font-mono text-xs tabular-nums">
+                    {row.reference}
+                </dd>
+            </div>
+            <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    Date
+                </dt>
+                <dd className="mt-1 font-mono text-xs tabular-nums">
+                    {formatRowDate(row.date)}
+                </dd>
+            </div>
+            <div className="sm:col-span-2">
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    {report === 'contacts' ? 'Message' : 'Details'}
+                </dt>
+                <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                    {row.detail || '—'}
+                </dd>
+            </div>
+            {report === 'cancellations' && (
+                <>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '—'} · {row.meta?.payment_status ?? '—'}{row.meta?.payment_amount != null ? ` · ${money(row.meta.payment_amount)}` : ''}</dd></div>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` · ${money(row.meta.refund_amount)}` : ''}</dd></div>
+                    {row.meta?.has_proof && <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Proof</dt><dd className="mt-1"><button type="button" disabled={actionBusyId === row.id} onClick={() => void handleViewProof(row)} className={`min-h-11 text-xs font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>View proof{row.meta.proof_name ? ` (${row.meta.proof_name})` : ''}</button></dd></div>}
+                    <div className="sm:col-span-2 grid gap-3">
+                        <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Decision/refund notes</span><textarea value={decisionNotes[row.id] ?? row.meta?.decision_notes ?? ''} onChange={(e) => setDecisionNotes((c) => ({ ...c, [row.id]: e.target.value }))} rows={2} className={`w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 py-2 text-sm ${focusRing}`} /></label>
+                        <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund amount</span><input type="number" min="0" step="0.01" value={refundAmounts[row.id] ?? (row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')} onChange={(e) => setRefundAmounts((c) => ({ ...c, [row.id]: e.target.value }))} className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm ${focusRing}`} /></label>
+                    </div>
+                </>
+            )}
+        </dl>
+    )
+
+    const renderMobileCard = (row: AdminReportRow) => {
+        const expanded = expandedRow === row.id
+        const actionColumn = reportColumns.find((column) => column.key === 'action')
+
+        return (
+            <div className="min-w-0 px-4 py-3">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                    <button
+                        type="button"
+                        onClick={() =>
+                            setExpandedRow(expanded ? null : row.id)
+                        }
+                        aria-expanded={expanded}
+                        className={`inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left ${focusRing}`}
+                    >
+                        <span className="truncate font-mono text-[11px] font-semibold tabular-nums text-[#006dfc]">
+                            {row.reference}
+                        </span>
+                        <ChevronDown
+                            aria-hidden="true"
+                            className={`size-4 shrink-0 text-slate-400 transition-transform duration-150 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+                        />
+                    </button>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 pt-3 text-[11px] text-slate-700">
+                        <span
+                            aria-hidden="true"
+                            className={`size-1.5 rounded-full ${statusColor(row.status)}`}
+                        />
+                        {humanize(row.status)}
+                    </span>
+                </div>
+                <p className="mt-2 break-words text-xs font-medium text-slate-900">
+                    {row.label}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                    <span className="font-mono tabular-nums">
+                        {formatRowDate(row.date)}
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-800">
+                        {formatRowAmount(row)}
+                    </span>
+                </div>
+                {actionColumn && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {actionColumn.render(row)}
+                    </div>
+                )}
+                {expanded && (
+                    <div className="mt-3 rounded-lg border border-[rgba(0,0,0,0.06)] bg-slate-50/60 p-3">
+                        {renderExpandedDetails(row)}
+                    </div>
+                )}
+            </div>
+        )
+    }
 
     const statusOptions = [
         ...(report === 'bookings'
@@ -707,33 +808,24 @@ const Reports = () => {
                         />
 
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                            <label className="min-w-0 flex-1">
-                                <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                    Search
-                                </span>
-                                <span className="relative block">
-                                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="search"
-                                        value={search}
-                                        onChange={(event) =>
-                                            updateParams({
-                                                search: event.target.value || null,
-                                            })
-                                        }
-                                        placeholder={
-                                            report === 'guests'
-                                                ? 'Name or email'
-                                                : report === 'traffic'
-                                                  ? 'Page or referrer'
-                                                  : report === 'bookings'
-                                                    ? 'Reference, name, or room'
-                                                    : 'Reference or name'
-                                        }
-                                        className={`h-11 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/20 ${focusRing}`}
-                                    />
-                                </span>
-                            </label>
+                            <AdminSearchInput
+                                id="report-search"
+                                className="min-w-0 flex-1"
+                                label="Search"
+                                placeholder={
+                                    report === 'guests'
+                                        ? 'Name or email'
+                                        : report === 'traffic'
+                                          ? 'Page or referrer'
+                                          : report === 'bookings'
+                                            ? 'Reference, name, or room'
+                                            : 'Reference or name'
+                                }
+                                value={search}
+                                onChange={(value) =>
+                                    updateParams({ search: value || null })
+                                }
+                            />
                             <label className="w-full shrink-0 sm:w-36">
                                 <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                     {dateField === 'check_in' ? 'Check-in from' : 'From'}
@@ -808,7 +900,7 @@ const Reports = () => {
                                 type="button"
                                 onClick={() => void handleExport()}
                                 disabled={exporting}
-                                className={`ml-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#0066FF]/30 bg-white px-4 text-xs font-semibold text-[#0066FF] hover:bg-[#0066FF]/5 disabled:opacity-60 ${focusRing}`}
+                                className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#0066FF]/30 bg-white px-4 text-xs font-semibold text-[#0066FF] hover:bg-[#0066FF]/5 disabled:opacity-60 sm:ml-auto ${focusRing}`}
                             >
                                 <Download className="size-4" aria-hidden="true" />
                                 {exporting ? 'Exporting…' : 'Export CSV'}
@@ -934,54 +1026,16 @@ const Reports = () => {
                                     rows={rows}
                                     rowKey={(row) => row.id}
                                     empty={null}
+                                    mobileCard={renderMobileCard}
                                 />
                                 {expandedRow !== null && (
-                                    <div className="my-4 rounded-xl border border-[rgba(0,0,0,0.06)] p-4">
+                                    <div className="my-4 hidden rounded-xl border border-[rgba(0,0,0,0.06)] p-4 sm:block">
                                         {rows
                                             .filter((row) => row.id === expandedRow)
                                             .map((row) => (
-                                                <dl
-                                                    key={row.id}
-                                                    className="grid gap-3 sm:grid-cols-2"
-                                                >
-                                                    <div>
-                                                        <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                                            Reference
-                                                        </dt>
-                                                        <dd className="mt-1 font-mono text-xs tabular-nums">
-                                                            {row.reference}
-                                                        </dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                                            Date
-                                                        </dt>
-                                                        <dd className="mt-1 font-mono text-xs tabular-nums">
-                                                            {row.date
-                                                                ? dateFormatter.format(new Date(row.date))
-                                                                : '—'}
-                                                        </dd>
-                                                    </div>
-                                                    <div className="sm:col-span-2">
-                                                        <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                                            {report === 'contacts' ? 'Message' : 'Details'}
-                                                        </dt>
-                                                        <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                                                            {row.detail || '—'}
-                                                        </dd>
-                                                    </div>
-                                                    {report === 'cancellations' && (
-                                                        <>
-                                                            <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '—'} · {row.meta?.payment_status ?? '—'}{row.meta?.payment_amount != null ? ` · ${money(row.meta.payment_amount)}` : ''}</dd></div>
-                                                            <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` · ${money(row.meta.refund_amount)}` : ''}</dd></div>
-                                                            {row.meta?.has_proof && <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Proof</dt><dd className="mt-1"><button type="button" disabled={actionBusyId === row.id} onClick={() => void handleViewProof(row)} className={`min-h-11 text-xs font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>View proof{row.meta.proof_name ? ` (${row.meta.proof_name})` : ''}</button></dd></div>}
-                                                            <div className="sm:col-span-2 grid gap-3">
-                                                                <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Decision/refund notes</span><textarea value={decisionNotes[row.id] ?? row.meta?.decision_notes ?? ''} onChange={(e) => setDecisionNotes((c) => ({ ...c, [row.id]: e.target.value }))} rows={2} className={`w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 py-2 text-sm ${focusRing}`} /></label>
-                                                                <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund amount</span><input type="number" min="0" step="0.01" value={refundAmounts[row.id] ?? (row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')} onChange={(e) => setRefundAmounts((c) => ({ ...c, [row.id]: e.target.value }))} className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm ${focusRing}`} /></label>
-                                                            </div>
-                                                        </>
-                                                    )}
-                                                </dl>
+                                                <div key={row.id}>
+                                                    {renderExpandedDetails(row)}
+                                                </div>
                                             ))}
                                     </div>
                                 )}

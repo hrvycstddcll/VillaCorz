@@ -66,11 +66,14 @@ const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066FF]'
 
 const inputClass = (hasError: boolean) =>
-    `mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-4 ${
+        `mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-4 lg:text-sm ${
+
         hasError
             ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-100'
             : 'border-[rgba(0,0,0,0.1)] focus:border-[#0066FF] focus:ring-[#0066FF]/15'
     }`
+
+const selectClass = 'glide-select--fill modal-glide-select mt-1'
 
 const OfferFormModal = ({
     service,
@@ -521,7 +524,7 @@ const OfferFormModal = ({
         return (
             <>
                 <div className="min-w-0">
-                    <span className="text-xs font-semibold text-slate-600">
+                    <span className="text-sm font-semibold text-slate-700">
                         Discount type
                     </span>
                     <GlideSelect
@@ -538,12 +541,12 @@ const OfferFormModal = ({
                             { value: 'fixed', label: 'Discount value (₱)' },
                         ]}
                         showTags={false}
-                        size="md"
+                        size="lg"
                         menuWidth={220}
-                        className="glide-select--fill mt-1"
+                        className={selectClass}
                     />
                     {typeError && (
-                        <p className="mt-1.5 text-xs text-rose-600">
+                        <p className="mt-1.5 text-sm text-rose-600">
                             {typeError}
                         </p>
                     )}
@@ -553,7 +556,7 @@ const OfferFormModal = ({
                     <div className="mt-3">
                         <label
                             htmlFor={`offer-${group}-discount-value`}
-                            className="text-xs font-semibold text-slate-600"
+                            className="text-sm font-semibold text-slate-700"
                         >
                             Discount value{' '}
                             <span className="text-rose-500">*</span>
@@ -609,14 +612,14 @@ const OfferFormModal = ({
                             )}
                         </div>
                         {valueError && (
-                            <p className="mt-1.5 text-xs text-rose-600">
+                            <p className="mt-1.5 text-sm text-rose-600">
                                 {valueError}
                             </p>
                         )}
                     </div>
                 )}
 
-                <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2.5 text-[11px] leading-5 text-slate-500">
+                <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2.5 text-xs leading-5 text-slate-500">
                     {pricing.hasDiscount ? (
                         <>
                             Sale price{' '}
@@ -644,7 +647,7 @@ const OfferFormModal = ({
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/45 p-4 pt-20 pb-3 backdrop-blur-[4px] sm:pt-24 sm:pb-4"
+            className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/45 p-3 pt-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[4px] sm:p-4 sm:pt-24"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !submitting) {
                     onClose()
@@ -655,11 +658,11 @@ const OfferFormModal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="offer-form-title"
-                className="max-h-[calc(100vh-5.75rem)] w-full max-w-2xl overflow-y-auto rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.18)] sm:max-h-[calc(100vh-7rem)]"
+                className="max-h-[min(92dvh,64rem)] w-full min-w-0 max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.18)]"
             >
                 <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] bg-white/95 px-5 py-5 backdrop-blur sm:px-6">
-                    <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0066FF]">
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0066FF]">
                             {isEditing ? 'Catalogue / Edit' : 'Catalogue / New'}
                         </p>
                         <h2
@@ -679,7 +682,7 @@ const OfferFormModal = ({
                         onClick={onClose}
                         disabled={submitting}
                         aria-label="Close offer form"
-                        className={`inline-grid size-10 shrink-0 place-items-center rounded-xl border border-[rgba(0,0,0,0.08)] bg-white text-slate-500 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
+                        className={`inline-grid size-11 shrink-0 place-items-center rounded-xl border border-[rgba(0,0,0,0.08)] bg-white text-slate-500 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] disabled:opacity-40 ${focusRing}`}
                     >
                         <X className="size-5" aria-hidden="true" />
                     </button>
@@ -716,7 +719,7 @@ const OfferFormModal = ({
                                     <h3 className="text-sm font-semibold text-slate-900">
                                         Offer Details
                                     </h3>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                    <p className="mt-1 text-sm leading-6 text-slate-500">
                                         Set the basic information and base price for this offer.
                                     </p>
                                 </div>
@@ -726,7 +729,7 @@ const OfferFormModal = ({
                                 <div>
                                     <label
                                         htmlFor="offer-name"
-                                        className="text-xs font-semibold text-slate-600"
+                                        className="text-sm font-semibold text-slate-700"
                                     >
                                         Offer name <span className="text-rose-500">*</span>
                                     </label>
@@ -744,7 +747,7 @@ const OfferFormModal = ({
                                         className={inputClass(Boolean(fieldErrors.name))}
                                     />
                                     {fieldErrors.name && (
-                                        <p className="mt-1.5 text-xs text-rose-600">
+                                        <p className="mt-1.5 text-sm text-rose-600">
                                             {fieldErrors.name}
                                         </p>
                                     )}
@@ -753,7 +756,7 @@ const OfferFormModal = ({
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     {!isEditing && (
                                         <div className="min-w-0">
-                                            <span className="text-xs font-semibold text-slate-600">
+                                            <span className="text-sm font-semibold text-slate-700">
                                                 Accommodation type{' '}
                                                 <span className="text-rose-500">*</span>
                                             </span>
@@ -769,16 +772,16 @@ const OfferFormModal = ({
                                                     { value: 'exclusive', label: 'Whole villa' },
                                                 ]}
                                                 showTags={false}
-                                                size="md"
+                                                size="lg"
                                                 menuWidth={220}
-                                                className="glide-select--fill mt-1"
+                                                className={selectClass}
                                             />
                                             {fieldErrors.kind && (
-                                                <p className="mt-1.5 text-xs text-rose-600">
+                                                <p className="mt-1.5 text-sm text-rose-600">
                                                     {fieldErrors.kind}
                                                 </p>
                                             )}
-                                            <p className="mt-1.5 text-xs text-slate-500">
+                                            <p className="mt-1.5 text-sm text-slate-500">
                                                 Only one whole-villa offer can exist.
                                             </p>
                                         </div>
@@ -787,7 +790,7 @@ const OfferFormModal = ({
                                     <div>
                                         <label
                                             htmlFor="offer-price"
-                                            className="text-xs font-semibold text-slate-600"
+                                            className="text-sm font-semibold text-slate-700"
                                         >
                                             Price <span className="text-rose-500">*</span>
                                         </label>
@@ -815,7 +818,7 @@ const OfferFormModal = ({
                                             />
                                         </div>
                                         {fieldErrors.price && (
-                                            <p className="mt-1.5 text-xs text-rose-600">
+                                            <p className="mt-1.5 text-sm text-rose-600">
                                                 {fieldErrors.price}
                                             </p>
                                         )}
@@ -827,7 +830,7 @@ const OfferFormModal = ({
                         {isEditing && (
                             <div className="grid gap-5 sm:grid-cols-2">
                                 <div className="min-w-0">
-                                    <span className="text-xs font-semibold text-slate-600">
+                                    <span className="text-sm font-semibold text-slate-700">
                                         Status <span className="text-rose-500">*</span>
                                     </span>
                                     <GlideSelect
@@ -841,12 +844,12 @@ const OfferFormModal = ({
                                             { value: 'inactive', label: 'Inactive' },
                                         ]}
                                         showTags={false}
-                                        size="md"
+                                        size="lg"
                                         menuWidth={220}
-                                        className="glide-select--fill mt-1"
+                                        className={selectClass}
                                     />
                                     {fieldErrors.status && (
-                                        <p className="mt-1.5 text-xs text-rose-600">
+                                        <p className="mt-1.5 text-sm text-rose-600">
                                             {fieldErrors.status}
                                         </p>
                                     )}
@@ -863,7 +866,7 @@ const OfferFormModal = ({
                                     <h3 className="text-sm font-semibold text-slate-900">
                                         Guest Capacity &amp; Extra Charges
                                     </h3>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                    <p className="mt-1 text-sm leading-6 text-slate-500">
                                         Set included guests and per-night additional head pricing.
                                     </p>
                                 </div>
@@ -873,7 +876,7 @@ const OfferFormModal = ({
                                 <div>
                                     <label
                                         htmlFor="offer-pax"
-                                        className="text-xs font-semibold text-slate-600"
+                                        className="text-sm font-semibold text-slate-700"
                                     >
                                         Included guests (pax)
                                     </label>
@@ -894,11 +897,11 @@ const OfferFormModal = ({
                                         className={inputClass(Boolean(fieldErrors.pax))}
                                     />
                                     {fieldErrors.pax && (
-                                        <p className="mt-1.5 text-xs text-rose-600">
+                                        <p className="mt-1.5 text-sm text-rose-600">
                                             {fieldErrors.pax}
                                         </p>
                                     )}
-                                    <p className="mt-1.5 text-xs text-slate-500">
+                                    <p className="mt-1.5 text-sm text-slate-500">
                                         Guests above this count pay the additional-head fee.
                                     </p>
                                 </div>
@@ -907,7 +910,7 @@ const OfferFormModal = ({
                                     <div>
                                         <label
                                             htmlFor="offer-additional-head-weekday"
-                                            className="text-xs font-semibold text-slate-600"
+                                            className="text-sm font-semibold text-slate-700"
                                         >
                                             Additional head &mdash; weekday
                                         </label>
@@ -945,13 +948,13 @@ const OfferFormModal = ({
                                             />
                                         </div>
                                         {fieldErrors.additional_head_weekday_price && (
-                                            <p className="mt-1.5 text-xs text-rose-600">
+                                            <p className="mt-1.5 text-sm text-rose-600">
                                                 {
                                                     fieldErrors.additional_head_weekday_price
                                                 }
                                             </p>
                                         )}
-                                        <p className="mt-1.5 text-xs text-slate-500">
+                                        <p className="mt-1.5 text-sm text-slate-500">
                                             Per extra guest, per Mon&ndash;Thu night.
                                         </p>
                                     </div>
@@ -959,7 +962,7 @@ const OfferFormModal = ({
                                     <div>
                                         <label
                                             htmlFor="offer-additional-head-weekend"
-                                            className="text-xs font-semibold text-slate-600"
+                                            className="text-sm font-semibold text-slate-700"
                                         >
                                             Additional head &mdash; weekend
                                         </label>
@@ -997,13 +1000,13 @@ const OfferFormModal = ({
                                             />
                                         </div>
                                         {fieldErrors.additional_head_weekend_price && (
-                                            <p className="mt-1.5 text-xs text-rose-600">
+                                            <p className="mt-1.5 text-sm text-rose-600">
                                                 {
                                                     fieldErrors.additional_head_weekend_price
                                                 }
                                             </p>
                                         )}
-                                        <p className="mt-1.5 text-xs text-slate-500">
+                                        <p className="mt-1.5 text-sm text-slate-500">
                                             Per extra guest, per Fri&ndash;Sun night.
                                         </p>
                                     </div>
@@ -1021,7 +1024,7 @@ const OfferFormModal = ({
                                     <h3 className="text-sm font-semibold text-slate-900">
                                         Weekday Promo Pricing
                                     </h3>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                    <p className="mt-1 text-sm leading-6 text-slate-500">
                                         One discount for weekday stays (Mon–Thu). Weekends use the regular price.
                                     </p>
                                 </div>
@@ -1046,14 +1049,14 @@ const OfferFormModal = ({
                                     <h3 className="text-sm font-semibold text-slate-900">
                                         Room Features
                                     </h3>
-                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                    <p className="mt-1 text-sm leading-6 text-slate-500">
                                         Select the amenities and features included in this offer.
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={onManageAmenities}
-                                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#0066FF]/25 px-2.5 text-xs font-semibold text-[#0066FF] transition hover:bg-[#0066FF]/5 ${focusRing}`}
+                                    className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#0066FF]/25 px-3 text-sm font-semibold text-[#0066FF] transition hover:bg-[#0066FF]/5 ${focusRing}`}
                                 >
                                     <Plus className="size-3.5" aria-hidden="true" />
                                     Manage
@@ -1094,7 +1097,7 @@ const OfferFormModal = ({
                                                     }
                                                     className="size-4 shrink-0 accent-[#0066FF]"
                                                 />
-                                                <span className="truncate font-medium">
+                                                <span className="min-w-0 whitespace-normal break-words font-medium">
                                                     {amenity.name}
                                                 </span>
                                             </label>
@@ -1105,7 +1108,7 @@ const OfferFormModal = ({
 
                             {legacyAmenities.length > 0 && (
                                 <div className="mt-4 border-t border-[rgba(0,0,0,0.06)] pt-3">
-                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
                                         Existing labels
                                     </p>
                                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1132,7 +1135,7 @@ const OfferFormModal = ({
                                 </div>
                             )}
                             {fieldErrors.amenities && (
-                                <p className="mt-1.5 text-xs text-rose-600">
+                                <p className="mt-1.5 text-sm text-rose-600">
                                     {fieldErrors.amenities}
                                 </p>
                             )}
@@ -1141,7 +1144,7 @@ const OfferFormModal = ({
                         <div>
                             <label
                                 htmlFor="offer-description"
-                                className="text-xs font-semibold text-slate-600"
+                                className="text-sm font-semibold text-slate-700"
                             >
                                 Description
                             </label>
@@ -1157,7 +1160,7 @@ const OfferFormModal = ({
                                 className={`${inputClass(Boolean(fieldErrors.description))} resize-y`}
                             />
                             {fieldErrors.description && (
-                                <p className="mt-1.5 text-xs text-rose-600">
+                                <p className="mt-1.5 text-sm text-rose-600">
                                     {fieldErrors.description}
                                 </p>
                             )}
@@ -1171,7 +1174,7 @@ const OfferFormModal = ({
                                 type="button"
                                 onClick={() => onDelete(service)}
                                 disabled={submitting}
-                                className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-40 ${focusRing}`}
+                                className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-40 ${focusRing}`}
                             >
                                 <Trash2 className="mr-2 size-4" aria-hidden="true" />
                                 Delete
@@ -1182,7 +1185,7 @@ const OfferFormModal = ({
                         <button
                             type="submit"
                             disabled={submitting}
-                            className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066FF] px-5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(0,102,255,0.25)] transition hover:bg-[#0057d6] disabled:opacity-60 ${focusRing}`}
+                            className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0066FF] px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(0,102,255,0.25)] transition hover:bg-[#0057d6] disabled:opacity-60 ${focusRing}`}
                         >
                             {submitting && (
                                 <Loader2

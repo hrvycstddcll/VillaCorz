@@ -140,3 +140,30 @@ it('filters performance by status with a RubberSegment', async () => {
 
     await waitFor(() => expect(promotion).toHaveAttribute('aria-checked', 'true'))
 })
+
+it('expands mobile offer cards to reveal 30-day metrics', async () => {
+    await renderOffers()
+
+    const list = await screen.findByRole('list', {
+        name: /offer catalogue performance mobile/i,
+    })
+    const card = within(list).getByRole('listitem', { name: 'Villa A summary' })
+    const toggle = within(card).getByRole('button', {
+        name: 'Toggle details for Villa A',
+    })
+    const details = card.querySelector('#offer-details-1') as HTMLElement
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(card).getByText('Base price')).toBeInTheDocument()
+    expect(within(card).getByText('Active')).toBeInTheDocument()
+    expect(details).not.toBeVisible()
+
+    fireEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(details).toBeVisible()
+    expect(within(details).getByText('Bookings')).toBeInTheDocument()
+    expect(within(details).getByText('Revenue')).toBeInTheDocument()
+    expect(within(details).getByText('Occupancy')).toBeInTheDocument()
+    expect(within(details).getByText('Rating')).toBeInTheDocument()
+})
