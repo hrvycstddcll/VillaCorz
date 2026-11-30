@@ -3,6 +3,8 @@
 This repository contains the React frontend and a Laravel backend. Install
 dependencies separately in each directory that has a package manifest.
 
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the formal system graph.
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+ with npm

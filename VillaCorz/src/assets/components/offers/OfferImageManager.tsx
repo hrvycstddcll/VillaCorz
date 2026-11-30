@@ -111,7 +111,7 @@ const OfferImageManager = ({
         <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0066FF]">
+                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#0066FF]">
                         Service images
                     </p>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
@@ -177,7 +177,7 @@ const OfferImageManager = ({
                                             : `Set image ${index + 1} as primary`
                                     }
                                     aria-pressed={isPrimary}
-                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold shadow-sm transition ${focusRing} ${
+                                    className={`inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm transition ${focusRing} ${
                                         isPrimary
                                             ? 'bg-[#0066FF] text-white'
                                             : 'bg-white/92 text-slate-600 hover:text-[#0066FF]'
@@ -211,7 +211,7 @@ const OfferImageManager = ({
                                         }
                                     }}
                                     aria-label={`Remove image ${index + 1}`}
-                                    className={`inline-grid size-7 place-items-center rounded-full bg-white/92 text-slate-600 shadow-sm transition hover:bg-white hover:text-rose-600 ${focusRing}`}
+                                    className={`inline-grid size-9 place-items-center rounded-full bg-white/92 text-slate-600 shadow-sm transition hover:bg-white hover:text-rose-600 ${focusRing}`}
                                 >
                                     <Trash2 className="size-3.5" aria-hidden="true" />
                                 </button>
@@ -223,11 +223,11 @@ const OfferImageManager = ({
                                     disabled={disabled || index === 0}
                                     onClick={() => moveImage(index, -1)}
                                     aria-label={`Move image ${index + 1} earlier`}
-                                    className={`inline-grid size-7 place-items-center rounded-full bg-white/92 text-slate-700 shadow-sm transition hover:bg-white hover:text-[#0066FF] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+                                    className={`inline-grid size-9 place-items-center rounded-full bg-white/92 text-slate-700 shadow-sm transition hover:bg-white hover:text-[#0066FF] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                                 >
                                     <ChevronLeft className="size-4" aria-hidden="true" />
                                 </button>
-                                <span className="text-[10px] font-medium text-white">
+                                <span className="text-xs font-medium text-white">
                                     {image.kind === 'existing'
                                         ? 'Saved'
                                         : 'New'}
@@ -237,7 +237,7 @@ const OfferImageManager = ({
                                     disabled={disabled || index === images.length - 1}
                                     onClick={() => moveImage(index, 1)}
                                     aria-label={`Move image ${index + 1} later`}
-                                    className={`inline-grid size-7 place-items-center rounded-full bg-white/92 text-slate-700 shadow-sm transition hover:bg-white hover:text-[#0066FF] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+                                    className={`inline-grid size-9 place-items-center rounded-full bg-white/92 text-slate-700 shadow-sm transition hover:bg-white hover:text-[#0066FF] disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                                 >
                                     <ChevronRight className="size-4" aria-hidden="true" />
                                 </button>
@@ -253,7 +253,7 @@ const OfferImageManager = ({
                 </p>
             )}
 
-            <p className="mt-2 text-[11px] text-slate-500">
+            <p className="mt-2 text-xs leading-5 text-slate-500">
                 JPG, PNG or WebP. Maximum 5 MB per image. Removed or replaced
                 images are cleaned up from Cloudinary when you save.
             </p>

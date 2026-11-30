@@ -82,3 +82,22 @@ it('keeps legacy labels when a catalog amenity is unchecked', async () => {
     expect(payload.getAll('amenities[]')).toEqual(['2 Fans'])
     expect(payload.getAll('amenity_ids[]')).toEqual([])
 })
+
+it('keeps the offer form dialog responsive', () => {
+    renderForm()
+
+    const dialog = screen.getByRole('dialog', { name: /edit offer/i })
+    expect(dialog).toHaveClass(
+        'max-h-[min(92dvh,64rem)]',
+        'min-w-0',
+        'overflow-y-auto',
+        'overscroll-contain',
+    )
+    expect(screen.getByLabelText(/offer name/i)).toHaveClass('text-base', 'lg:text-sm')
+    expect(screen.getByRole('button', { name: /close offer form/i })).toHaveClass(
+        'size-11',
+    )
+    expect(screen.getByRole('button', { name: /save changes/i })).toHaveClass(
+        'text-sm',
+    )
+})

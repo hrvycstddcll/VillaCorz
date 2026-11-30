@@ -259,8 +259,10 @@ export type DashboardTopService = {
     revenue: number
 }
 
+export type DashboardRange = 'week' | 'month' | 'year'
+
 export type DashboardSummary = {
-    range: number
+    range: DashboardRange
     start: string
     end: string
     metrics: DashboardMetrics
@@ -473,6 +475,7 @@ export type ActivityLogCategory = 'all' | 'changes' | 'access'
 
 export type ActivityLogQuery = {
     category?: ActivityLogCategory
+    range?: DashboardRange
     search?: string
     from?: string
     to?: string
@@ -550,7 +553,7 @@ export type AssistantChatContext = {
     report?: AdminReportKind | 'activity'
     from?: string
     to?: string
-    range?: 7 | 30 | 90
+    range?: DashboardRange
 }
 
 export type AssistantChatMessage = {

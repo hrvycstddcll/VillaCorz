@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\ScheduledReportExport;
 use App\Models\ServiceReview;
 use App\Models\User;
+use App\Support\DashboardRange;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -69,10 +70,10 @@ class AdminReportController extends Controller
 
     public function scheduledCsv(string $report, string $frequency): string
     {
-        $days = $frequency === 'weekly' ? 7 : 30;
+        $window = DashboardRange::window($frequency === 'weekly' ? 'week' : 'month');
         $filters = [
-            'from' => now()->subDays($days - 1)->toDateString(),
-            'to' => now()->toDateString(),
+            'from' => $window['prev_start_date'],
+            'to' => $window['prev_end_date'],
         ];
         $rows = $this->queryFor($report, $filters)->latest('created_at')->get();
         $stream = fopen('php://temp', 'r+');
@@ -101,6 +102,7 @@ class AdminReportController extends Controller
     {
         $validated = $request->validate([
             'report' => ['required', 'in:revenue,bookings,cancellations,reviews,contacts,payments,guests,traffic'],
+            'range' => ['nullable', 'in:'.implode(',', DashboardRange::RANGES)],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'date_field' => ['nullable', 'in:check_in'],
@@ -153,6 +155,7 @@ class AdminReportController extends Controller
     {
         $validated = $request->validate([
             'report' => ['required', 'in:revenue,bookings,cancellations,reviews,contacts,payments,guests,traffic'],
+            'range' => ['nullable', 'in:'.implode(',', DashboardRange::RANGES)],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'date_field' => ['nullable', 'in:check_in'],
@@ -225,11 +228,16 @@ class AdminReportController extends Controller
             : ($report === 'bookings' && ($filters['date_field'] ?? null) === 'check_in'
                 ? 'check_in'
                 : 'created_at');
-        if (! empty($filters['from'])) {
-            $query->whereDate($dateColumn, '>=', $filters['from']);
-        }
-        if (! empty($filters['to'])) {
-            $query->whereDate($dateColumn, '<=', $filters['to']);
+        if (! empty($filters['from']) || ! empty($filters['to'])) {
+            if (! empty($filters['from'])) {
+                $query->whereDate($dateColumn, '>=', $filters['from']);
+            }
+            if (! empty($filters['to'])) {
+                $query->whereDate($dateColumn, '<=', $filters['to']);
+            }
+        } elseif (! empty($filters['range'])) {
+            $window = DashboardRange::window($filters['range']);
+            $query->whereBetween($dateColumn, [$window['start'], $window['end']]);
         }
 
         if ($report === 'contacts' && ! empty($filters['status'])) {

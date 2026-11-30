@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Minus, Plus, Trash2, X } from 'lucide-react'
 import StayDateTimeFields from './StayDateTimeFields'
 import ChoosingMascotPrompt from './ChoosingMascotPrompt'
+import GlideSelect from '../ReactBits/GlideSelect'
 import {
     formatPaidDays,
     formatStayDateTime,
@@ -67,7 +68,7 @@ const BookingCalendarPanel = ({
     const [selectedRoomIndex, setSelectedRoomIndex] = useState(0)
     const triggerRef = useRef<HTMLButtonElement>(null)
     const drawerRef = useRef<HTMLElement>(null)
-    const firstRoomSelectRef = useRef<HTMLSelectElement>(null)
+    const firstRoomSelectRef = useRef<HTMLDivElement>(null)
     const closeTimerRef = useRef<number | null>(null)
     const scrollPositionRef = useRef(0)
     const stayWindow = getStayWindow(fields)
@@ -358,7 +359,7 @@ const BookingCalendarPanel = ({
                                                 firstRoomSelectRef.current?.scrollIntoView?.(
                                                     { block: 'nearest' },
                                                 )
-                                                firstRoomSelectRef.current?.focus()
+                                                firstRoomSelectRef.current?.querySelector('button')?.focus()
                                             }}
                                         />
                                     )}
@@ -429,12 +430,9 @@ const BookingCalendarPanel = ({
                                                 >
                                                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                                            <label
-                                                                htmlFor={`booking-room-${index}`}
-                                                                className="font-jakarta text-xs font-semibold text-slate-800 sm:text-sm md:text-xs"
-                                                            >
+                                                            <span className="font-jakarta text-xs font-semibold text-slate-800 sm:text-sm md:text-xs">
                                                                 Room {index + 1}
-                                                            </label>
+                                                            </span>
                                                             {selectedTitle ? (
                                                                 <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#006dfc]/10 px-2 py-0.5 text-xs font-medium text-[#006dfc] sm:text-sm md:text-xs">
                                                                     <Check
@@ -474,79 +472,71 @@ const BookingCalendarPanel = ({
                                                         )}
                                                         </div>
                                                     </div>
-                                                    <select
-                                                        id={`booking-room-${index}`}
+                                                    <div
                                                         ref={index === 0 ? firstRoomSelectRef : undefined}
-                                                        value={room.stayId ?? ''}
-                                                        onFocus={() =>
+                                                        onFocusCapture={() =>
                                                             setSelectedRoomIndex(index)
                                                         }
-                                                        onChange={(event) => {
-                                                            const stayId =
-                                                                event.target.value || null
-                                                            setSelectedRoomIndex(index)
-                                                            if (!stayId) {
-                                                                removeRoom(index)
-                                                                return
-                                                            }
-                                                            setRoomGuests((current) =>
-                                                                current.map((item, roomIndex) =>
-                                                                    roomIndex === index
-                                                                        ? { ...item, stayId }
-                                                                        : item,
-                                                                ),
-                                                            )
-                                                        }}
-                                                        className={`booking-input mb-2 ${
-                                                            room.stayId
-                                                                ? 'border-[#006dfc] font-medium text-slate-900'
-                                                                : 'text-slate-600'
-                                                        }`}
+                                                        className="mb-2 min-w-0"
                                                     >
-                                                        <option value="">
-                                                            Choose room or villa
-                                                        </option>
-                                                        {roomChoices.map((choice) => {
-                                                            const selectedElsewhere =
-                                                                roomGuests.some(
-                                                                    (
-                                                                        otherRoom,
-                                                                        otherIndex,
-                                                                    ) =>
-                                                                        otherIndex !==
-                                                                            index &&
-                                                                        otherRoom.stayId ===
+                                                        <GlideSelect
+                                                            ariaLabel={`Room ${index + 1}`}
+                                                            value={room.stayId ?? ''}
+                                                            onChange={(stayId) => {
+                                                                setSelectedRoomIndex(index)
+                                                                if (!stayId) {
+                                                                    removeRoom(index)
+                                                                    return
+                                                                }
+                                                                setRoomGuests((current) =>
+                                                                    current.map((item, roomIndex) =>
+                                                                        roomIndex === index
+                                                                            ? { ...item, stayId }
+                                                                            : item,
+                                                                    ),
+                                                                )
+                                                            }}
+                                                            options={[
+                                                                { value: '', label: 'Choose room or villa' },
+                                                                ...roomChoices.map((choice) => {
+                                                                    const selectedElsewhere =
+                                                                        roomGuests.some(
+                                                                            (
+                                                                                otherRoom,
+                                                                                otherIndex,
+                                                                            ) =>
+                                                                                otherIndex !==
+                                                                                    index &&
+                                                                                otherRoom.stayId ===
+                                                                                    choice.id,
+                                                                        )
+                                                                    const unavailable =
+                                                                        unavailableRoomIds.includes(
                                                                             choice.id,
-                                                                )
-                                                            const unavailable =
-                                                                unavailableRoomIds.includes(
-                                                                    choice.id,
-                                                                )
-                                                            return (
-                                                                <option
-                                                                    key={choice.id}
-                                                                    value={choice.id}
-                                                                    disabled={
-                                                                        selectedElsewhere ||
-                                                                        (unavailable &&
-                                                                            room.stayId !==
-                                                                                choice.id) ||
-                                                                        (choice.category ===
-                                                                            'exclusive' &&
-                                                                            otherRoomsAssigned) ||
-                                                                        (choice.category ===
-                                                                            'public' &&
-                                                                            villaAssignedElsewhere)
+                                                                        )
+                                                                    return {
+                                                                        value: choice.id,
+                                                                        label: `${choice.title}${unavailable ? ' (unavailable)' : ''}`,
+                                                                        disabled:
+                                                                            selectedElsewhere ||
+                                                                            (unavailable &&
+                                                                                room.stayId !==
+                                                                                    choice.id) ||
+                                                                            (choice.category ===
+                                                                                'exclusive' &&
+                                                                                otherRoomsAssigned) ||
+                                                                            (choice.category ===
+                                                                                'public' &&
+                                                                                villaAssignedElsewhere),
                                                                     }
-                                                                >
-                                                                    {choice.title}
-                                                                    {unavailable
-                                                                        ? ' (unavailable)'
-                                                                        : ''}
-                                                                </option>
-                                                            )
-                                                        })}
-                                                    </select>
+                                                                }),
+                                                            ]}
+                                                            showTags={false}
+                                                            size="md"
+                                                            menuWidth={280}
+                                                            className="glide-select--fill"
+                                                        />
+                                                    </div>
                                                     {(['adults', 'kids'] as const).map(
                                                         (guestType) => (
                                                             <div

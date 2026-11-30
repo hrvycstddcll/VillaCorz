@@ -108,11 +108,11 @@ describe('DashboardLineChart point selection', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     })
 
-    it('draws smoothed lines inside a reveal clip', () => {
+    it('draws straight lines inside a reveal clip', () => {
         const { container } = render(<DashboardLineChart {...chartProps} />)
         const path = container.querySelector('svg path') as SVGPathElement
 
-        expect(path.getAttribute('d')).toContain(' C')
+        expect(path.getAttribute('d')).toContain(' L')
         expect(container.querySelector('clipPath rect')).toHaveClass(
             'chart-line-reveal',
         )
@@ -153,5 +153,66 @@ describe('DashboardLineChart point selection', () => {
         )
 
         expect(container.querySelector('clipPath rect')).not.toBe(initialReveal)
+    })
+
+    it('uses one tab stop and moves focus with the arrow keys', () => {
+        render(<SelectableChart />)
+        const buttons = screen.getAllByRole('button')
+
+        expect(buttons[0]).toHaveAttribute('tabindex', '0')
+        expect(buttons[1]).toHaveAttribute('tabindex', '-1')
+
+        fireEvent.focus(buttons[0])
+        fireEvent.keyDown(buttons[0], { key: 'ArrowRight' })
+
+        expect(document.activeElement).toBe(buttons[1])
+        expect(buttons[0]).toHaveAttribute('tabindex', '-1')
+        expect(buttons[1]).toHaveAttribute('tabindex', '0')
+    })
+
+    it('exposes every series in point labels and tooltips', () => {
+        render(
+            <DashboardLineChart
+                {...chartProps}
+                onSelectPoint={() => undefined}
+                points={points.map((point, index) => ({
+                    ...point,
+                    values: {
+                        ...point.values,
+                        predicted: index === 0 ? 4000 : 6000,
+                    },
+                }))}
+                series={[
+                    ...series,
+                    {
+                        key: 'predicted',
+                        label: 'Predicted',
+                        color: '#64748b',
+                    },
+                ]}
+            />,
+        )
+        const point = screen.getByRole('button', {
+            name: '11-16, Revenue: 5,000, Predicted: 4,000',
+        })
+
+        fireEvent.mouseEnter(point)
+
+        expect(screen.getByRole('tooltip')).toHaveTextContent('11-16')
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Revenue')
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Predicted')
+    })
+
+    it('formats x labels and shows an axis label', () => {
+        render(
+            <DashboardLineChart
+                {...chartProps}
+                axisLabel="Daily revenue (PHP)"
+                xTickFormatter={(point) => point.label.slice(3)}
+            />,
+        )
+
+        expect(screen.getByText('Daily revenue (PHP)')).toBeInTheDocument()
+        expect(screen.getByText('16')).toBeInTheDocument()
     })
 })

@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\ServiceReview;
 use App\Models\User;
 use App\Queries\Offers\OfferMetricsQuery;
+use App\Support\DashboardRange;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -37,29 +38,49 @@ class AssistantContextBuilder
         $page = $context['page'] ?? 'dashboard';
         $report = $context['report'] ?? null;
 
-        $end = ! empty($context['to'])
-            ? Carbon::parse((string) $context['to'])->endOfDay()
-            : now()->endOfDay();
+        $hasExplicitWindow = ! empty($context['from']) || ! empty($context['to']);
+        $windowStartDate = null;
+        $windowEndDate = null;
 
-        $start = ! empty($context['from'])
-            ? Carbon::parse((string) $context['from'])->startOfDay()
-            : $end->copy()->startOfDay()->subDays(((int) ($context['range'] ?? 30) - 1));
+        if ($hasExplicitWindow) {
+            $end = ! empty($context['to'])
+                ? Carbon::parse((string) $context['to'])->endOfDay()
+                : now()->endOfDay();
+
+            $start = ! empty($context['from'])
+                ? Carbon::parse((string) $context['from'])->startOfDay()
+                : $end->copy()->startOfDay()->subDays(29);
+
+            $days = (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
+        } else {
+            $window = DashboardRange::window($context['range'] ?? null);
+            $start = Carbon::instance($window['start']);
+            $end = Carbon::instance($window['end']);
+            $windowStartDate = $window['start_date'];
+            $windowEndDate = $window['end_date'];
+            $days = Carbon::parse($windowStartDate)
+                ->diffInDays(Carbon::parse($windowEndDate)) + 1;
+        }
 
         if ($end->lt($start)) {
             $start = $end->copy()->startOfDay();
+            $windowStartDate = null;
+            $windowEndDate = null;
+            $days = 1;
         }
 
-        $days = (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + 1;
-        if ($days > 90) {
-            $start = $end->copy()->startOfDay()->subDays(89);
-            $days = 90;
+        if ($days > 366) {
+            $start = $end->copy()->startOfDay()->subDays(365);
+            $days = 366;
+            $windowStartDate = null;
+            $windowEndDate = null;
         }
 
         $prevEnd = $start->copy()->subDay()->endOfDay();
         $prevStart = $prevEnd->copy()->startOfDay()->subDays($days - 1);
 
-        $startDate = $start->toDateString();
-        $endDate = $end->toDateString();
+        $startDate = $windowStartDate ?? $start->toDateString();
+        $endDate = $windowEndDate ?? $end->toDateString();
 
         $revenue = (float) Payment::query()
             ->where('status', 'paid')
@@ -223,7 +244,7 @@ class AssistantContextBuilder
                 'start' => $startDate,
                 'end' => $endDate,
                 'days' => $days,
-                'capped_to_90_days' => $startDate !== ($context['from'] ?? $startDate),
+                'capped' => $startDate !== ($context['from'] ?? $startDate),
             ],
             'page' => $page,
             'metrics' => [

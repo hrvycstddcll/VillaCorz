@@ -254,7 +254,7 @@ export const WarmTooltip = ({
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
             aria-describedby={isActive ? `wt-bubble-${id}` : undefined}
-            className="relative inline-flex"
+            className="relative inline-flex max-w-full min-w-0"
         >
             {children}
             {showFuse && fuseProgress > 0 && fuseProgress < 1 && (

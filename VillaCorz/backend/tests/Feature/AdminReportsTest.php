@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AdminReportExport;
+use App\Models\ActivityLog;
 use App\Models\Booking;
 use App\Models\BookingRoom;
 use App\Models\ContactSubmission;
 use App\Models\PageView;
 use App\Models\ScheduledReportExport;
-use App\Mail\AdminReportExport;
 use App\Models\User;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -16,6 +19,13 @@ use Tests\TestCase;
 class AdminReportsTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
+    }
 
     private function makeUser(string $role): User
     {
@@ -26,6 +36,44 @@ class AdminReportsTest extends TestCase
             'password' => 'password',
             'role' => $role,
         ]);
+    }
+
+    private function makeContact(string $createdAt): ContactSubmission
+    {
+        $submission = ContactSubmission::create([
+            'name' => 'Guest',
+            'email' => 'guest-'.uniqid().'@example.com',
+            'message' => 'Calendar range check.',
+        ]);
+
+        $submission->forceFill(['created_at' => $createdAt])->saveQuietly();
+
+        return $submission;
+    }
+
+    private function makeBooking(string $reference, string $createdAt): Booking
+    {
+        $user = $this->makeUser('customer');
+        $booking = Booking::create([
+            'user_id' => $user->id,
+            'reference' => $reference,
+            'contact_name' => $user->firstname.' '.$user->lastname,
+            'contact_email' => $user->email,
+            'check_in' => now()->addDay()->toDateString(),
+            'check_out' => now()->addDays(2)->toDateString(),
+            'nights' => 1,
+            'paid_days' => 1,
+            'adults' => 1,
+            'kids' => 0,
+            'subtotal' => 1000,
+            'total' => 1000,
+            'currency' => 'PHP',
+            'status' => 'confirmed',
+        ]);
+
+        $booking->forceFill(['created_at' => $createdAt])->saveQuietly();
+
+        return $booking;
     }
 
     public function test_report_rows_and_contact_read_action_are_admin_only(): void
@@ -235,5 +283,115 @@ class AdminReportsTest extends TestCase
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.reference', 'VC-ROOM-001')
             ->assertJsonPath('data.0.detail', 'Ocean View Room');
+    }
+
+    public function test_report_range_filters_use_calendar_windows(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        $admin = $this->makeUser('admin');
+        $this->makeContact('2026-11-18 12:00:00');
+        $this->makeContact('2026-11-10 12:00:00');
+        $this->makeContact('2026-10-20 12:00:00');
+        $this->makeContact('2025-12-31 12:00:00');
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports?report=contacts&range=week')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports?report=contacts&range=month')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2);
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports?report=contacts&range=year')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 3);
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports?report=contacts&range=week&from=2026-10-20&to=2026-10-20')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_activity_log_report_range_uses_calendar_windows(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        $admin = $this->makeUser('admin');
+        $weekLog = ActivityLog::create([
+            'user_id' => $admin->id,
+            'action' => 'login',
+            'description' => 'Week log',
+        ]);
+        $weekLog->forceFill(['created_at' => '2026-11-18 12:00:00'])->saveQuietly();
+        $monthLog = ActivityLog::create([
+            'user_id' => $admin->id,
+            'action' => 'login',
+            'description' => 'Month log',
+        ]);
+        $monthLog->forceFill(['created_at' => '2026-11-10 12:00:00'])->saveQuietly();
+
+        $this->actingAs($admin)
+            ->getJson('/api/activity-logs?range=week')
+            ->assertOk()
+            ->assertJsonPath('total', 1);
+
+        $this->actingAs($admin)
+            ->getJson('/api/activity-logs?range=month')
+            ->assertOk()
+            ->assertJsonPath('total', 2);
+    }
+
+    public function test_weekly_scheduled_export_uses_previous_completed_calendar_week(): void
+    {
+        Mail::fake();
+        Carbon::setTestNow('2026-11-15 08:00:00');
+        CarbonImmutable::setTestNow('2026-11-15 08:00:00');
+        $admin = $this->makeUser('admin');
+        ScheduledReportExport::create([
+            'user_id' => $admin->id,
+            'email' => 'weekly@example.com',
+            'report' => 'bookings',
+            'frequency' => 'weekly',
+            'next_run_at' => now()->subMinute(),
+        ]);
+        $previous = $this->makeBooking('VC-PREV-WEEK', '2026-11-10 12:00:00');
+        $current = $this->makeBooking('VC-CURRENT-WEEK', '2026-11-15 12:00:00');
+
+        $this->artisan('reports:send-scheduled')->assertSuccessful();
+
+        Mail::assertSent(AdminReportExport::class, function (AdminReportExport $mail) use ($previous, $current) {
+            return $mail->hasTo('weekly@example.com')
+                && str_contains($mail->csv, $previous->reference)
+                && ! str_contains($mail->csv, $current->reference);
+        });
+    }
+
+    public function test_monthly_scheduled_export_uses_previous_completed_calendar_month(): void
+    {
+        Mail::fake();
+        Carbon::setTestNow('2026-11-01 08:00:00');
+        CarbonImmutable::setTestNow('2026-11-01 08:00:00');
+        $admin = $this->makeUser('admin');
+        ScheduledReportExport::create([
+            'user_id' => $admin->id,
+            'email' => 'monthly@example.com',
+            'report' => 'bookings',
+            'frequency' => 'monthly',
+            'next_run_at' => now()->subMinute(),
+        ]);
+        $previous = $this->makeBooking('VC-PREV-MONTH', '2026-10-15 12:00:00');
+        $current = $this->makeBooking('VC-CURRENT-MONTH', '2026-11-15 12:00:00');
+
+        $this->artisan('reports:send-scheduled')->assertSuccessful();
+
+        Mail::assertSent(AdminReportExport::class, function (AdminReportExport $mail) use ($previous, $current) {
+            return $mail->hasTo('monthly@example.com')
+                && str_contains($mail->csv, $previous->reference)
+                && ! str_contains($mail->csv, $current->reference);
+        });
     }
 }

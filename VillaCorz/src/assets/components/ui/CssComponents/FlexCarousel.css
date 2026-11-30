@@ -204,11 +204,6 @@
 @media (max-width: 639px) {
     .flex-carousel-fallback {
         height: auto;
-        scrollbar-width: none;
-    }
-
-    .flex-carousel-fallback::-webkit-scrollbar {
-        display: none;
     }
 
     .flex-carousel-fallback__track {

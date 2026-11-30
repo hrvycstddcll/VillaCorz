@@ -14,7 +14,9 @@ import type {
     AssistantChatContext,
     AssistantChatMessage,
     AssistantPage,
+    DashboardRange,
 } from '../../../services/types'
+import AssistantRichText from '../ui/AssistantRichText'
 
 type DisplayMessage = AssistantChatMessage & { id: string }
 
@@ -38,6 +40,8 @@ const allowedReports: Array<AdminReportKind | 'activity'> = [
     'traffic',
     'activity',
 ]
+
+const allowedDashboardRanges: DashboardRange[] = ['week', 'month', 'year']
 
 const getErrorMessage = (error: unknown) => {
     if (axios.isAxiosError(error)) {
@@ -78,10 +82,8 @@ const AdminAssistantPanel = () => {
             : undefined
         const from = searchParams.get('from') ?? undefined
         const to = searchParams.get('to') ?? undefined
-        const rawRange = Number(searchParams.get('range'))
-        const range = [7, 30, 90].includes(rawRange)
-            ? (rawRange as 7 | 30 | 90)
-            : undefined
+        const rawRange = searchParams.get('range')
+        const range = allowedDashboardRanges.find((item) => item === rawRange)
 
         return {
             page,
@@ -165,7 +167,10 @@ const AdminAssistantPanel = () => {
 
             {open && (
                 <section
+                    role="dialog"
+                    aria-modal="true"
                     aria-label="Reporting assistant"
+                    data-lenis-prevent
                     className="fixed bottom-6 right-6 z-50 flex max-h-[min(640px,calc(100vh-8rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.08)] bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto max-sm:max-h-[calc(100vh-5rem)]"
                 >
                     <div className="flex items-start justify-between gap-3 border-b border-[rgba(0,0,0,0.06)] px-5 py-4">
@@ -245,7 +250,11 @@ const AdminAssistantPanel = () => {
                                     }`}>
                                         {message.role === 'user' ? 'You' : 'Assistant'}
                                     </span>
-                                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                                    <AssistantRichText
+                                        content={message.content}
+                                        role={message.role}
+                                        linkSet="admin"
+                                    />
                                 </div>
                             ))
                         )}

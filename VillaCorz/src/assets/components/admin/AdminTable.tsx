@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode, TableHTMLAttributes } from 'react'
+import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
 
 export type AdminTableColumn<Row> = {
     key: string
@@ -18,6 +19,7 @@ type AdminTableProps<Row> = {
     rowClassName?: (row: Row) => string
     cellClassName?: string
     tableProps?: TableHTMLAttributes<HTMLTableElement>
+    mobileCard?: (row: Row) => ReactNode
 }
 
 const AdminTable = <Row,>({
@@ -30,11 +32,12 @@ const AdminTable = <Row,>({
     rowClassName,
     cellClassName,
     tableProps,
+    mobileCard,
 }: AdminTableProps<Row>) => {
     const cellPadding = cellClassName ?? 'px-3 py-2 first:pl-0 last:pr-0'
 
-    return (
-        <div className="overflow-x-auto">
+    const table = (
+        <ScrollStrip className="min-w-0" viewportClassName="w-full">
             <table
                 {...tableProps}
                 aria-label={label}
@@ -91,7 +94,30 @@ const AdminTable = <Row,>({
                     )}
                 </tbody>
             </table>
-        </div>
+        </ScrollStrip>
+    )
+
+    if (!mobileCard) return table
+
+    return (
+        <>
+            <div
+                role="list"
+                aria-label={label}
+                className="divide-y divide-[rgba(0,0,0,0.06)] sm:hidden"
+            >
+                {rows.length ? (
+                    rows.map((row) => (
+                        <div key={rowKey(row)} role="listitem">
+                            {mobileCard(row)}
+                        </div>
+                    ))
+                ) : (
+                    <div className="px-4 py-6 text-xs text-slate-500">{empty}</div>
+                )}
+            </div>
+            <div className="hidden sm:block">{table}</div>
+        </>
     )
 }
 

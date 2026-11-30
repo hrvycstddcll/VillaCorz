@@ -4,6 +4,7 @@ import type {
     AdminReportResponse,
     AdminReportSchedule,
     ApiEnvelope,
+    DashboardRange,
     DashboardSummary,
 } from './types'
 
@@ -15,7 +16,7 @@ export type DashboardForecastOptions = {
 }
 
 export const getDashboard = (
-    range: 7 | 30 | 90 = 30,
+    range: DashboardRange = 'month',
     options: DashboardForecastOptions = {},
 ) => {
     const params = new URLSearchParams({
@@ -34,6 +35,7 @@ export const trackPageView = (path: string, referrer?: string) =>
 
 export const getAdminReport = (params: {
     report: AdminReportKind
+    range?: DashboardRange
     from?: string
     to?: string
     date_field?: 'check_in'
@@ -45,6 +47,7 @@ export const getAdminReport = (params: {
 
 export const exportAdminReport = (params: {
     report: AdminReportKind
+    range?: DashboardRange
     from?: string
     to?: string
     date_field?: 'check_in'

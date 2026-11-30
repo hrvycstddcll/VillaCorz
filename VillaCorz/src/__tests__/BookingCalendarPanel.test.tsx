@@ -126,9 +126,10 @@ describe('BookingCalendarPanel', () => {
         fireEvent.click(within(drawer).getByRole('button', { name: 'Choose a room' }))
         expect(within(drawer).getByRole('combobox', { name: 'Room 1' })).toHaveFocus()
 
-        fireEvent.change(within(drawer).getByRole('combobox', { name: 'Room 1' }), {
-            target: { value: '1' },
-        })
+        const roomSelect = within(drawer).getByRole('combobox', { name: 'Room 1' })
+        fireEvent.keyDown(roomSelect, { key: 'ArrowDown' })
+        fireEvent.keyDown(roomSelect, { key: 'ArrowDown' })
+        fireEvent.keyDown(roomSelect, { key: 'Enter' })
         expect(within(drawer).getByText('Step 2 of 2 · Pick dates')).toBeInTheDocument()
         expect(within(drawer).getByLabelText('Check-in date')).toBeInTheDocument()
     })
@@ -155,7 +156,7 @@ describe('BookingCalendarPanel', () => {
             within(drawer).queryByRole('button', { name: /paid days/i }),
         ).toBeNull()
         expect(within(drawer).queryByLabelText('Check-out date')).toBeNull()
-        expect(within(drawer).getByRole('combobox', { name: 'Room 1' })).toHaveValue('1')
+        expect(within(drawer).getByRole('combobox', { name: 'Room 1' })).toHaveTextContent('Ocean Room')
         expect(within(drawer).getByText('Added · Ocean Room')).toBeInTheDocument()
         expect(
             within(drawer).queryByRole('button', { name: 'Deselect room 1' }),
@@ -166,10 +167,10 @@ describe('BookingCalendarPanel', () => {
         render(<Harness />)
 
         const drawer = await openDrawer()
-        fireEvent.change(
-            within(drawer).getByRole('combobox', { name: 'Room 1' }),
-            { target: { value: '' } },
-        )
+        const roomSelect = within(drawer).getByRole('combobox', { name: 'Room 1' })
+        fireEvent.pointerDown(roomSelect, { button: 0 })
+        fireEvent.keyDown(roomSelect, { key: 'Home' })
+        fireEvent.keyDown(roomSelect, { key: 'Enter' })
 
         expect(
             within(drawer).queryByRole('combobox', { name: 'Room 1' }),
@@ -261,8 +262,12 @@ describe('BookingCalendarPanel', () => {
         expect(
             within(drawer).getByRole('button', { name: 'Unavailable' }),
         ).toBeDisabled()
+        fireEvent.pointerDown(
+            within(drawer).getByRole('combobox', { name: 'Room 1' }),
+            { button: 0 },
+        )
         expect(
-            within(drawer).getByRole('option', { name: 'Ocean Room (unavailable)' }),
+            screen.getByRole('option', { name: 'Ocean Room (unavailable)' }),
         ).toBeInTheDocument()
 
         fireEvent.click(

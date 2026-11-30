@@ -5,6 +5,7 @@ import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import PhoneNumberInput from '../ui/FormComponents/PhoneNumberInput'
 import SavePhoneModal from '../ui/ModalComponents/SavePhoneModal'
 import CancellationPolicyModal from '../ui/ModalComponents/CancellationPolicyModal'
+import GlideSelect from '../ui/ReactBits/GlideSelect'
 import { money } from '../../../lib/format'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import { getReservationPrice } from '../../../lib/reservation'
@@ -690,30 +691,31 @@ export function ReservationView({
                                 />
                             </label>
                         </div>
-                        <div className="space-y-1">
+                        <div className="min-w-0 space-y-1">
                             <span className="block text-xs font-medium text-slate-700 sm:text-sm lg:text-base">
                                 Phone number <span aria-hidden="true">*</span>
                             </span>
                             {savedNumbers.length > 0 ? (
                                 <>
-                                    <select
-                                        aria-label="Phone number"
+                                    <GlideSelect
+                                        ariaLabel="Phone number"
                                         value={phoneChoice}
-                                        onChange={(event) => {
-                                            setPhoneChoice(event.target.value)
+                                        onChange={(value) => {
+                                            setPhoneChoice(value)
                                             setSubmitError('')
                                         }}
-                                        className="min-h-12 w-full rounded-md border border-slate-200 bg-white px-3 text-base text-slate-800 outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] sm:text-sm lg:text-base"
-                                    >
-                                        {savedNumbers.map((phone) => (
-                                            <option key={phone.id} value={String(phone.id)}>
-                                                {formatPhoneNumber(phone.phone_number)}
-                                                {phone.is_primary ? ' (Primary)' : ''}
-                                                {phone.verified_at ? ' · Verified' : ''}
-                                            </option>
-                                        ))}
-                                        <option value="new">Use another number</option>
-                                    </select>
+                                        options={[
+                                            ...savedNumbers.map((phone) => ({
+                                                value: String(phone.id),
+                                                label: `${formatPhoneNumber(phone.phone_number)}${phone.is_primary ? ' (Primary)' : ''}${phone.verified_at ? ' · Verified' : ''}`,
+                                            })),
+                                            { value: 'new', label: 'Use another number' },
+                                        ]}
+                                        showTags={false}
+                                        size="lg"
+                                        menuWidth={300}
+                                        className="glide-select--fill"
+                                    />
                                     {usingSavedNumber ? (
                                         <p className="text-[13px] leading-relaxed text-slate-500 sm:text-sm lg:text-base">
                                             Saved to your account. Choose “Use another number” to

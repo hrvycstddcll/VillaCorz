@@ -1,11 +1,14 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type {
     KeyboardEvent as ReactKeyboardEvent,
     MouseEvent as ReactMouseEvent,
+    PointerEvent as ReactPointerEvent,
 } from 'react'
 
 export type DashboardChartPoint = {
     label: string
+    fullLabel?: string
+    periodKey?: string
     values: Record<string, number>
     annotation?: string
 }
@@ -15,7 +18,6 @@ export type DashboardChartSeries = {
     label: string
     color: string
     strokeDasharray?: string
-    fill?: boolean
 }
 
 type DashboardLineChartProps = {
@@ -27,11 +29,14 @@ type DashboardLineChartProps = {
     strokeWidth?: number
     selectedIndex?: number | null
     onSelectPoint?: (index: number | null) => void
+    axisLabel?: string
+    xTickFormatter?: (point: DashboardChartPoint, index: number) => string
+    tickCount?: number
+    pageStep?: number
+    legendId?: string
 }
 
-const chartWidth = 760
-const chartHeight = 260
-const padding = { top: 20, right: 16, bottom: 34, left: 64 }
+const fallbackWidth = 760
 const numberFormatter = new Intl.NumberFormat('en-PH', {
     maximumFractionDigits: 1,
 })
@@ -41,41 +46,23 @@ type ChartCoordinate = { x: number; y: number }
 const clamp = (value: number, min: number, max: number) =>
     Math.min(max, Math.max(min, value))
 
-// Catmull-Rom style control points turned into cubic beziers give a smooth
-// curve through every real data point. Y is clamped so spiky/zero-heavy data
-// never draws outside the plot area.
-const buildSmoothPath = (coordinates: ChartCoordinate[]) => {
-    const first = coordinates[0]
-    if (!first) return ''
+const niceMaximum = (value: number) => {
+    const safe = Math.max(1, value)
+    const magnitude = 10 ** Math.floor(Math.log10(safe))
+    const normalized = safe / magnitude
+    const step =
+        normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
+    return step * magnitude
+}
 
-    let path = `M${first.x},${first.y}`
-    if (coordinates.length === 1) return path
+const buildStraightPath = (coordinates: ChartCoordinate[]) => {
+    if (coordinates.length === 0) return ''
 
-    const minY = padding.top
-    const maxY = chartHeight - padding.bottom
-
-    for (let index = 0; index < coordinates.length - 1; index += 1) {
-        const previous = coordinates[index - 1] ?? coordinates[index]
-        const current = coordinates[index]
-        const next = coordinates[index + 1]
-        const afterNext = coordinates[index + 2] ?? next
-        const control1X = current.x + (next.x - previous.x) / 6
-        const control1Y = clamp(
-            current.y + (next.y - previous.y) / 6,
-            minY,
-            maxY,
+    return coordinates
+        .map((point, index) =>
+            index === 0 ? `M${point.x},${point.y}` : `L${point.x},${point.y}`,
         )
-        const control2X = next.x - (afterNext.x - current.x) / 6
-        const control2Y = clamp(
-            next.y - (afterNext.y - current.y) / 6,
-            minY,
-            maxY,
-        )
-
-        path += ` C${control1X},${control1Y} ${control2X},${control2Y} ${next.x},${next.y}`
-    }
-
-    return path
+        .join(' ')
 }
 
 const DashboardLineChart = ({
@@ -87,45 +74,83 @@ const DashboardLineChart = ({
     strokeWidth = 1,
     selectedIndex = null,
     onSelectPoint,
+    axisLabel,
+    xTickFormatter,
+    tickCount = 4,
+    pageStep = 1,
+    legendId,
 }: DashboardLineChartProps) => {
+    const containerRef = useRef<HTMLDivElement>(null)
+    const pointRefs = useRef<Array<SVGRectElement | null>>([])
     const tooltipId = useId()
-    const idSuffix = tooltipId.replace(/:/g, '')
-    const revealClipId = `chart-reveal-${idSuffix}`
-    const areaGradientId = `chart-area-${idSuffix}`
-    const [activePoint, setActivePoint] = useState<{
-        index: number
-        x: number
-        y: number
-    } | null>(null)
-    const plotWidth = chartWidth - padding.left - padding.right
+    const clipId = `chart-clip-${tooltipId.replace(/:/g, '')}`
+    const [chartWidth, setChartWidth] = useState(fallbackWidth)
+    const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+    const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
+
+    useEffect(() => {
+        const element = containerRef.current
+        if (!element || typeof ResizeObserver === 'undefined') return
+
+        const observer = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect.width
+            if (width && width > 0) setChartWidth(Math.round(width))
+        })
+        observer.observe(element)
+        return () => observer.disconnect()
+    }, [])
+
+    const compact = chartWidth < 480
+    const chartHeight = compact ? 220 : 260
+    const padding = {
+        top: 20,
+        right: compact ? 8 : 16,
+        bottom: compact ? 30 : 34,
+        left: compact ? 56 : 64,
+    }
+    const plotWidth = Math.max(1, chartWidth - padding.left - padding.right)
     const plotHeight = chartHeight - padding.top - padding.bottom
     const values = points.flatMap((point) =>
         series.map((item) => point.values[item.key] ?? 0),
     )
-    const maxValue = Math.max(1, maxValueOverride ?? 0, ...values)
-    const getX = (index: number) =>
+    const maxValue = niceMaximum(
+        Math.max(1, maxValueOverride ?? 0, ...values),
+    )
+    const resolvedTickCount = clamp(Math.round(tickCount), 2, 6)
+    const baselineY = chartHeight - padding.bottom
+
+    const getCenterX = (index: number) =>
         padding.left +
-        (points.length > 1 ? (index / (points.length - 1)) * plotWidth : 0)
+        (points.length > 1
+            ? (index / (points.length - 1)) * plotWidth
+            : plotWidth / 2)
+    const getY = (value: number) =>
+        padding.top + plotHeight - (value / maxValue) * plotHeight
     const getCoordinates = (value: number, index: number) => ({
-        x: getX(index),
-        y: padding.top + plotHeight - (value / maxValue) * plotHeight,
+        x: getCenterX(index),
+        y: getY(value),
     })
     const getSeriesCoordinates = (key: string) =>
         points.map((point, index) =>
             getCoordinates(point.values[key] ?? 0, index),
         )
-    const baselineY = chartHeight - padding.bottom
-    const getColumnBounds = (index: number) => {
-        const x = getX(index)
-        const left = index === 0 ? padding.left : (getX(index - 1) + x) / 2
+    const getPointBounds = (index: number) => {
+        const center = getCenterX(index)
+        const left =
+            index === 0 ? padding.left : (getCenterX(index - 1) + center) / 2
         const right =
             index === points.length - 1
                 ? chartWidth - padding.right
-                : (x + getX(index + 1)) / 2
+                : (center + getCenterX(index + 1)) / 2
         return { x: left, width: right - left }
     }
-    const visibleLabelStep = Math.max(1, Math.ceil(points.length / 5))
+    const maxXLabels = Math.max(3, Math.floor(plotWidth / 64))
+    const visibleLabelStep = Math.max(1, Math.ceil(points.length / maxXLabels))
     const canSelect = typeof onSelectPoint === 'function'
+    const focusTarget =
+        focusedIndex === null
+            ? 0
+            : clamp(focusedIndex, 0, Math.max(0, points.length - 1))
     const animationKey = [
         ariaLabel,
         ...points.map(
@@ -136,74 +161,127 @@ const DashboardLineChart = ({
         ),
     ].join('|')
 
-    // Hover takes precedence so browsing stays snappy; a selection keeps the
-    // marker and tooltip in place once the pointer leaves the chart.
-    const displayedIndex = activePoint?.index ?? selectedIndex ?? null
+    const displayedIndex = hoverIndex ?? selectedIndex ?? null
     const displayedPoint =
         displayedIndex === null ? null : points[displayedIndex] ?? null
+    const displayedYs =
+        displayedPoint === null || displayedIndex === null
+            ? []
+            : series.map((item) => getY(displayedPoint.values[item.key] ?? 0))
     const displayedCoordinates =
         displayedPoint === null || displayedIndex === null
             ? null
-            : getCoordinates(
-                  displayedPoint.values[series[0]?.key ?? ''] ?? 0,
-                  displayedIndex,
-              )
+            : {
+                  x: getCenterX(displayedIndex),
+                  y: displayedYs.length ? Math.min(...displayedYs) : baselineY,
+              }
+    const describedBy =
+        [legendId, displayedIndex !== null ? tooltipId : null]
+            .filter(Boolean)
+            .join(' ') || undefined
 
     const toggleSelection = (index: number) => {
         if (!canSelect) return
         onSelectPoint?.(selectedIndex === index ? null : index)
     }
 
-    const handleMouseMove = (event: ReactMouseEvent<SVGSVGElement>) => {
+    const pointLabel = (point: DashboardChartPoint) =>
+        point.fullLabel ?? point.label
+
+    const pointAccessibleLabel = (point: DashboardChartPoint) =>
+        `${pointLabel(point)}, ${series
+            .map(
+                (item) =>
+                    `${item.label}: ${formatValue(
+                        point.values[item.key] ?? 0,
+                    )}`,
+            )
+            .join(', ')}`
+
+    const moveFocus = (nextIndex: number) => {
+        if (points.length === 0) return
+        const bounded = clamp(nextIndex, 0, points.length - 1)
+        setFocusedIndex(bounded)
+        setHoverIndex(bounded)
+        pointRefs.current[bounded]?.focus()
+    }
+
+    const handlePointerMove = (
+        event: ReactMouseEvent<SVGSVGElement> | ReactPointerEvent<SVGSVGElement>,
+    ) => {
         const rect = event.currentTarget.getBoundingClientRect()
-        const x =
-            (event.clientX - rect.left) * (chartWidth / rect.width)
+        const x = (event.clientX - rect.left) * (chartWidth / rect.width)
         let nearestIndex = 0
         let minDistance = Infinity
-        points.forEach((point, index) => {
-            const pointX = getCoordinates(
-                point.values[series[0]?.key ?? ''] ?? 0,
-                index,
-            ).x
-            const distance = Math.abs(pointX - x)
+
+        points.forEach((_, index) => {
+            const distance = Math.abs(getCenterX(index) - x)
             if (distance < minDistance) {
                 minDistance = distance
                 nearestIndex = index
             }
         })
-        const point = points[nearestIndex]
-        if (!point) return
-        const pointX = getCoordinates(
-            point.values[series[0]?.key ?? ''] ?? 0,
-            nearestIndex,
-        ).x
-        const pointY = getCoordinates(
-            point.values[series[0]?.key ?? ''] ?? 0,
-            nearestIndex,
-        ).y
-        setActivePoint({ index: nearestIndex, x: pointX, y: pointY })
+
+        if (points[nearestIndex]) setHoverIndex(nearestIndex)
+    }
+
+    const handlePointKeyDown = (
+        event: ReactKeyboardEvent<SVGRectElement>,
+        index: number,
+    ) => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+            event.preventDefault()
+            toggleSelection(index)
+            return
+        }
+
+        if (event.key === 'Escape') {
+            onSelectPoint?.(null)
+            setHoverIndex(null)
+            return
+        }
+
+        if (event.key === 'ArrowRight') {
+            event.preventDefault()
+            moveFocus(index + 1)
+        } else if (event.key === 'ArrowLeft') {
+            event.preventDefault()
+            moveFocus(index - 1)
+        } else if (event.key === 'Home') {
+            event.preventDefault()
+            moveFocus(0)
+        } else if (event.key === 'End') {
+            event.preventDefault()
+            moveFocus(points.length - 1)
+        } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+            event.preventDefault()
+            moveFocus(index + (event.key === 'PageDown' ? pageStep : -pageStep))
+        }
     }
 
     return (
-        <div
-            className="relative w-full"
-            style={{ aspectRatio: `${chartWidth} / ${chartHeight}` }}
-        >
+        <div ref={containerRef} className="relative w-full">
             <svg
                 viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-                className="absolute inset-0 size-full"
+                width="100%"
+                height={chartHeight}
+                className="block"
                 role="group"
                 aria-label={ariaLabel}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={() => setActivePoint(null)}
+                aria-describedby={describedBy}
+                onMouseMove={handlePointerMove}
+                onPointerMove={handlePointerMove}
+                onMouseLeave={() => setHoverIndex(null)}
+                onPointerLeave={() => setHoverIndex(null)}
                 onKeyDown={(event: ReactKeyboardEvent<SVGSVGElement>) => {
-                    if (event.key === 'Escape' && selectedIndex !== null) {
+                    if (event.key === 'Escape') {
                         onSelectPoint?.(null)
+                        setHoverIndex(null)
                     }
                 }}
             >
                 <defs>
-                    <clipPath id={revealClipId}>
+                    <clipPath id={clipId}>
                         <rect
                             key={animationKey}
                             className="chart-line-reveal"
@@ -213,36 +291,6 @@ const DashboardLineChart = ({
                             height={chartHeight}
                         />
                     </clipPath>
-                    {series.map((item) => {
-                        if (!item.fill || points.length === 0) return null
-                        const topY = Math.min(
-                            ...getSeriesCoordinates(item.key).map(
-                                ({ y }) => y,
-                            ),
-                        )
-                        return (
-                            <linearGradient
-                                key={item.key}
-                                id={`${areaGradientId}-${item.key}`}
-                                gradientUnits="userSpaceOnUse"
-                                x1="0"
-                                y1={Math.min(topY, baselineY - 1)}
-                                x2="0"
-                                y2={baselineY}
-                            >
-                                <stop
-                                    offset="0%"
-                                    stopColor="rgb(0, 102, 255)"
-                                    stopOpacity="0.22"
-                                />
-                                <stop
-                                    offset="100%"
-                                    stopColor="rgb(0, 102, 255)"
-                                    stopOpacity="0"
-                                />
-                            </linearGradient>
-                        )
-                    })}
                 </defs>
                 {canSelect && (
                     <rect
@@ -255,17 +303,19 @@ const DashboardLineChart = ({
                         onClick={() => onSelectPoint?.(null)}
                     />
                 )}
-                {selectedIndex !== null && points[selectedIndex] && (
-                    <rect
-                        {...getColumnBounds(selectedIndex)}
-                        y={padding.top}
-                        height={plotHeight}
-                        fill="#006dfc"
-                        fillOpacity="0.07"
-                        pointerEvents="none"
-                    />
-                )}
-                {[0, 0.5, 1].map((tick) => {
+                <rect
+                    x={padding.left}
+                    y={padding.top}
+                    width={plotWidth}
+                    height={plotHeight}
+                    fill="none"
+                    stroke="rgba(0,0,0,0.08)"
+                    pointerEvents="none"
+                />
+                {Array.from(
+                    { length: resolvedTickCount + 1 },
+                    (_, index) => index / resolvedTickCount,
+                ).map((tick) => {
                     const y = padding.top + plotHeight * (1 - tick)
                     return (
                         <g key={tick} aria-hidden="true" pointerEvents="none">
@@ -277,141 +327,138 @@ const DashboardLineChart = ({
                                 stroke="rgba(0,0,0,0.06)"
                             />
                             <text
-                                x={padding.left - 10}
+                                x={padding.left - 8}
                                 y={y + 3}
                                 textAnchor="end"
-                                className="fill-slate-500 font-mono text-[9px] tabular-nums"
+                                className="fill-slate-500 font-mono text-[10px] tabular-nums"
                             >
                                 {formatValue(maxValue * tick)}
                             </text>
                         </g>
                     )
                 })}
-
-                <g clipPath={`url(#${revealClipId})`}>
-                    {series.map((item) => {
-                        const coordinates = getSeriesCoordinates(item.key)
-                        const path = buildSmoothPath(coordinates)
-                        const first = coordinates[0]
-                        const last = coordinates[coordinates.length - 1]
-                        const areaPath =
-                            first && last
-                                ? `${path} L${last.x},${baselineY} L${first.x},${baselineY} Z`
-                                : ''
-
-                        return (
-                            <g key={item.key}>
-                                {item.fill && (
-                                    <path
-                                        d={areaPath}
-                                        fill={`url(#${areaGradientId}-${item.key})`}
-                                        stroke="none"
-                                        pointerEvents="none"
-                                    />
-                                )}
-                                <path
-                                    d={path}
-                                    fill="none"
-                                    stroke={item.color}
-                                    strokeDasharray={item.strokeDasharray}
-                                    strokeWidth={strokeWidth}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    pointerEvents="none"
-                                />
-                            </g>
-                        )
-                    })}
+                {axisLabel && (
+                    <text
+                        x={padding.left}
+                        y={padding.top - 6}
+                        className="fill-slate-500 font-jakarta-serif text-[10px] font-medium"
+                        pointerEvents="none"
+                    >
+                        {axisLabel}
+                    </text>
+                )}
+                {selectedIndex !== null && points[selectedIndex] && (
+                    <rect
+                        {...getPointBounds(selectedIndex)}
+                        y={padding.top}
+                        height={plotHeight}
+                        fill="#006dfc"
+                        fillOpacity="0.06"
+                        pointerEvents="none"
+                    />
+                )}
+                {focusedIndex !== null && points[focusTarget] && (
+                    <rect
+                        x={getPointBounds(focusTarget).x + 2}
+                        y={padding.top + 2}
+                        width={Math.max(0, getPointBounds(focusTarget).width - 4)}
+                        height={plotHeight - 4}
+                        rx="8"
+                        fill="none"
+                        stroke="#006dfc"
+                        strokeWidth="2"
+                        pointerEvents="none"
+                    />
+                )}
+                <g clipPath={`url(#${clipId})`}>
+                    {series.map((item) => (
+                        <path
+                            key={item.key}
+                            d={buildStraightPath(getSeriesCoordinates(item.key))}
+                            fill="none"
+                            stroke={item.color}
+                            strokeDasharray={item.strokeDasharray}
+                            strokeWidth={strokeWidth}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            pointerEvents="none"
+                        />
+                    ))}
                 </g>
-
                 {displayedCoordinates && (
                     <line
                         x1={displayedCoordinates.x}
                         x2={displayedCoordinates.x}
                         y1={padding.top}
-                        y2={chartHeight - padding.bottom}
+                        y2={baselineY}
                         stroke="#94a3b8"
                         strokeWidth="1"
                         strokeDasharray="3 3"
                         pointerEvents="none"
                     />
                 )}
-
                 {points.map((point, index) => {
-                    const primaryValue =
-                        point.values[series[0]?.key ?? ''] ?? 0
-                    const { x, y: primaryY } = getCoordinates(
-                        primaryValue,
-                        index,
-                    )
                     const showLabel =
                         index === 0 ||
                         index === points.length - 1 ||
                         index % visibleLabelStep === 0
+                    const xLabel = xTickFormatter
+                        ? xTickFormatter(point, index)
+                        : point.label
 
                     return (
                         <g key={`${point.label}-${index}`}>
                             {showLabel && (
                                 <text
-                                    x={x}
+                                    x={getCenterX(index)}
                                     y={chartHeight - 8}
                                     textAnchor="middle"
-                                    className="fill-slate-500 font-mono text-[9px] tabular-nums"
+                                    className="fill-slate-500 font-mono text-[10px] tabular-nums"
                                     aria-hidden="true"
                                     pointerEvents="none"
                                 >
-                                    {point.label}
+                                    {xLabel}
                                 </text>
                             )}
-                <rect
-                    {...getColumnBounds(index)}
-                    y={padding.top}
-                    height={plotHeight}
-                    fill="transparent"
-                    tabIndex={0}
-                    role={canSelect ? 'button' : undefined}
-                    aria-pressed={
-                        canSelect ? selectedIndex === index : undefined
-                    }
-                    aria-label={`${point.label}, ${series[0]?.label ?? 'Value'}: ${formatValue(primaryValue)}`}
-                    aria-describedby={
-                        displayedIndex === index ? tooltipId : undefined
-                    }
-                    className={`${canSelect ? 'cursor-pointer' : 'cursor-crosshair'} focus:outline-none`}
-                    onMouseEnter={() =>
-                        setActivePoint({ index, x, y: primaryY })
-                    }
-                    onMouseLeave={() => setActivePoint(null)}
-                    onFocus={() => setActivePoint({ index, x, y: primaryY })}
-                    onBlur={() => setActivePoint(null)}
-                    onClick={() => toggleSelection(index)}
-                    onKeyDown={(
-                        event: ReactKeyboardEvent<SVGRectElement>,
-                    ) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            toggleSelection(index)
-                        }
-                    }}
-                />
-                {series.map((item) => {
-                    const value = point.values[item.key] ?? 0
-                    const { y } = getCoordinates(value, index)
-                    const active = displayedIndex === index
-
-                    return (
-                        <circle
-                            key={item.key}
-                            cx={x}
-                            cy={y}
-                            r={active ? 6 : 3}
-                            fill="white"
-                            stroke={item.color}
-                            strokeWidth={active ? 2.5 : 1.5}
-                            pointerEvents="none"
-                        />
-                    )
-                })}
+                            <rect
+                                ref={(node) => {
+                                    pointRefs.current[index] = node
+                                }}
+                                {...getPointBounds(index)}
+                                y={padding.top}
+                                height={plotHeight}
+                                fill="transparent"
+                                tabIndex={focusTarget === index ? 0 : -1}
+                                role={canSelect ? 'button' : undefined}
+                                aria-pressed={
+                                    canSelect ? selectedIndex === index : undefined
+                                }
+                                aria-label={pointAccessibleLabel(point)}
+                                aria-describedby={describedBy}
+                                className={`${canSelect ? 'cursor-pointer' : 'cursor-crosshair'} focus:outline-none`}
+                                onMouseEnter={() => setHoverIndex(index)}
+                                onMouseLeave={() => setHoverIndex(null)}
+                                onPointerEnter={() => setHoverIndex(index)}
+                                onFocus={() => setFocusedIndex(index)}
+                                onBlur={() => setFocusedIndex(null)}
+                                onClick={() => toggleSelection(index)}
+                                onKeyDown={(event: ReactKeyboardEvent<SVGRectElement>) =>
+                                    handlePointKeyDown(event, index)
+                                }
+                            />
+                            {displayedIndex === index &&
+                                series.map((item) => (
+                                    <circle
+                                        key={item.key}
+                                        cx={getCenterX(index)}
+                                        cy={getY(point.values[item.key] ?? 0)}
+                                        r="5"
+                                        fill="white"
+                                        stroke={item.color}
+                                        strokeWidth="2.5"
+                                        pointerEvents="none"
+                                    />
+                                ))}
                         </g>
                     )
                 })}
@@ -423,22 +470,21 @@ const DashboardLineChart = ({
                     role="tooltip"
                     className="pointer-events-none absolute z-10 min-w-36 rounded-lg border border-[rgba(0,0,0,0.08)] bg-white px-3 py-2 shadow-[0_4px_14px_rgba(0,0,0,0.12)]"
                     style={{
-                        left: `${Math.max(
-                            12,
-                            Math.min(
-                                88,
-                                (displayedCoordinates.x / chartWidth) * 100,
-                            ),
+                        left: `${clamp(
+                            (displayedCoordinates.x / chartWidth) * 100,
+                            14,
+                            86,
                         )}%`,
-                        top: `${Math.max(
-                            18,
+                        top: `${clamp(
                             (displayedCoordinates.y / chartHeight) * 100,
+                            22,
+                            76,
                         )}%`,
                         transform: 'translate(-50%, calc(-100% - 8px))',
                     }}
                 >
                     <p className="font-mono text-[10px] font-semibold tabular-nums text-slate-700">
-                        {displayedPoint.label}
+                        {pointLabel(displayedPoint)}
                     </p>
                     {displayedPoint.annotation && (
                         <p className="mt-0.5 text-[10px] text-slate-500">

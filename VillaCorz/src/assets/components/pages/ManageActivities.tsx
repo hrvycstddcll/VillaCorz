@@ -33,7 +33,11 @@ type ActivityModalProps = {
     onSaved: (message: string) => void
 }
 
-const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
+export const ActivityModal = ({
+    activity,
+    onClose,
+    onSaved,
+}: ActivityModalProps) => {
     const isEditing = activity !== null
     const [name, setName] = useState(activity?.name ?? '')
     const [description, setDescription] = useState(activity?.description ?? '')
@@ -111,7 +115,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
 
     return (
         <div
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4"
+            className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !saving) onClose()
             }}
@@ -120,17 +124,17 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="activity-modal-heading"
-                className="booking-scrollbar max-h-[min(92svh,760px)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+                className="booking-scrollbar max-h-[min(92dvh,760px)] w-full min-w-0 max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
             >
                 <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                         <h2
                             id="activity-modal-heading"
-                            className="font-jakarta text-lg font-bold tracking-[-0.02em] text-slate-950 sm:text-xl"
+                            className="font-jakarta text-xl font-bold tracking-[-0.02em] text-slate-950 sm:text-2xl"
                         >
                             {isEditing ? 'Edit activity' : 'Add activity'}
                         </h2>
-                        <p className="mt-1 font-poppins text-[13px] text-slate-500">
+                        <p className="mt-1 font-poppins text-sm text-slate-500">
                             Enable it to show up instantly in Step 3 for customers.
                         </p>
                     </div>
@@ -139,7 +143,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                         onClick={onClose}
                         disabled={saving}
                         aria-label="Close activity form"
-                        className={`grid size-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50 ${focusRing}`}
+                        className={`grid size-11 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50 ${focusRing}`}
                     >
                         <X className="size-4" aria-hidden="true" />
                     </button>
@@ -154,7 +158,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                             value={name}
                             maxLength={120}
                             onChange={(event) => setName(event.target.value)}
-                            className={`mt-1.5 min-h-12 w-full rounded-lg border border-slate-200 px-3 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] sm:text-sm ${focusRing}`}
+                            className={`mt-1.5 min-h-12 w-full rounded-lg border border-slate-200 px-3 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] lg:text-sm ${focusRing}`}
                         />
                     </label>
 
@@ -167,7 +171,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                             maxLength={2000}
                             rows={3}
                             onChange={(event) => setDescription(event.target.value)}
-                            className={`mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] sm:text-sm ${focusRing}`}
+                            className={`mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] lg:text-sm ${focusRing}`}
                         />
                     </label>
 
@@ -182,7 +186,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                                 step="0.01"
                                 value={price}
                                 onChange={(event) => setPrice(event.target.value)}
-                                className={`mt-1.5 min-h-12 w-full rounded-lg border border-slate-200 px-3 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] sm:text-sm ${focusRing}`}
+                                className={`mt-1.5 min-h-12 w-full rounded-lg border border-slate-200 px-3 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] lg:text-sm ${focusRing}`}
                             />
                         </label>
 
@@ -193,7 +197,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                                 onChange={(event) => setIsActive(event.target.checked)}
                                 className="size-5 accent-[#006dfc]"
                             />
-                            <span className="font-poppins text-[13px] text-slate-700 sm:text-sm">
+                            <span className="font-poppins text-sm text-slate-700">
                                 Enabled (visible to customers)
                             </span>
                         </label>
@@ -217,9 +221,9 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                                     onChange={(event) =>
                                         setImage(event.target.files?.[0] ?? null)
                                     }
-                                    className="block w-full text-xs text-slate-500 file:mr-2 file:min-h-10 file:rounded-md file:border-0 file:bg-[#eff6ff] file:px-3 file:text-xs file:font-semibold file:text-[#006dfc]"
+                                    className="block w-full min-w-0 text-base text-slate-500 file:mr-2 file:min-h-11 file:rounded-md file:border-0 file:bg-[#eff6ff] file:px-3 file:text-sm file:font-semibold file:text-[#006dfc] lg:text-sm"
                                 />
-                                <p className="mt-1 font-poppins text-[11px] text-slate-400">
+                                <p className="mt-1 font-poppins text-xs leading-5 text-slate-500">
                                     JPG, PNG, or WebP up to 5 MB. Uploaded to Cloudinary.
                                 </p>
                             </div>
@@ -229,7 +233,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                     {error && (
                         <p
                             role="alert"
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 font-poppins text-[13px] text-rose-800 sm:text-sm"
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 font-poppins text-sm text-rose-800"
                         >
                             {error}
                         </p>
@@ -241,7 +245,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                         type="button"
                         onClick={onClose}
                         disabled={saving}
-                        className={`min-h-11 rounded-lg border border-slate-200 px-4 font-poppins text-[13px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 sm:text-sm ${focusRing}`}
+                        className={`min-h-11 rounded-lg border border-slate-200 px-4 font-poppins text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}
                     >
                         Cancel
                     </button>
@@ -249,7 +253,7 @@ const ActivityModal = ({ activity, onClose, onSaved }: ActivityModalProps) => {
                         type="button"
                         onClick={() => void save()}
                         disabled={saving}
-                        className={`inline-flex min-h-11 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-[13px] font-semibold text-white hover:bg-[#005bd4] disabled:cursor-wait disabled:bg-slate-400 sm:text-sm ${focusRing}`}
+                        className={`inline-flex min-h-11 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-sm font-semibold text-white hover:bg-[#005bd4] disabled:cursor-wait disabled:bg-slate-400 ${focusRing}`}
                     >
                         {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Add activity'}
                     </button>

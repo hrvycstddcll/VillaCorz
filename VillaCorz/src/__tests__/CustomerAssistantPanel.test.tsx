@@ -9,7 +9,8 @@ vi.mock('../services/customerAssistantService', () => ({
 
 const mockedSend = vi.mocked(sendCustomerAssistantMessage)
 
-const answer = 'Your next stay is visible in My bookings. Check My bookings for final details.'
+const answer =
+    'Your next stay is visible in **My bookings**.\n\n- Open [Services](/services)\n- Check My bookings for final details.'
 
 const renderPanel = (path = '/bookings') =>
     render(
@@ -49,8 +50,15 @@ test('sends customer page context and renders the answer', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
 
     await waitFor(() => {
-        expect(screen.getByText(answer)).toBeInTheDocument()
+        expect(
+            screen.getAllByRole('link', { name: 'My bookings' }).length,
+        ).toBeGreaterThan(0)
     })
+
+    expect(screen.getByRole('list')).toBeInTheDocument()
+    expect(
+        screen.getAllByRole('link', { name: 'My bookings' })[0].closest('strong'),
+    ).not.toBeNull()
 
     expect(mockedSend).toHaveBeenCalledWith({
         message: 'When is my next stay?',

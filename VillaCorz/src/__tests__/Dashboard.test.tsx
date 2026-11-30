@@ -12,10 +12,25 @@ vi.mock('../services/serviceService', () => ({
     adjustServicePrice: vi.fn(),
 }))
 
+const press = (element: HTMLElement) => {
+    fireEvent.pointerDown(element, {
+        button: 0,
+        pointerId: 1,
+        clientX: 10,
+        timeStamp: 10,
+    })
+    fireEvent.pointerUp(element, {
+        button: 0,
+        pointerId: 1,
+        clientX: 10,
+        timeStamp: 20,
+    })
+}
+
 const summary: DashboardSummary = {
-    range: 30,
-    start: '2026-10-19',
-    end: '2026-11-17',
+    range: 'month',
+    start: '2026-11-01',
+    end: '2026-11-30',
     metrics: {
         revenue: 12500,
         paid_count: 5,
@@ -201,6 +216,33 @@ describe('Dashboard', () => {
         expect(within(metrics).queryByText('Site visits')).not.toBeInTheDocument()
     })
 
+    it('keeps the action center cards in responsive mobile grids', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        await screen.findByRole('heading', { name: 'Demand outlook' })
+
+        const grid = screen.getByTestId('action-center-grid')
+        expect(grid).toHaveClass(
+            'grid-cols-2',
+            'min-[560px]:max-[639px]:grid-cols-4',
+            'sm:grid-cols-2',
+            'lg:grid-cols-4',
+        )
+        expect(within(grid).getAllByRole('link')).toHaveLength(4)
+        expect(
+            within(grid).getByRole('link', {
+                name: /pending cancellations/i,
+            }),
+        ).toHaveAttribute('href', '/reports?report=cancellations&status=pending')
+        expect(
+            within(grid).getByRole('link', { name: /expired payments/i }),
+        ).toHaveAttribute('href', '/reports?report=payments&status=expired')
+    })
+
     it('wraps dashboard data cards in glowing bento grids', async () => {
         const { container } = render(
             <MemoryRouter>
@@ -209,7 +251,7 @@ describe('Dashboard', () => {
         )
 
         await screen.findByRole('group', {
-            name: 'Daily revenue for the last 30 days',
+            name: 'Daily revenue for this month',
         })
 
         const grids = container.querySelectorAll('.magic-bento--admin')
@@ -230,7 +272,7 @@ describe('Dashboard', () => {
         )
 
         await screen.findByRole('group', {
-            name: 'Daily revenue for the last 30 days',
+            name: 'Daily revenue for this month',
         })
 
         const panel = container.querySelector(
@@ -275,7 +317,7 @@ describe('Dashboard', () => {
 
         expect(churnLink).toHaveAttribute(
             'href',
-            '/reports?report=bookings&from=2026-10-19&to=2026-11-17&status=cancelled',
+            '/reports?report=bookings&from=2026-11-01&to=2026-11-30&status=cancelled',
         )
     })
 
@@ -312,7 +354,7 @@ describe('Dashboard', () => {
             }),
         ).toBeInTheDocument()
 
-        fireEvent.click(screen.getByRole('button', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
 
         expect(
             await screen.findByRole('group', {
@@ -329,7 +371,7 @@ describe('Dashboard', () => {
         ).toBeInTheDocument()
     })
 
-    it('fills both backtest curves with the sky-blue gradient', async () => {
+    it('draws analysis charts as solid lines without gradients', async () => {
         render(
             <MemoryRouter>
                 <Dashboard />
@@ -339,12 +381,15 @@ describe('Dashboard', () => {
         const accuracyChart = await screen.findByRole('group', {
             name: /Actual and predicted paid days/,
         })
-        expect(accuracyChart.querySelectorAll('linearGradient')).toHaveLength(2)
+        expect(accuracyChart.querySelectorAll('linearGradient')).toHaveLength(0)
         expect(
-            accuracyChart.querySelectorAll('path[fill^="url(#chart-area-"]'),
-        ).toHaveLength(2)
+            accuracyChart.querySelector('path[fill^="url(#chart-area-"]'),
+        ).toBeNull()
+        expect(accuracyChart.querySelectorAll('path[fill="none"]')).toHaveLength(
+            2,
+        )
 
-        fireEvent.click(screen.getByRole('button', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
 
         const occupancyChart = await screen.findByRole('group', {
             name: /Forecast occupancy/,
@@ -363,15 +408,15 @@ describe('Dashboard', () => {
         )
 
         const revenueChart = await screen.findByRole('group', {
-            name: 'Daily revenue for the last 30 days',
+            name: 'Daily revenue for this month',
         })
         expect(
-            screen.getByText(/Click anywhere on the chart to inspect a day/),
+            screen.getByText(/Click the line to inspect a day/),
         ).toBeInTheDocument()
 
         fireEvent.click(
             within(revenueChart).getByRole('button', {
-                name: /11-16, Revenue:/,
+                name: /November 16, 2026, Revenue:/,
             }),
         )
 
@@ -386,6 +431,82 @@ describe('Dashboard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Close day details' }))
         expect(screen.queryByText('Selected day')).not.toBeInTheDocument()
+    }, 30000)
+
+    it('rolls year revenue into monthly points and opens the selected month in reports', async () => {
+        const yearSummary: DashboardSummary = {
+            ...summary,
+            range: 'year',
+            start: '2026-01-01',
+            end: '2026-12-31',
+            series: [
+                { date: '2026-01-05', bookings: 1, revenue: 1000, visits: 10 },
+                { date: '2026-01-06', bookings: 2, revenue: 2000, visits: 20 },
+                { date: '2026-02-10', bookings: 3, revenue: 3000, visits: 30 },
+            ],
+        }
+        vi.mocked(getDashboard).mockResolvedValueOnce({
+            data: {
+                success: true,
+                data: yearSummary,
+            },
+        } as Awaited<ReturnType<typeof getDashboard>>)
+
+        render(
+            <MemoryRouter initialEntries={['/dashboard?range=year']}>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const revenueChart = await screen.findByRole('group', {
+            name: 'Monthly revenue for this year',
+        })
+        expect(
+            screen.getByText(/Click the line to inspect a month/),
+        ).toBeInTheDocument()
+        expect(revenueChart.querySelectorAll('linearGradient')).toHaveLength(0)
+        expect(revenueChart.querySelectorAll('path')).toHaveLength(1)
+        expect(revenueChart.querySelector('path')).toHaveAttribute('fill', 'none')
+
+        const points = within(revenueChart).getAllByRole('button')
+        expect(points).toHaveLength(2)
+        expect(points[0].getAttribute('aria-label')).toContain(
+            'January 2026, Revenue: ₱3,000',
+        )
+
+        fireEvent.click(points[0])
+
+        const panel = screen
+            .getByText('Selected month')
+            .closest('[aria-live="polite"]') as HTMLElement
+        expect(within(panel).getByText('January 2026')).toBeInTheDocument()
+        expect(within(panel).getByText('₱3,000')).toBeInTheDocument()
+        expect(within(panel).getByText('3')).toBeInTheDocument()
+        expect(within(panel).getByText('30')).toBeInTheDocument()
+        expect(
+            within(panel).getByRole('link', { name: 'Open in Reports' }),
+        ).toHaveAttribute(
+            'href',
+            '/reports?report=revenue&from=2026-01-01&to=2026-01-31',
+        )
+    }, 30000)
+
+    it('switches the dashboard period with the rubber segment', async () => {
+        render(
+            <MemoryRouter initialEntries={['/dashboard?range=month']}>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const control = await screen.findByRole('radiogroup', {
+            name: 'Dashboard date range',
+        })
+        const week = within(control).getByRole('radio', { name: 'This week' })
+
+        press(week)
+
+        await waitFor(() => expect(week).toHaveAttribute('aria-checked', 'true'))
+        expect(getDashboard).toHaveBeenLastCalledWith('week', expect.any(Object))
     }, 30000)
 
     it('summarises forecast occupancy and paid days', async () => {

@@ -7,6 +7,7 @@ use App\Services\Assistant\AssistantContextBuilder;
 use App\Services\Assistant\AssistantPrompt;
 use App\Services\Assistant\OllamaClient;
 use App\Support\AssistantHistory;
+use App\Support\DashboardRange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -72,7 +73,7 @@ class AdminAssistantController extends Controller
             'context.report' => ['nullable', 'string', 'max:40'],
             'context.from' => ['nullable', 'date'],
             'context.to' => ['nullable', 'date', 'after_or_equal:context.from'],
-            'context.range' => ['nullable', 'integer', 'in:7,30,90'],
+            'context.range' => ['nullable', 'string', 'in:'.implode(',', DashboardRange::RANGES)],
             'history' => ['nullable', 'array', 'max:6'],
             'history.*.role' => ['required_with:history', 'in:user,assistant'],
             'history.*.content' => ['required_with:history', 'string', 'max:1200'],
@@ -91,7 +92,7 @@ class AdminAssistantController extends Controller
             'report' => $report,
             'from' => $context['from'] ?? null,
             'to' => $context['to'] ?? null,
-            'range' => (int) ($context['range'] ?? 30),
+            'range' => DashboardRange::normalize($context['range'] ?? null),
         ];
 
         $messages = collect($validated['history'] ?? [])
