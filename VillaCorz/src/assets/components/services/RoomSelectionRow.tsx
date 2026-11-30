@@ -24,6 +24,7 @@ type RoomSelectionRowProps = {
     selected: boolean
     unavailable: boolean
     reservationBlocked: boolean
+    datesSelected?: boolean
     onSelectStay: (stay: Stay) => void
     onToggleReservation: (stay: Stay) => void
     onOpenGuestDetails: () => void
@@ -38,6 +39,7 @@ const RoomSelectionRow = ({
     selected,
     unavailable,
     reservationBlocked,
+    datesSelected = true,
     onSelectStay,
     onToggleReservation,
     onOpenGuestDetails,
@@ -79,8 +81,9 @@ const RoomSelectionRow = ({
         })
     }
 
+    const datesMissing = !datesSelected && !selected
     const actionDisabled =
-        !selected && (unavailable || reservationBlocked)
+        !selected && (datesMissing || unavailable || reservationBlocked)
 
     return (
         <article className="flex min-w-0 flex-col border-b border-gray-200 bg-white py-4 first:border-t first:border-gray-200 sm:flex-row sm:gap-4">
@@ -261,28 +264,34 @@ const RoomSelectionRow = ({
                             }
                             disabled={actionDisabled}
                             title={
-                                reservationBlocked && !selected
-                                    ? stayCategoryConflictMessage(stay)
-                                    : undefined
+                                datesMissing
+                                    ? 'Choose your dates before adding a room'
+                                    : reservationBlocked && !selected
+                                      ? stayCategoryConflictMessage(stay)
+                                      : undefined
                             }
                             aria-label={
                                 selected
                                     ? `${stay.title} booked. Continue to guest details`
-                                    : unavailable
-                                      ? `${stay.title} is unavailable for these dates`
-                                      : reservationBlocked
-                                        ? `${stay.title} cannot be added. ${stayCategoryConflictMessage(stay)}`
-                                        : `Book ${stay.title}`
+                                    : datesMissing
+                                      ? `${stay.title}: choose dates first`
+                                      : unavailable
+                                        ? `${stay.title} is unavailable for these dates`
+                                        : reservationBlocked
+                                          ? `${stay.title} cannot be added. ${stayCategoryConflictMessage(stay)}`
+                                          : `Book ${stay.title}`
                             }
                             className="inline-flex min-h-11 min-w-[88px] items-center justify-center rounded-md bg-[#006dfc] px-3 font-poppins text-xs font-bold text-white transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-[13px]"
                         >
                             {selected
                                 ? 'Booked'
-                                : unavailable
-                                  ? 'Unavailable'
-                                  : reservationBlocked
-                                    ? 'Blocked'
-                                    : 'Book'}
+                                : datesMissing
+                                  ? 'Choose dates'
+                                  : unavailable
+                                    ? 'Unavailable'
+                                    : reservationBlocked
+                                      ? 'Blocked'
+                                      : 'Book'}
                         </button>
                     </div>
                 </div>

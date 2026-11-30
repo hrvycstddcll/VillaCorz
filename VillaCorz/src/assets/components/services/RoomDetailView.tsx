@@ -7,6 +7,7 @@ export function RoomDetailView({
     selectedPhoto,
     isReservationSelected,
     reservationBlocked = false,
+    datesSelected = true,
     onReserve,
     onSelectPhoto,
     onBack,
@@ -15,6 +16,7 @@ export function RoomDetailView({
     selectedPhoto: string
     isReservationSelected: boolean
     reservationBlocked?: boolean
+    datesSelected?: boolean
     onReserve: () => void
     onSelectPhoto: (photo: string) => void
     onBack: () => void
@@ -108,23 +110,27 @@ export function RoomDetailView({
                     <button
                         type="button"
                         onClick={onReserve}
-                        disabled={isReservationSelected || reservationBlocked}
+                        disabled={!datesSelected || isReservationSelected || reservationBlocked}
                         title={
-                            reservationBlocked && !isReservationSelected
-                                ? stayCategoryConflictMessage(stay)
-                                : undefined
+                            !datesSelected
+                                ? 'Choose your dates before adding a room'
+                                : reservationBlocked && !isReservationSelected
+                                  ? stayCategoryConflictMessage(stay)
+                                  : undefined
                         }
                         className={`mt-5 min-h-11 rounded-lg bg-[#006dfc] px-4 text-[13px] font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm md:text-xs lg:text-base ${
-                            reservationBlocked && !isReservationSelected
+                            !datesSelected || (reservationBlocked && !isReservationSelected)
                                 ? 'disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
                                 : 'disabled:cursor-not-allowed disabled:bg-emerald-700'
                         }`}
                     >
-                        {isReservationSelected
-                            ? 'Added to booking'
-                            : reservationBlocked
-                              ? 'Blocked'
-                              : 'Add to booking'}
+                        {!datesSelected
+                            ? 'Choose dates first'
+                            : isReservationSelected
+                              ? 'Added to booking'
+                              : reservationBlocked
+                                ? 'Blocked'
+                                : 'Add to booking'}
                     </button>
 
                     {gallery.length > 1 && (

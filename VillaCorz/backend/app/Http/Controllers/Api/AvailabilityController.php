@@ -74,6 +74,7 @@ class AvailabilityController extends Controller
                 'basis' => 'confirmed and active pending reservations',
                 'service_id' => (int) $service->id,
                 'unavailable_dates' => $availability->unavailableDates($service, $from, $to),
+                'unavailable_windows' => $availability->blockedWindowsForService($service, $from, $to),
             ],
         ]);
     }

@@ -9,11 +9,14 @@ use App\Models\Service;
 use App\Models\User;
 use App\Support\StayPolicy;
 use App\Support\StayTime;
+use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 class DemoDemandSeeder extends Seeder
 {
+    use AllocatesNonOverlappingStays;
+
     /**
      * Seed historical booking demand with a smooth weekday/weekend/holiday
      * curve and roughly Php 100k paid revenue per rolling 30 days.
@@ -36,6 +39,7 @@ class DemoDemandSeeder extends Seeder
         $rooms = $services->where('kind', 'room')->values();
         $pool = $rooms->isNotEmpty() ? $rooms : $services->values();
         $holidays = $this->philippineHolidays();
+        $occupied = $this->occupiedStayWindows();
 
         for ($offset = 365; $offset >= 1; $offset--) {
             $date = now()->startOfDay()->subDays($offset);
@@ -78,7 +82,6 @@ class DemoDemandSeeder extends Seeder
                     $date->copy()->addDays($leadDays)->toDateString(),
                     StayPolicy::defaultCheckInTime(),
                 );
-                $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
                 $createdAt = $date->copy()
                     ->setTime(8 + (crc32('hour-'.$reference) % 13), crc32('minute-'.$reference) % 60);
                 $customer = $customers[crc32('customer-'.$reference) % $customers->count()];
@@ -90,8 +93,7 @@ class DemoDemandSeeder extends Seeder
                     'service' => $service,
                     'customer' => $customer,
                     'paid_days' => $paidDays,
-                    'check_in' => $checkIn,
-                    'check_out' => $checkOut,
+                    'preferred_check_in' => $checkIn,
                     'created_at' => $createdAt,
                     'paid_at' => $createdAt->copy()->addMinutes(10),
                     'total' => $total,
@@ -118,11 +120,17 @@ class DemoDemandSeeder extends Seeder
                 $service = $candidate['service'];
                 $customer = $candidate['customer'];
                 $paidDays = $candidate['paid_days'];
-                $checkIn = $candidate['check_in'];
-                $checkOut = $candidate['check_out'];
+                $checkIn = $this->allocateStayWindow(
+                    (int) $service->id,
+                    $candidate['preferred_check_in'],
+                    $paidDays,
+                    $occupied,
+                    (string) $service->kind,
+                );
+                $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
                 $createdAt = $candidate['created_at'];
                 $paidAt = $candidate['paid_at'];
-                $total = $candidate['total'];
+                $total = $this->bookingTotal($service, $checkIn, $paidDays);
                 $index = $candidate['index'];
 
                 $booking = Booking::create([

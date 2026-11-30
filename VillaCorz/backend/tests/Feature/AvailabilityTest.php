@@ -30,11 +30,25 @@ class AvailabilityTest extends TestCase
             ->assertJsonPath('data.basis', 'confirmed and active pending reservations');
     }
 
-    public function test_a_pending_payment_does_not_mark_the_room_unavailable(): void
+    public function test_an_active_pending_room_reservation_marks_the_room_unavailable(): void
     {
         $service = $this->makeRoomService();
         $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
-        $this->seedBooking($service, $date, 'pending_payment');
+        $this->seedBooking($service, $date, 'pending_payment', now()->addHour());
+
+        $this->getJson('/api/services/availability?'.http_build_query([
+            'check_in' => StayTime::parseLocal($date, '10:00')->toIso8601String(),
+            'paid_days' => 1,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.rooms.0.available', false);
+    }
+
+    public function test_an_expired_pending_room_reservation_does_not_block_the_room(): void
+    {
+        $service = $this->makeRoomService();
+        $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
+        $this->seedBooking($service, $date, 'pending_payment', now()->subHour());
 
         $this->getJson('/api/services/availability?'.http_build_query([
             'check_in' => StayTime::parseLocal($date, '10:00')->toIso8601String(),
@@ -42,6 +56,37 @@ class AvailabilityTest extends TestCase
         ]))
             ->assertOk()
             ->assertJsonPath('data.rooms.0.available', true);
+    }
+
+    public function test_the_same_room_time_and_an_overlapping_time_are_unavailable(): void
+    {
+        $service = $this->makeRoomService();
+        $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
+        $this->seedBooking($service, $date, 'confirmed', null, '10:00');
+
+        foreach (['10:00', '12:00'] as $time) {
+            $this->getJson('/api/services/availability?'.http_build_query([
+                'check_in' => StayTime::parseLocal($date, $time)->toIso8601String(),
+                'paid_days' => 1,
+            ]))
+                ->assertOk()
+                ->assertJsonPath('data.rooms.0.available', false);
+        }
+    }
+
+    public function test_a_new_stay_before_turnover_ends_is_unavailable(): void
+    {
+        $service = $this->makeRoomService();
+        $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
+        $nextDate = now()->setTimezone(StayTime::TIMEZONE)->addDays(2)->toDateString();
+        $this->seedBooking($service, $date, 'confirmed', null, '10:00');
+
+        $this->getJson('/api/services/availability?'.http_build_query([
+            'check_in' => StayTime::parseLocal($nextDate, '09:00')->toIso8601String(),
+            'paid_days' => 1,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.rooms.0.available', false);
     }
 
     public function test_an_active_pending_whole_villa_booking_marks_rooms_unavailable(): void
@@ -57,6 +102,21 @@ class AvailabilityTest extends TestCase
         ]))
             ->assertOk()
             ->assertJsonPath('data.rooms.0.id', $room->id)
+            ->assertJsonPath('data.rooms.0.available', false);
+    }
+
+    public function test_an_active_pending_whole_villa_booking_blocks_another_villa_request(): void
+    {
+        $villa = $this->makeVillaService();
+        $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
+        $this->seedBooking($villa, $date, 'pending_payment', now()->addHour());
+
+        $this->getJson('/api/services/availability?'.http_build_query([
+            'check_in' => StayTime::parseLocal($date, '10:00')->toIso8601String(),
+            'paid_days' => 1,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.rooms.0.id', $villa->id)
             ->assertJsonPath('data.rooms.0.available', false);
     }
 
@@ -91,7 +151,7 @@ class AvailabilityTest extends TestCase
         ]))
             ->assertOk()
             ->assertJsonPath('data.rooms.0.id', $room->id)
-            ->assertJsonPath('data.rooms.0.available', true)
+            ->assertJsonPath('data.rooms.0.available', false)
             ->assertJsonPath('data.rooms.1.id', $villa->id)
             ->assertJsonPath('data.rooms.1.available', false);
     }
@@ -123,7 +183,9 @@ class AvailabilityTest extends TestCase
         ]))
             ->assertOk()
             ->assertJsonPath('data.service_id', $service->id)
-            ->assertJsonPath('data.unavailable_dates.0', $date);
+            ->assertJsonPath('data.unavailable_dates.0', $date)
+            ->assertJsonPath('data.unavailable_windows.0.service_id', $service->id)
+            ->assertJsonPath('data.unavailable_windows.0.check_in', StayTime::parseLocal($date, '10:00')->toIso8601String());
     }
 
     public function test_a_booked_room_blocks_the_whole_villa(): void
@@ -219,6 +281,7 @@ class AvailabilityTest extends TestCase
         string $date,
         string $status,
         mixed $expiresAt = null,
+        string $time = '10:00',
     ): Booking {
         $user = User::create([
             'firstname' => 'Existing',
@@ -228,7 +291,7 @@ class AvailabilityTest extends TestCase
             'role' => 'customer',
         ]);
 
-        $checkIn = StayTime::parseLocal($date, '10:00');
+        $checkIn = StayTime::parseLocal($date, $time);
         $booking = Booking::create([
             'user_id' => $user->id,
             'reference' => 'BK-'.uniqid(),

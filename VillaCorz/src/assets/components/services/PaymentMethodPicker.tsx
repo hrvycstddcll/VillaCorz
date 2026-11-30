@@ -1,17 +1,9 @@
 const gcashLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364193/villacorz/ui/src/assets/images/gcash.png'
 const mayaLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364197/villacorz/ui/src/assets/images/maya.png'
-const paypalLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364201/villacorz/ui/src/assets/images/paypal.png'
-const bdoLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364146/villacorz/ui/src/assets/images/bdo.png'
-const bpiLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364154/villacorz/ui/src/assets/images/bpi.png'
-const onlineBankLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364198/villacorz/ui/src/assets/images/onlinebank.png'
 
 const paymentOptions = [
     { name: 'GCash', logo: gcashLogo },
     { name: 'Maya', logo: mayaLogo },
-    { name: 'PayPal', logo: paypalLogo },
-    { name: 'BDO', logo: bdoLogo },
-    { name: 'Unionbank Internet Banking', logo: onlineBankLogo },
-    { name: 'BPI', logo: bpiLogo },
 ]
 
 type PaymentMethodPickerProps = {

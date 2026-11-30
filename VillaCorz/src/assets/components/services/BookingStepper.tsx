@@ -11,12 +11,14 @@ export const BOOKING_STEPS = [
 export type BookingStepperProps = {
     currentStep: number
     maxReachedStep: number
+    roomsConfirmed: boolean
     onSelect: (step: number) => void
 }
 
 const BookingStepper = ({
     currentStep,
     maxReachedStep,
+    roomsConfirmed,
     onSelect,
 }: BookingStepperProps) => {
     const current = BOOKING_STEPS.find((step) => step.id === currentStep)
@@ -54,7 +56,11 @@ const BookingStepper = ({
             <ol className="hidden items-center sm:flex">
                 {BOOKING_STEPS.map((step, index) => {
                     const isCurrent = step.id === currentStep
-                    const isComplete = step.id < currentStep || step.id < maxReachedStep && !isCurrent
+                    const isComplete =
+                        step.id === 2
+                            ? roomsConfirmed
+                            : step.id < currentStep ||
+                              (step.id < maxReachedStep && !isCurrent)
                     const canNavigate = step.id <= maxReachedStep && !isCurrent
 
                     return (

@@ -10,6 +10,7 @@ use App\Models\ServiceReviewImage;
 use App\Models\User;
 use App\Services\CloudinaryService;
 use App\Support\StayPolicy;
+use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
 use App\Support\StayTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +18,8 @@ use Throwable;
 
 class DemoReviewSeeder extends Seeder
 {
+    use AllocatesNonOverlappingStays;
+
     private const REVIEWS_PER_ROOM = 8;
 
     private const IMAGE_DIRECTORY = 'C:\\Users\\Acer\\Downloads\\Reviews';
@@ -53,6 +56,7 @@ class DemoReviewSeeder extends Seeder
         }
 
         $images = app()->runningUnitTests() ? [] : $this->localImages();
+        $occupied = $this->occupiedStayWindows();
 
         foreach ($rooms as $roomIndex => $room) {
             for ($slot = 0; $slot < self::REVIEWS_PER_ROOM; $slot++) {
@@ -63,9 +67,17 @@ class DemoReviewSeeder extends Seeder
                 }
 
                 $paidDays = 2;
-                $checkIn = StayTime::parseLocal(
+                $preferredCheckIn = StayTime::parseLocal(
                     now()->subDays(6 + ($slot * 3))->subDays($paidDays)->toDateString(),
                     StayPolicy::defaultCheckInTime(),
+                );
+                $checkIn = $this->allocateStayWindow(
+                    (int) $room->id,
+                    $preferredCheckIn,
+                    $paidDays,
+                    $occupied,
+                    (string) $room->kind,
+                    'backward',
                 );
                 $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
                 $total = $this->stayTotal($room, $checkIn, $paidDays);
@@ -93,6 +105,14 @@ class DemoReviewSeeder extends Seeder
                         'completed_at' => $checkOut,
                     ],
                 );
+
+                // A booking that already existed may carry its original dates;
+                // use those so review links stay attached to the real stay.
+                $paidDays = (int) $booking->paid_days;
+                $checkIn = StayTime::toCarbon($booking->check_in);
+                $checkOut = StayTime::toCarbon($booking->check_out);
+                $total = $this->stayTotal($room, $checkIn, $paidDays);
+                $this->rememberStayWindow($occupied, (int) $room->id, $checkIn, $paidDays, (string) $room->kind);
 
                 BookingRoom::firstOrCreate(
                     [

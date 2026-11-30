@@ -9,6 +9,7 @@ use App\Models\PaymentEvent;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\PricingService;
+use App\Support\StayPolicy;
 use App\Support\StayTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -744,26 +745,28 @@ class BookingPaymentTest extends TestCase
             ]), ['Idempotency-Key' => 'race-overlap-a'])
             ->assertCreated();
 
-        $this->actingAs($secondUser)
-            ->postJson('/api/bookings', $this->bookingPayload($service, [
-                'check_in' => StayTime::parseLocal($date, '12:00')->toIso8601String(),
-                'paid_days' => 1,
-            ]), ['Idempotency-Key' => 'race-overlap-b'])
-            ->assertCreated();
-
         $first = Booking::query()->where('idempotency_key', 'race-overlap-a')->firstOrFail();
-        $second = Booking::query()->where('idempotency_key', 'race-overlap-b')->firstOrFail();
+
+        // Simulate a stale race where a second hold was issued before the new
+        // active-pending hold rule took effect. The confirmation must still
+        // detect and cancel it.
+        $second = $this->seedConflictingPendingBooking(
+            $secondUser,
+            $service,
+            StayTime::parseLocal($date, '12:00')->toIso8601String(),
+            1,
+        );
 
         $this->confirmOnPhone($first->payment);
 
-        $token = $this->phoneToken($second->payment);
-        $this->post("/pay/{$token}", [
-            'idempotency_key' => $second->payment->idempotency_key,
-        ])->assertRedirect(route('pay.show', ['token' => $token]));
+        $this->assertSame('cancelled', $first->fresh()->status);
+        $this->assertSame('cancelled', $first->payment->fresh()->status);
+        $this->assertSame('pending_payment', $second->fresh()->status);
 
-        $this->assertSame('confirmed', $first->fresh()->status);
-        $this->assertSame('cancelled', $second->fresh()->status);
-        $this->assertSame('cancelled', $second->payment->fresh()->status);
+        // Once the stale overlapping hold is released, the remaining guest can
+        // pay and confirm normally.
+        $this->confirmOnPhone($second->payment);
+        $this->assertSame('confirmed', $second->fresh()->status);
     }
 
     public function test_an_active_pending_whole_villa_booking_rejects_a_room_booking(): void
@@ -935,7 +938,7 @@ class BookingPaymentTest extends TestCase
         $this->assertSame('cancelled', $roomBooking->payment->fresh()->status);
     }
 
-    public function test_a_pending_payment_does_not_hold_the_dates(): void
+    public function test_an_active_pending_payment_holds_the_dates_until_it_expires(): void
     {
         $firstUser = User::factory()->create();
         $secondUser = User::factory()->create();
@@ -951,7 +954,19 @@ class BookingPaymentTest extends TestCase
             ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'hold-a'])
             ->assertCreated();
 
-        // The first guest has not scanned yet, so the dates are still free.
+        $this->actingAs($secondUser)
+            ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'hold-b'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('rooms');
+
+        $this->assertSame(1, Booking::query()->count());
+
+        Booking::query()
+            ->where('idempotency_key', 'hold-a')
+            ->firstOrFail()
+            ->forceFill(['expires_at' => now()->subHour()])
+            ->save();
+
         $this->actingAs($secondUser)
             ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'hold-b'])
             ->assertCreated();
@@ -963,7 +978,7 @@ class BookingPaymentTest extends TestCase
         );
     }
 
-    public function test_confirmation_fails_when_another_guest_already_took_the_room(): void
+    public function test_confirmation_is_blocked_by_a_stale_overlapping_pending_booking(): void
     {
         Mail::fake();
 
@@ -980,44 +995,46 @@ class BookingPaymentTest extends TestCase
         $this->actingAs($firstUser)
             ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'race-a'])
             ->assertCreated();
-        $this->actingAs($secondUser)
-            ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'race-b'])
-            ->assertCreated();
 
         $firstBooking = Booking::query()->where('idempotency_key', 'race-a')->firstOrFail();
-        $secondBooking = Booking::query()->where('idempotency_key', 'race-b')->firstOrFail();
+        $secondBooking = $this->seedConflictingPendingBooking(
+            $secondUser,
+            $service,
+            $payload['check_in'],
+            2,
+        );
 
         $this->confirmOnPhone($firstBooking->payment);
 
-        $token = $this->phoneToken($secondBooking->payment);
-        $this->post("/pay/{$token}", [
-            'idempotency_key' => $secondBooking->payment->idempotency_key,
-        ])->assertRedirect(route('pay.show', ['token' => $token]));
+        $firstBooking->refresh();
+        $firstPayment = $firstBooking->payment->fresh();
 
-        $secondBooking->refresh();
-        $secondPayment = $secondBooking->payment->fresh();
-
-        $this->assertSame('confirmed', $firstBooking->fresh()->status);
-        $this->assertSame('cancelled', $secondBooking->status);
-        $this->assertSame('cancelled', $secondPayment->status);
-        $this->assertNull($secondPayment->paid_at);
-        $this->assertNull($secondBooking->confirmation_email_sent_at);
+        $this->assertSame('cancelled', $firstBooking->status);
+        $this->assertSame('cancelled', $firstPayment->status);
+        $this->assertNull($firstPayment->paid_at);
+        $this->assertNull($firstBooking->confirmation_email_sent_at);
+        $this->assertSame('pending_payment', $secondBooking->fresh()->status);
 
         $this->assertDatabaseHas('payment_events', [
-            'payment_id' => $secondPayment->id,
+            'payment_id' => $firstPayment->id,
             'event' => 'payment_conflict',
         ]);
 
-        // Only the first guest receives a confirmation email.
-        Mail::assertSent(ReservationConfirmed::class, 1);
-        Mail::assertSent(
-            ReservationConfirmed::class,
-            fn (ReservationConfirmed $mail) => $mail->booking->reference === $firstBooking->reference,
-        );
+        Mail::assertNothingSent();
 
+        $token = $this->phoneToken($firstBooking->payment);
         $this->get("/pay/{$token}")
             ->assertOk()
             ->assertSee('Reservation unavailable');
+
+        $this->confirmOnPhone($secondBooking->payment);
+        $this->assertSame('confirmed', $secondBooking->fresh()->status);
+
+        Mail::assertSent(ReservationConfirmed::class, 1);
+        Mail::assertSent(
+            ReservationConfirmed::class,
+            fn (ReservationConfirmed $mail) => $mail->booking->reference === $secondBooking->reference,
+        );
     }
 
     public function test_another_guest_cannot_read_the_payment_status(): void
@@ -1261,6 +1278,78 @@ class BookingPaymentTest extends TestCase
         unset($payload['check_out']);
 
         return $payload;
+    }
+
+    /**
+     * Seed an overlapping pending hold directly, bypassing creation-time
+     * availability checks. Used to exercise the final confirmation guard for
+     * bookings that were created before the hold rule existed.
+     */
+    private function seedConflictingPendingBooking(
+        User $user,
+        Service $service,
+        string $checkIn,
+        int $paidDays,
+    ): Booking {
+        $key = 'stale-'.uniqid();
+        $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays)->toIso8601String();
+
+        $booking = Booking::create([
+            'user_id' => $user->id,
+            'reference' => 'VC-STALE-'.strtoupper(substr($key, -8)),
+            'contact_name' => 'Stale Guest',
+            'contact_email' => 'stale@example.com',
+            'contact_phone' => '+63 900 000 0001',
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+            'nights' => $paidDays - 1,
+            'paid_days' => $paidDays,
+            'adults' => 2,
+            'kids' => 0,
+            'subtotal' => $service->price * $paidDays,
+            'total' => $service->price * $paidDays,
+            'currency' => 'PHP',
+            'status' => 'pending_payment',
+            'payment_method' => 'GCash',
+            'expires_at' => now()->addHour(),
+            'idempotency_key' => $key,
+            'request_hash' => hash('sha256', $key),
+        ]);
+
+        $booking->rooms()->create([
+            'service_id' => $service->id,
+            'service_name' => $service->name,
+            'kind' => $service->kind,
+            'adults' => 2,
+            'kids' => 0,
+            'additional_heads' => 0,
+            'weekday_price' => $service->price,
+            'weekend_price' => $service->weekend_price ?? $service->price,
+            'additional_head_weekday_price' => 0,
+            'additional_head_weekend_price' => 0,
+            'additional_head_total' => 0,
+            'line_total' => $service->price * $paidDays,
+        ]);
+
+        $booking->payments()->create([
+            'reference' => Payment::makeReference(),
+            'provider' => 'demo',
+            'method' => 'GCash',
+            'amount' => $service->price * $paidDays,
+            'currency' => 'PHP',
+            'status' => 'pending',
+            'idempotency_key' => $key,
+            'qr_token_hash' => hash('sha256', $key),
+            'qr_url' => '/pay/'.$key,
+            'qr_expires_at' => now()->addHour(),
+            'metadata' => [
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'paid_days' => $paidDays,
+            ],
+        ]);
+
+        return $booking;
     }
 
     /**

@@ -33,7 +33,46 @@ export type BlockedDates = {
     basis: string
     service_id: number
     unavailable_dates: string[]
+    unavailable_windows?: BlockingInterval[]
 }
+
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
+const TURNOVER_MS = 2 * HOUR_MS
+
+/**
+ * Mirrors the backend overlap rule: a stay owns its check-in timestamp through
+ * checkout plus turnover, and a new request owns its full paid-day span.
+ */
+export const intervalBlocksStay = (
+    checkIn: string,
+    paidDays: number,
+    interval: Pick<BlockingInterval, 'check_in' | 'check_out' | 'blocking_end'>,
+) => {
+    const requestedStart = Date.parse(checkIn)
+    const requestedEnd = requestedStart + normalizePaidDays(paidDays) * DAY_MS
+    const existingStart = Date.parse(interval.check_in)
+    const checkout = Date.parse(interval.check_out)
+    const existingEnd = interval.blocking_end
+        ? Date.parse(interval.blocking_end)
+        : checkout + TURNOVER_MS
+
+    if (
+        !Number.isFinite(requestedStart) ||
+        !Number.isFinite(existingStart) ||
+        !Number.isFinite(existingEnd)
+    ) {
+        return false
+    }
+
+    return existingStart < requestedEnd && existingEnd > requestedStart
+}
+
+export const firstBlockingInterval = (
+    intervals: BlockingInterval[],
+    checkIn: string,
+    paidDays: number,
+) => intervals.find((interval) => intervalBlocksStay(checkIn, paidDays, interval))
 
 export const getAvailabilityForRange = (
     checkIn: string,

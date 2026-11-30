@@ -24,10 +24,12 @@ class PaymentConfirmationService
     /**
      * Confirm a demo payment exactly once.
      *
-     * Availability is re-checked here rather than held at booking time, so a
+     * Availability is re-checked here rather than held indefinitely, so a
      * reservation only takes its rooms after the guest scans the QR and taps
-     * confirm. The first guest to confirm wins; the other booking is cancelled
-     * without being marked paid or emailed.
+     * confirm. Any other active booking that overlaps this one blocks the
+     * payment; the blocked booking is cancelled without being marked paid or
+     * emailed. Normal duplicate creation is already prevented by the
+     * creation-time hold, so this only catches stale or raced records.
      *
      * The caller may retry this method as often as it likes: the row lock and
      * the conditional status transition guarantee a single paid payment and a
@@ -110,7 +112,7 @@ class PaymentConfirmationService
             if ($booking && $booking->status !== 'confirmed') {
                 // Lock the room rows so two phones confirming overlapping
                 // reservations cannot both pass the availability check.
-                Service::query()->lockForUpdate()->get(['id']);
+                Service::query()->orderBy('id')->lockForUpdate()->get(['id']);
 
                 if ($this->isExclusiveBooking($booking)) {
                     $this->cancelConflictingRoomBookings($booking, $actor);

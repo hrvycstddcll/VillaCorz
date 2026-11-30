@@ -99,14 +99,9 @@ class BookingAvailability
         CarbonImmutable $from,
         CarbonImmutable $to,
     ): array {
-        $exclusiveServiceId = $this->exclusiveServiceId();
         $dates = [];
 
-        foreach ($this->blockingIntervalsForWindow($from, $to) as $interval) {
-            if (! $this->intervalBlocksService($interval, $service, $exclusiveServiceId)) {
-                continue;
-            }
-
+        foreach ($this->blockedWindowsForService($service, $from, $to) as $interval) {
             foreach ($this->datesForInterval($interval) as $date) {
                 $dates[$date] = true;
             }
@@ -116,6 +111,28 @@ class BookingAvailability
         sort($result);
 
         return $result;
+    }
+
+    /**
+     * Exact blocking windows for one service inside a calendar window.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function blockedWindowsForService(
+        Service $service,
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+    ): array {
+        $exclusiveServiceId = $this->exclusiveServiceId();
+
+        return array_values(array_filter(
+            $this->blockingIntervalsForWindow($from, $to),
+            fn (array $interval) => $this->intervalBlocksService(
+                $interval,
+                $service,
+                $exclusiveServiceId,
+            ),
+        ));
     }
 
     public function assertBookingAvailable(Booking $booking): void
@@ -254,29 +271,27 @@ class BookingAvailability
         $requestsExclusive = $exclusiveServiceId !== null
             && in_array($exclusiveServiceId, $serviceIds, true);
 
-        if ($status === 'confirmed') {
-            if ($requestsExclusive) {
-                return true;
-            }
-
-            $blockingIds = $serviceIds;
-
-            if ($exclusiveServiceId !== null) {
-                $blockingIds[] = $exclusiveServiceId;
-            }
-
-            return in_array($serviceId, $blockingIds, true);
-        }
-
-        if ($status !== 'pending_payment') {
+        if ($status !== 'confirmed' && $status !== 'pending_payment') {
             return false;
         }
 
-        if ($requestsExclusive) {
-            return $serviceKind === 'room';
+        // Any active reservation of the whole villa blocks every request.
+        if ($requestsExclusive && $serviceKind === 'room') {
+            return true;
         }
 
-        return $exclusiveServiceId !== null && $serviceId === $exclusiveServiceId;
+        $blockingIds = $serviceIds;
+
+        if ($exclusiveServiceId !== null) {
+            $blockingIds[] = $exclusiveServiceId;
+        }
+
+        if (in_array($serviceId, $blockingIds, true)) {
+            return true;
+        }
+
+        // A confirmed booking of any room also takes the whole villa.
+        return $status === 'confirmed' && $requestsExclusive;
     }
 
     private function intervalBlocksService(array $interval, Service $service, ?int $exclusiveServiceId): bool
@@ -285,22 +300,23 @@ class BookingAvailability
         $status = (string) $interval['status'];
         $serviceKind = (string) $interval['service_kind'];
 
-        if ($service->kind === 'exclusive') {
-            if ($status === 'confirmed') {
-                return true;
-            }
-
-            return $status === 'pending_payment' && $serviceKind === 'room';
+        if ($status !== 'confirmed' && $status !== 'pending_payment') {
+            return false;
         }
 
-        if ($status === 'confirmed') {
-            return $serviceId === (int) $service->id
+        if ($service->kind === 'exclusive') {
+            // Confirmed stays of any room take the villa. A pending private room
+            // holds the villa too, and a pending villa holds itself.
+            return $status === 'confirmed'
+                || $serviceKind === 'room'
                 || ($exclusiveServiceId !== null && $serviceId === $exclusiveServiceId);
         }
 
-        return $status === 'pending_payment'
-            && $exclusiveServiceId !== null
-            && $serviceId === $exclusiveServiceId;
+        if ($serviceId === (int) $service->id) {
+            return true;
+        }
+
+        return $exclusiveServiceId !== null && $serviceId === $exclusiveServiceId;
     }
 
     private function mapInterval($row): array

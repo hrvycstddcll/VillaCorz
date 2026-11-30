@@ -203,10 +203,17 @@ class BookingController extends Controller
                 $pricing,
                 $availability,
             ) {
-                $services = Service::query()
-                    ->whereIn('id', $serviceIds)
+                // Lock every service in id order so private-room and whole-villa
+                // requests serialise against each other before the availability
+                // check. Without a shared lock those two paths could race and
+                // create overlapping reservations.
+                $lockedServices = Service::query()
+                    ->orderBy('id')
                     ->lockForUpdate()
-                    ->get()
+                    ->get();
+
+                $services = $lockedServices
+                    ->whereIn('id', $serviceIds)
                     ->keyBy('id');
 
                 if ($services->count() !== count($serviceIds)) {
@@ -229,9 +236,9 @@ class BookingController extends Controller
                     ]);
                 }
 
-                $exclusiveServiceId = Service::query()
-                    ->where('kind', 'exclusive')
-                    ->value('id');
+                $exclusiveServiceId = $lockedServices
+                    ->firstWhere('kind', 'exclusive')
+                    ?->id;
 
                 $availability->assertAvailable(
                     $serviceIds,

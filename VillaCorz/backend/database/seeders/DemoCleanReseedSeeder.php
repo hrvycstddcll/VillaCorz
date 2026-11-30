@@ -17,11 +17,14 @@ use App\Models\User;
 use App\Models\UserPhoneNumber;
 use App\Support\StayPolicy;
 use App\Support\StayTime;
+use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class DemoCleanReseedSeeder extends DemoReseedSeeder
 {
+    use AllocatesNonOverlappingStays;
+
     public function run(): void
     {
         $this->assertBaseline();
@@ -169,6 +172,7 @@ class DemoCleanReseedSeeder extends DemoReseedSeeder
         $customers = User::whereIn('id', $reviews->pluck('user_id')->unique())
             ->get()
             ->keyBy('id');
+        $occupied = $this->occupiedStayWindows();
 
         foreach ($reviews as $slot => $review) {
             $service = $services->get($review->service_id);
@@ -180,9 +184,16 @@ class DemoCleanReseedSeeder extends DemoReseedSeeder
 
             $reference = (string) $proofReferences->get($review->id);
             $paidDays = 2;
-            $checkIn = StayTime::parseLocal(
-                now()->subDays(6 + (($slot % 10) * 3))->subDays($paidDays)->toDateString(),
-                StayPolicy::defaultCheckInTime(),
+            $checkIn = $this->allocateStayWindow(
+                (int) $service->id,
+                StayTime::parseLocal(
+                    now()->subDays(6 + (($slot % 10) * 3))->subDays($paidDays)->toDateString(),
+                    StayPolicy::defaultCheckInTime(),
+                ),
+                $paidDays,
+                $occupied,
+                (string) $service->kind,
+                'backward',
             );
             $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
             $createdAt = $checkIn->copy()->subDays(4);

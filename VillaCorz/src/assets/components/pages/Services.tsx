@@ -9,28 +9,33 @@ import BookingStepper, { BOOKING_STEPS } from '../services/BookingStepper'
 import ServicesStepperFooter from '../services/ServicesStepperFooter'
 import AddOnsStep from '../services/AddOnsStep'
 import GuestDetailsStep, {
+    GUEST_DETAILS_FORM_ID,
     type GuestDetails,
     emptyGuestDetails,
 } from '../services/GuestDetailsStep'
-import ConfirmationStep from '../services/ConfirmationStep'
+import BookingPaymentStep from '../services/BookingPaymentStep'
 import RoomSelectionRow from '../services/RoomSelectionRow'
 import BookingDetailsPanel from '../services/BookingDetailsPanel'
-import { money } from '../../../lib/format'
 import { getReservationPrice } from '../../../lib/reservation'
 import {
+    DEFAULT_CHECK_IN_TIME,
     fieldsFromStay,
     formatPaidDays,
     formatStayDateTime,
     getStayWindow,
     isPastInstant,
     paidDayStartDates,
+    phtDateTimeToIso,
     phtToday,
     type StayDateFields,
 } from '../../../lib/stayDateTime'
 import {
+    firstBlockingInterval,
     getAvailabilityForRange,
     getBlockedDates,
+    intervalBlocksStay,
     wholeVillaIsBooked,
+    type BlockingInterval,
 } from '../../../services/availabilityService'
 import { getServices } from '../../../services/serviceService'
 import { getActivities } from '../../../services/activityService'
@@ -114,8 +119,44 @@ export default function Services({
         setStayFields((current) => ({ ...current, ...patch }))
         showNotice('')
         setAvailabilityByServiceId({})
+        setBlockedIntervalsByServiceId({})
         setAvailabilityError('')
         setCheckingAvailability(false)
+        setRoomsConfirmed(false)
+        setCreatedBookingReference(null)
+        idempotencyKeyRef.current = null
+    }
+
+    const resetBookingFlow = () => {
+        setStayFields(fieldsFromStay('', '', undefined))
+        setRoomGuests([{ stayId: null, adults: 2, kids: 0 }])
+        setStep(1)
+        setMaxReachedStep(1)
+        setRoomsConfirmed(false)
+        setSelectedAddOns([])
+        setGuest({
+            ...emptyGuestDetails(),
+            firstName: user?.firstname ?? '',
+            lastName: user?.lastname ?? '',
+            email: user?.email ?? '',
+        })
+        setContactPhone('')
+        setPaymentDetail('No mobile number linked')
+        setSubmitting(false)
+        setCreatedBookingReference(null)
+        idempotencyKeyRef.current = null
+        setNotice('')
+        setNoticeTone('error')
+        setAvailabilityByServiceId({})
+        setBlockedDatesByServiceId({})
+        setBlockedWindowsByServiceId({})
+        setBlockedIntervalsByServiceId({})
+        setAvailabilityError('')
+        setBlockedDatesError('')
+        setCheckingAvailability(false)
+        setSelectedStay(null)
+        setIsRoomDetailOpen(false)
+        navigate('/services', { replace: true, state: null })
     }
     const [roomGuests, setRoomGuests] = useState<RoomGuests[]>(
         incomingReservation?.rooms ??
@@ -133,6 +174,11 @@ export default function Services({
     const [blockedDatesByServiceId, setBlockedDatesByServiceId] = useState<
         Record<string, string[]>
     >({})
+    const [blockedWindowsByServiceId, setBlockedWindowsByServiceId] = useState<
+        Record<string, BlockingInterval[]>
+    >({})
+    const [blockedIntervalsByServiceId, setBlockedIntervalsByServiceId] =
+        useState<Record<number, BlockingInterval[]>>({})
     const [availabilityError, setAvailabilityError] = useState('')
     const [blockedDatesError, setBlockedDatesError] = useState('')
     const [checkingAvailability, setCheckingAvailability] = useState(false)
@@ -147,6 +193,7 @@ export default function Services({
     )
     const [step, setStep] = useState(initialStep)
     const [maxReachedStep, setMaxReachedStep] = useState(initialStep)
+    const [roomsConfirmed, setRoomsConfirmed] = useState(false)
     const [activities, setActivities] = useState<Activity[]>([])
     const [activitiesLoading, setActivitiesLoading] = useState(false)
     const [activitiesError, setActivitiesError] = useState('')
@@ -160,8 +207,11 @@ export default function Services({
         email: user?.email ?? '',
     }))
     const [contactPhone, setContactPhone] = useState('')
+    const [paymentDetail, setPaymentDetail] = useState('No mobile number linked')
     const [submitting, setSubmitting] = useState(false)
-    const [submitError, setSubmitError] = useState('')
+    const [createdBookingReference, setCreatedBookingReference] = useState<
+        string | null
+    >(null)
     const idempotencyKeyRef = useRef<string | null>(null)
 
     useEffect(() => {
@@ -297,20 +347,36 @@ export default function Services({
                     availabilityTo,
                     controller.signal,
                 )
-                return [
-                    String(service.id),
-                    response.data.data.unavailable_dates,
-                ] as const
+                return {
+                    id: String(service.id),
+                    dates: response.data.data.unavailable_dates ?? [],
+                    windows: Array.isArray(response.data.data.unavailable_windows)
+                        ? response.data.data.unavailable_windows
+                        : null,
+                }
             }),
         )
             .then((entries) => {
                 if (!active) return
-                setBlockedDatesByServiceId(Object.fromEntries(entries))
+                setBlockedDatesByServiceId(
+                    Object.fromEntries(entries.map((entry) => [entry.id, entry.dates])),
+                )
+                setBlockedWindowsByServiceId(
+                    Object.fromEntries(
+                        entries
+                            .filter(
+                                (entry): entry is typeof entry & { windows: BlockingInterval[] } =>
+                                    entry.windows !== null,
+                            )
+                            .map((entry) => [entry.id, entry.windows]),
+                    ),
+                )
                 setBlockedDatesError('')
             })
             .catch((error: unknown) => {
                 if (!active || isAbortError(error)) return
                 setBlockedDatesByServiceId({})
+                setBlockedWindowsByServiceId({})
                 setBlockedDatesError(
                     'Unable to verify booked dates right now. Please try again.',
                 )
@@ -347,21 +413,31 @@ export default function Services({
                     if (requestId !== availabilityRequestRef.current) return
                     const rooms = response.data.data.rooms
                     const next: Record<number, boolean> = {}
+                    const intervals: Record<number, BlockingInterval[]> = {}
                     for (const room of rooms) {
                         next[room.id] = room.available
+                        intervals[room.id] = room.blocked_intervals ?? []
                     }
                     if (wholeVillaIsBooked(rooms, exclusiveServiceId)) {
+                        const villaIntervals =
+                            intervals[Number(exclusiveServiceId)] ?? []
                         for (const choice of roomChoices) {
-                            next[Number(choice.id)] = false
+                            const choiceId = Number(choice.id)
+                            next[choiceId] = false
+                            if (!intervals[choiceId]?.length) {
+                                intervals[choiceId] = villaIntervals
+                            }
                         }
                     }
                     setAvailabilityByServiceId(next)
+                    setBlockedIntervalsByServiceId(intervals)
                     setAvailabilityError('')
                 })
                 .catch((error: unknown) => {
                     if (isAbortError(error)) return
                     if (requestId !== availabilityRequestRef.current) return
                     setAvailabilityByServiceId({})
+                    setBlockedIntervalsByServiceId({})
                     const status = (
                         error as { response?: { status?: number } }
                     ).response?.status
@@ -393,6 +469,16 @@ export default function Services({
     ])
 
     const hasDates = stayWindow.valid
+    const datesReadyForRooms = !bookingOnly && hasDates
+    const candidateDates = useMemo(
+        () =>
+            Array.from({ length: 90 }, (_, index) => {
+                const date = new Date(`${availabilityFrom}T00:00:00Z`)
+                date.setUTCDate(date.getUTCDate() + index)
+                return date.toISOString().slice(0, 10)
+            }),
+        [availabilityFrom],
+    )
     const unavailableRoomIds = useMemo(
         () =>
             availabilityError
@@ -405,17 +491,56 @@ export default function Services({
                       .map((choice) => choice.id),
         [availabilityByServiceId, availabilityError, roomChoices],
     )
-    const unavailableDates = useMemo(
-        () =>
-            [
-                ...new Set(
-                    selectedRoomIds.flatMap(
-                        (id) => blockedDatesByServiceId[id] ?? [],
-                    ),
-                ),
-            ].sort(),
-        [blockedDatesByServiceId, selectedRoomIds],
-    )
+    const unavailableDates = useMemo(() => {
+        const datesForService = (serviceId: number | string): string[] => {
+            const key = String(serviceId)
+
+            if (Object.prototype.hasOwnProperty.call(blockedWindowsByServiceId, key)) {
+                const checkInTime = stayFields.checkInTime || DEFAULT_CHECK_IN_TIME
+
+                return candidateDates.filter((date) => {
+                    const candidateCheckIn = phtDateTimeToIso(date, checkInTime)
+
+                    if (!candidateCheckIn || isPastInstant(candidateCheckIn)) {
+                        return false
+                    }
+
+                    return (blockedWindowsByServiceId[key] ?? []).some(
+                        (interval) =>
+                            intervalBlocksStay(candidateCheckIn, paidDays, interval),
+                    )
+                })
+            }
+
+            return blockedDatesByServiceId[key] ?? []
+        }
+
+        const selectedKeys = selectedRoomIds.map(String)
+
+        if (selectedKeys.length > 0) {
+            return [
+                ...new Set(selectedKeys.flatMap((id) => datesForService(id))),
+            ].sort()
+        }
+
+        const choiceKeys = roomChoices.map((choice) => String(choice.id))
+
+        if (choiceKeys.length === 0) {
+            return []
+        }
+
+        return candidateDates.filter((date) =>
+            choiceKeys.every((id) => datesForService(id).includes(date)),
+        )
+    }, [
+        blockedDatesByServiceId,
+        blockedWindowsByServiceId,
+        candidateDates,
+        paidDays,
+        roomChoices,
+        selectedRoomIds,
+        stayFields.checkInTime,
+    ])
     const unavailableSelectedStays = useMemo(
         () =>
             selectedStays.filter((stay) =>
@@ -430,14 +555,37 @@ export default function Services({
             ),
         [stayFields, paidDays, unavailableDates],
     )
+    const conflictInterval = unavailableSelectedStays
+        .flatMap((stay) => blockedIntervalsByServiceId[Number(stay.id)] ?? [])
+        .find((interval) => intervalBlocksStay(checkIn, paidDays, interval))
+        ?? firstBlockingInterval(
+            unavailableSelectedStays.flatMap(
+                (stay) => blockedIntervalsByServiceId[Number(stay.id)] ?? [],
+            ),
+            checkIn,
+            paidDays,
+        )
+    const conflictTimeRange = conflictInterval
+        ? ` from ${formatStayDateTime(conflictInterval.check_in, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+          })} to ${formatStayDateTime(conflictInterval.check_out, {
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+          })}`
+        : ' for these dates and times'
     const blockedReason =
         availabilityError ||
         blockedDatesError ||
         (unavailableSelectedStays.length > 0
-            ? `${unavailableSelectedStays.map((stay) => stay.title).join(', ')} already booked for these dates. Remove or replace the selected stay.`
+            ? `${unavailableSelectedStays.map((stay) => stay.title).join(', ')} already booked${conflictTimeRange}. Remove or replace the selected stay.`
             : '') ||
         (unavailableSelectedDates.length > 0
-            ? 'One of your selected dates is already booked. Choose another date.'
+            ? `One of your selected dates at ${stayFields.checkInTime || DEFAULT_CHECK_IN_TIME} is already booked. Choose another date or time.`
             : '')
 
     const bookingSummary = useMemo(() => {
@@ -478,10 +626,6 @@ export default function Services({
                 })
                 .map(({ room, stay }, index) => ({ room, stay, index })),
         [roomChoices, roomGuests],
-    )
-    const assignedGuestCount = assignedRooms.reduce(
-        (total, { room }) => total + room.adults + room.kids,
-        0,
     )
 
     const [resolvedIncomingId, setResolvedIncomingId] = useState<string | null>(
@@ -563,6 +707,34 @@ export default function Services({
     }
 
     const reserveStay = (stay: Stay) => {
+        if (!bookingOnly && !hasDates) {
+            showNotice('Choose your dates before adding a room.')
+            return
+        }
+
+        if (hasDates) {
+            if (checkingAvailability) {
+                showNotice('Checking live availability. Please wait.')
+                return
+            }
+
+            if (availabilityError || blockedDatesError) {
+                showNotice(
+                    availabilityError ||
+                        blockedDatesError ||
+                        'Unable to verify availability. Please try again.',
+                )
+                return
+            }
+
+            if (unavailableRoomIds.includes(stay.id)) {
+                showNotice(
+                    `${stay.title} is already booked for this check-in time and stay. Choose another date or time.`,
+                )
+                return
+            }
+        }
+
         const alreadySelectedIndex = roomGuests.findIndex(
             (room) => room.stayId === stay.id,
         )
@@ -593,10 +765,12 @@ export default function Services({
 
             return [...current, { stayId: stay.id, adults: 2, kids: 0 }]
         })
+        setRoomsConfirmed(false)
+        idempotencyKeyRef.current = null
         showNotice(
             bookingOnly
                 ? `${stay.title} added. Check availability to edit your booking.`
-                : `${stay.title} added. Choose your dates next.`,
+                : `${stay.title} added to your booking.`,
             'success',
         )
     }
@@ -605,6 +779,8 @@ export default function Services({
         setRoomGuests((current) =>
             current.filter((room) => room.stayId !== stay.id),
         )
+        setRoomsConfirmed(false)
+        idempotencyKeyRef.current = null
         showNotice(`${stay.title} removed from your booking.`, 'success')
     }
 
@@ -699,6 +875,7 @@ export default function Services({
         !checkingAvailability &&
         !availabilityError &&
         !blockedDatesError &&
+        blockedReason === '' &&
         !isPastInstant(checkIn)
 
     const goToStep = (target: number) => {
@@ -707,9 +884,15 @@ export default function Services({
             Math.max(1, target),
         )
 
+        if (createdBookingReference && destination < 5) {
+            showNotice(
+                'Your booking has already been created. Complete the QR payment below.',
+            )
+            return
+        }
+
         if (destination <= step) {
             setStep(destination)
-            setSubmitError('')
             showNotice('')
             return
         }
@@ -720,6 +903,7 @@ export default function Services({
                     stayWindow.error ||
                         availabilityError ||
                         blockedDatesError ||
+                        blockedReason ||
                         'Choose valid dates and wait for availability to finish.',
                 )
                 setStep(1)
@@ -727,6 +911,11 @@ export default function Services({
             }
             if (next === 3 && !hasSelectedRooms) {
                 showNotice('Choose at least one room before continuing.')
+                setStep(2)
+                return
+            }
+            if (next > 2 && blockedReason) {
+                showNotice(blockedReason)
                 setStep(2)
                 return
             }
@@ -745,25 +934,38 @@ export default function Services({
 
         setStep(destination)
         setMaxReachedStep((current) => Math.max(current, destination))
-        setSubmitError('')
         showNotice('')
     }
 
-    const handleReadyForConfirmation = (normalizedPhone: string) => {
+    const handleReadyForConfirmation = async (normalizedPhone: string) => {
+        if (blockedReason || checkingAvailability) {
+            showNotice(
+                blockedReason || 'Checking live availability. Please wait.',
+            )
+            setStep(4)
+            return
+        }
+
         setContactPhone(normalizedPhone)
-        setStep(5)
-        setMaxReachedStep((current) => Math.max(current, 5))
-        setSubmitError('')
         showNotice('')
+        await confirmBooking(normalizedPhone)
     }
 
-    const confirmBooking = async () => {
+    const confirmBooking = async (phoneOverride?: string) => {
+        const phone = phoneOverride ?? contactPhone
         if (assignedRooms.length === 0) {
             showNotice('Choose at least one room before confirming.')
             setStep(2)
             return
         }
-        if (!contactPhone) {
+        if (checkingAvailability || blockedReason) {
+            showNotice(
+                blockedReason || 'Checking live availability. Please wait.',
+            )
+            setStep(2)
+            return
+        }
+        if (!phone) {
             setStep(4)
             return
         }
@@ -772,7 +974,6 @@ export default function Services({
         }
 
         setSubmitting(true)
-        setSubmitError('')
 
         try {
             const response = await createBooking(
@@ -789,7 +990,7 @@ export default function Services({
                         .filter(Boolean)
                         .join(' '),
                     contact_email: guest.email.trim(),
-                    contact_phone: contactPhone,
+                    contact_phone: phone,
                     payment_method: guest.paymentMethod,
                     add_ons: selectedAddOns.map((addOn) => ({
                         activity_id: addOn.activity_id,
@@ -799,13 +1000,17 @@ export default function Services({
                 idempotencyKeyRef.current,
             )
 
-            navigate(`/payment/${response.data.data.reference}`)
+            setCreatedBookingReference(response.data.data.reference)
+            setStep(5)
+            setMaxReachedStep((current) => Math.max(current, 5))
+            showNotice('')
         } catch (error) {
-            setSubmitError(
+            showNotice(
                 getApiErrorMessage(
                     error,
                     'Unable to create your booking. Please try again.',
                 ),
+                'error',
             )
         } finally {
             setSubmitting(false)
@@ -813,7 +1018,9 @@ export default function Services({
     }
 
     const handleUnavailableDate = (date: string) => {
-        showNotice(`${date} is already booked for this stay. Choose another date.`)
+        showNotice(
+            `${date} at ${stayFields.checkInTime || DEFAULT_CHECK_IN_TIME} is already booked for this stay. Choose another date or time.`,
+        )
     }
 
     const roomStepReady =
@@ -822,27 +1029,144 @@ export default function Services({
     const footerNext =
         step === 5
             ? {
-                  label: 'Confirm booking',
-                  disabled: submitting,
-                  onClick: () => void confirmBooking(),
+                  label: 'Return to services',
+                  disabled: false,
+                  onClick: resetBookingFlow,
               }
             : step === 4
               ? {
-                    label: BOOKING_STEPS[4].label,
-                    disabled: !contactPhone,
-                    onClick: () => goToStep(5),
+                    label: 'Confirm payment',
+                    disabled:
+                        submitting ||
+                        Boolean(blockedReason) ||
+                        checkingAvailability,
+                    onClick: () => {
+                        document
+                            .getElementById(GUEST_DETAILS_FORM_ID)
+                            ?.dispatchEvent(
+                                new Event('submit', {
+                                    bubbles: true,
+                                    cancelable: true,
+                                }),
+                            )
+                    },
                 }
               : step === 1 || step === 2
                 ? {
                       label: BOOKING_STEPS[2].label,
-                      disabled: !roomStepReady,
+                      disabled: !roomStepReady || !roomsConfirmed,
                       onClick: () => goToStep(3),
                   }
                 : {
                       label: BOOKING_STEPS[step].label,
-                      disabled: false,
+                      disabled: Boolean(blockedReason) || checkingAvailability,
                       onClick: () => goToStep(step + 1),
                   }
+
+    const addOnTotal = useMemo(
+        () =>
+            selectedAddOns.reduce(
+                (total, item) => total + item.price * item.quantity,
+                0,
+            ),
+        [selectedAddOns],
+    )
+    const bookingDetailsTotal =
+        step === 3 || step === 4
+            ? bookingSummary.total + addOnTotal
+            : bookingSummary.total
+
+    const updateAddOnQuantity = (activityId: number, quantity: number) => {
+        const nextQuantity = Math.max(1, Math.min(50, quantity))
+        setSelectedAddOns((current) =>
+            current.map((item) =>
+                item.activity_id === activityId
+                    ? { ...item, quantity: nextQuantity }
+                    : item,
+            ),
+        )
+    }
+
+    const removeAddOn = (activityId: number) => {
+        setSelectedAddOns((current) =>
+            current.filter((item) => item.activity_id !== activityId),
+        )
+    }
+
+    const confirmRooms = () => {
+        if (!hasSelectedRooms) {
+            showNotice('Choose at least one room before confirming.')
+            return
+        }
+
+        if (checkingAvailability || blockedReason) {
+            showNotice(
+                blockedReason || 'Checking live availability. Please wait.',
+            )
+            return
+        }
+
+        setRoomsConfirmed(true)
+        goToStep(3)
+    }
+
+    const bookingDetailsPanel =
+        assignedRooms.length > 0 ? (
+            <BookingDetailsPanel
+                assignedRooms={assignedRooms}
+                checkIn={checkIn}
+                checkOut={checkOut}
+                paidDays={paidDays}
+                roomTotal={bookingSummary.total}
+                total={bookingDetailsTotal}
+                onRemove={removeStayFromBooking}
+                onBackToRooms={
+                    step === 3 || step === 4 ? () => goToStep(1) : undefined
+                }
+                addOns={step === 3 || step === 4 ? selectedAddOns : []}
+                showAddOns={step === 3 || step === 4}
+                editableAddOns={step === 4}
+                onAddOnQuantityChange={updateAddOnQuantity}
+                onRemoveAddOn={removeAddOn}
+                showPaymentMethod={step === 4}
+                paymentMethod={guest.paymentMethod}
+                onPaymentMethodChange={(method) =>
+                    setGuest((current) => ({ ...current, paymentMethod: method }))
+                }
+                paymentDetail={paymentDetail}
+                showPrivacyPolicy={step === 4}
+                privacyAccepted={guest.privacyAccepted}
+                onPrivacyAcceptedChange={(accepted) =>
+                    setGuest((current) => ({ ...current, privacyAccepted: accepted }))
+                }
+                primaryAction={
+                    step === 1 || step === 2
+                        ? {
+                              label: 'Confirm room',
+                              onClick: confirmRooms,
+                              disabled: !roomStepReady,
+                          }
+                        : step === 3
+                            ? {
+                                  label: 'Complete booking',
+                                  onClick: () => goToStep(4),
+                                  disabled: Boolean(blockedReason) || checkingAvailability,
+                              }
+                            : step === 4
+                                ? {
+                                      label: submitting
+                                          ? 'Creating booking...'
+                                          : 'Confirm payment',
+                                      submitForm: GUEST_DETAILS_FORM_ID,
+                                      disabled:
+                                          submitting ||
+                                          Boolean(blockedReason) ||
+                                          checkingAvailability,
+                                  }
+                                : undefined
+                }
+            />
+        ) : null
 
     const showPublic = activeFilter !== 'exclusive'
     const showExclusive = activeFilter !== 'public'
@@ -868,6 +1192,7 @@ export default function Services({
                 selected={selectedRoomIds.includes(stay.id)}
                 unavailable={unavailableRoomIds.includes(stay.id)}
                 reservationBlocked={stayCategoryConflicts(stay, selectedStays)}
+                datesSelected={datesReadyForRooms}
                 onSelectStay={selectStay}
                 onToggleReservation={toggleStayReservation}
                 onOpenGuestDetails={() => goToStep(4)}
@@ -893,30 +1218,33 @@ export default function Services({
                     <BookingStepper
                         currentStep={step}
                         maxReachedStep={maxReachedStep}
+                        roomsConfirmed={roomsConfirmed}
                         onSelect={goToStep}
                     />
                 </div>
 
-                <div className="mt-4">
-                    <ServicesStepperFooter
-                        fields={stayFields}
-                        hasSelectedRooms={hasSelectedRooms}
-                        datesEnabled
-                        onChange={updateStayFields}
-                        checkIn={checkIn}
-                        checkOut={checkOut}
-                        paidDays={paidDays}
-                        roomGuests={roomGuests}
-                        setRoomGuests={setRoomGuests}
-                        roomChoices={roomChoices}
-                        unavailableDates={unavailableDates}
-                        onUnavailableDate={handleUnavailableDate}
-                        nextLabel={footerNext.label}
-                        nextDisabled={footerNext.disabled}
-                        onNext={footerNext.onClick}
-                        onBrowseRooms={() => goToStep(1)}
-                    />
-                </div>
+                {step !== 5 && (
+                    <div className="mt-4">
+                        <ServicesStepperFooter
+                            fields={stayFields}
+                            hasSelectedRooms={hasSelectedRooms}
+                            datesEnabled
+                            onChange={updateStayFields}
+                            checkIn={checkIn}
+                            checkOut={checkOut}
+                            paidDays={paidDays}
+                            roomGuests={roomGuests}
+                            setRoomGuests={setRoomGuests}
+                            roomChoices={roomChoices}
+                            unavailableDates={unavailableDates}
+                            onUnavailableDate={handleUnavailableDate}
+                            nextLabel={footerNext.label}
+                            nextDisabled={footerNext.disabled}
+                            onNext={footerNext.onClick}
+                            onBrowseRooms={() => goToStep(1)}
+                        />
+                    </div>
+                )}
 
                 {notice && (
                     <p
@@ -933,22 +1261,23 @@ export default function Services({
 
                 {step === 5 ? (
                     <div className="mt-6">
-                        {step === 5 && (
-                        <ConfirmationStep
-                            checkIn={checkIn}
-                            checkOut={checkOut}
-                            paidDays={paidDays}
-                            assignedRooms={assignedRooms}
-                            addOns={selectedAddOns}
-                            guest={guest}
-                            contactPhone={contactPhone}
-                            roomTotal={bookingSummary.total}
-                            submitting={submitting}
-                            submitError={submitError}
-                            onConfirm={() => void confirmBooking()}
-                            onBack={() => goToStep(4)}
-                        />
-                    )}
+                        {createdBookingReference ? (
+                            <BookingPaymentStep
+                                reference={createdBookingReference}
+                                onDone={resetBookingFlow}
+                            />
+                        ) : (
+                            <div className="rounded-2xl border border-slate-100 bg-white px-4 py-8 text-center font-poppins text-sm text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)]">
+                                <p>No pending booking payment was found.</p>
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(4)}
+                                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 font-semibold text-slate-700 transition hover:border-[#006dfc]/40 hover:text-[#006dfc]"
+                                >
+                                    Back to guest details
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <div
@@ -959,7 +1288,7 @@ export default function Services({
                         }`}
                     >
                         <div className="min-w-0 space-y-6">
-                            {step === 1 && (
+                            {(step === 1 || step === 2) && (
                         <section aria-labelledby="rooms-step-heading" className="min-w-0">
                             {isRoomDetailOpen && selectedStay && (
                                 <div className="mb-5">
@@ -973,6 +1302,7 @@ export default function Services({
                                             selectedStay,
                                             selectedStays,
                                         )}
+                                        datesSelected={datesReadyForRooms}
                                         onReserve={() => {
                                             reserveStay(selectedStay)
                                             setIsRoomDetailOpen(false)
@@ -1082,144 +1412,15 @@ export default function Services({
                             )}
                         </section>
                     )}
-                    {step === 2 && (
-                        <section
-                            aria-labelledby="review-rooms-heading"
-                            className="rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"
-                        >
-                            <h2
-                                id="review-rooms-heading"
-                                className="font-jakarta text-lg font-bold tracking-[-0.02em] text-[#171717] sm:text-xl"
-                            >
-                                Review your rooms
-                            </h2>
-                            <p className="mt-1.5 font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm">
-                                These are the rooms you chose in Step 1. Use the date
-                                and guest controls above to make changes, or go back
-                                to the room list.
-                            </p>
-
-                            {assignedRooms.length === 0 ? (
-                                <p className="mt-4 rounded-xl border border-dashed border-slate-200 p-4 font-poppins text-[13px] leading-relaxed text-slate-500 sm:text-sm">
-                                    No rooms selected yet. Go back to Step 1 to add a
-                                    private room or the whole villa.
-                                </p>
-                            ) : (
-                                <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
-                                    {assignedRooms.map(({ room, stay, index }) => {
-                                        const guests = room.adults + room.kids
-                                        const lineTotal = hasDates
-                                            ? getReservationPrice(
-                                                  stay,
-                                                  checkIn,
-                                                  paidDays,
-                                                  guests,
-                                              ).total
-                                            : null
-
-                                        return (
-                                            <li
-                                                key={`${stay.id}-${index}`}
-                                                className="flex min-w-0 items-start gap-3 p-3"
-                                            >
-                                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[#eff6ff] font-jakarta text-xs font-semibold tabular-nums text-[#006dfc] ring-1 ring-inset ring-[#d7e6ff]">
-                                                    {String(index + 1).padStart(2, '0')}
-                                                </span>
-                                                <img
-                                                    src={stay.image || wholeVilla}
-                                                    alt=""
-                                                    loading="lazy"
-                                                    className="size-12 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-black/5"
-                                                />
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="break-words font-jakarta text-xs leading-relaxed text-slate-950 sm:text-sm">
-                                                        {stay.title}
-                                                    </p>
-                                                    <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500">
-                                                        {stay.category === 'exclusive'
-                                                            ? 'Whole villa'
-                                                            : 'Private room'}{' '}
-                                                        Â· {guests} guest
-                                                        {guests === 1 ? '' : 's'}
-                                                    </p>
-                                                    {unavailableRoomIds.includes(stay.id) && (
-                                                        <p className="mt-1 font-poppins text-[13px] leading-relaxed text-rose-600">
-                                                            Unavailable for these dates
-                                                        </p>
-                                                    )}
-                                                </div>
-                                                {lineTotal !== null && (
-                                                    <strong className="shrink-0 font-jakarta text-xs font-semibold tabular-nums text-slate-900 sm:text-sm">
-                                                        {money(lineTotal)}
-                                                    </strong>
-                                                )}
-                                            </li>
-                                        )
-                                    })}
-                                </ul>
-                            )}
-
-                            {bookingSummary.lines > 0 && (
-                                <div
-                                    aria-live="polite"
-                                    className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                                            Estimated total
-                                        </p>
-                                        <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500">
-                                            {bookingSummary.lines} room
-                                            {bookingSummary.lines === 1 ? '' : 's'} Â·{' '}
-                                            {assignedGuestCount} guest
-                                            {assignedGuestCount === 1 ? '' : 's'}
-                                        </p>
-                                    </div>
-                                    <strong className="shrink-0 font-jakarta text-xl font-semibold tracking-[-0.02em] tabular-nums text-[#006dfc]">
-                                        {money(bookingSummary.total)}
-                                    </strong>
-                                </div>
-                            )}
-
-                            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <button
-                                    type="button"
-                                    onClick={() => goToStep(1)}
-                                    className="min-h-12 rounded-lg border border-slate-200 bg-white px-5 font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
-                                >
-                                    Back to rooms
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={!roomStepReady}
-                                    onClick={() => goToStep(3)}
-                                    className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-[13px] font-semibold text-white transition hover:bg-[#005bd4] disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-sm"
-                                >
-                                    Add-ons &amp; Activities
-                                </button>
-                            </div>
-                        </section>
-                    )}
                     {step === 3 && (
-                        <>
-                            <AddOnsStep
-                                activities={activities}
-                                loading={activitiesLoading}
-                                error={activitiesError}
-                                selected={selectedAddOns}
-                                onChange={setSelectedAddOns}
-                                onSkip={() => goToStep(4)}
-                            />
-                            <div className="flex justify-end">
-                                <button
-                                    type="button"
-                                    onClick={() => goToStep(4)}
-                                    className="inline-flex min-h-12 items-center justify-center rounded-lg bg-[#006dfc] px-5 font-poppins text-[13px] font-semibold text-white transition hover:bg-[#005bd4] sm:text-sm"
-                                >
-                                    Guest Details
-                                </button>
-                            </div>
-                        </>
+                        <AddOnsStep
+                            activities={activities}
+                            loading={activitiesLoading}
+                            error={activitiesError}
+                            selected={selectedAddOns}
+                            onChange={setSelectedAddOns}
+                            onSkip={() => goToStep(4)}
+                        />
                     )}
 
                     {step === 4 && (
@@ -1228,6 +1429,7 @@ export default function Services({
                                 details={guest}
                                 onChange={setGuest}
                                 onReady={handleReadyForConfirmation}
+                                onPaymentDetailChange={setPaymentDetail}
                                 rooms={assignedRooms}
                                 onRoomGuestChange={updateRoomGuest}
                             />
@@ -1241,24 +1443,9 @@ export default function Services({
                         </div>
                     )}
 
-                        </div>                        {assignedRooms.length > 0 && (
-                            <BookingDetailsPanel
-                                assignedRooms={assignedRooms}
-                                checkIn={checkIn}
-                                checkOut={checkOut}
-                                paidDays={paidDays}
-                                total={bookingSummary.total}
-                                guest={guest}
-                                onPaymentChange={(paymentMethod) =>
-                                    setGuest((current) => ({
-                                        ...current,
-                                        paymentMethod,
-                                    }))
-                                }
-                                onRemove={removeStayFromBooking}
-                                onBackToRooms={() => goToStep(1)}
-                            />
-                        )}                    </div>
+                        </div>
+                        {bookingDetailsPanel}
+                    </div>
                 )}
             </div>
         </main>

@@ -94,6 +94,27 @@ describe('RoomSelectionRow', () => {
         expect(onToggleReservation).toHaveBeenCalledWith(stay)
     })
 
+    it('disables adding a room until dates are selected', () => {
+        const onToggleReservation = vi.fn()
+
+        render(
+            <RoomSelectionRow
+                {...baseProps}
+                datesSelected={false}
+                onToggleReservation={onToggleReservation}
+            />,
+        )
+
+        const addRoom = screen.getByRole('button', {
+            name: 'Ocean Room: choose dates first',
+        })
+        expect(addRoom).toBeDisabled()
+        expect(addRoom).toHaveTextContent('Choose dates')
+
+        fireEvent.click(addRoom)
+        expect(onToggleReservation).not.toHaveBeenCalled()
+    })
+
     it('keeps the selected room number and opens guest details from Booked', () => {
         const onOpenGuestDetails = vi.fn()
 

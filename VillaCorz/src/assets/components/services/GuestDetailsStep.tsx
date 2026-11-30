@@ -5,6 +5,7 @@ import SavePhoneModal from '../ui/ModalComponents/SavePhoneModal'
 import CancellationPolicyModal from '../ui/ModalComponents/CancellationPolicyModal'
 import {
     formatPhoneNumber,
+    maskPhoneNumber,
     normalizePhoneNumber,
 } from '../../../lib/phoneNumber'
 import { getApiErrorMessage } from '../../../lib/apiError'
@@ -22,6 +23,8 @@ export type GuestDetails = {
     paymentMethod: string
     privacyAccepted: boolean
 }
+
+export const GUEST_DETAILS_FORM_ID = 'guest-details-form'
 
 export const emptyGuestDetails = (): GuestDetails => ({
     firstName: '',
@@ -70,6 +73,7 @@ type GuestDetailsStepProps = {
     details: GuestDetails
     onChange: (next: GuestDetails) => void
     onReady: (normalizedPhone: string) => void
+    onPaymentDetailChange?: (detail: string) => void
     rooms: { room: RoomGuests; stay: Stay; index: number }[]
     onRoomGuestChange: (stayId: string, patch: Partial<RoomGuests>) => void
 }
@@ -78,6 +82,7 @@ const GuestDetailsStep = ({
     details,
     onChange,
     onReady,
+    onPaymentDetailChange,
     rooms,
     onRoomGuestChange,
 }: GuestDetailsStepProps) => {
@@ -120,6 +125,21 @@ const GuestDetailsStep = ({
     const contactPhone = usingSavedNumber
         ? (selectedSavedNumber?.phone_number ?? '')
         : details.customPhoneNumber.trim()
+    const linkedNumber = selectedSavedNumber ?? defaultSavedNumber
+    const paymentDetail = linkedNumber
+        ? maskPhoneNumber(linkedNumber.phone_number)
+        : contactPhone
+            ? maskPhoneNumber(contactPhone)
+            : 'No mobile number linked'
+
+    useEffect(() => {
+        onPaymentDetailChange?.(paymentDetail)
+    }, [paymentDetail, onPaymentDetailChange])
+
+    useEffect(() => {
+        if (details.privacyAccepted) setError('')
+    }, [details.privacyAccepted])
+
     const patch = (next: Partial<GuestDetails>) => {
         onChange({ ...details, ...next })
         setError('')
@@ -127,6 +147,10 @@ const GuestDetailsStep = ({
 
     const continueToConfirmation = () => {
         if (!formRef.current?.reportValidity()) return
+        if (!details.privacyAccepted) {
+            setError('Agree to the Privacy Policy before continuing.')
+            return
+        }
 
         const normalized = normalizePhoneNumber(contactPhone)
         if (!normalized) {
@@ -194,6 +218,7 @@ const GuestDetailsStep = ({
             </header>
 
             <form
+                id={GUEST_DETAILS_FORM_ID}
                 ref={formRef}
                 onSubmit={(event) => {
                     event.preventDefault()
@@ -338,23 +363,6 @@ const GuestDetailsStep = ({
                     </div>
                 )}
 
-                <label className="flex min-h-11 items-start gap-3 font-poppins text-[13px] leading-relaxed text-slate-600 sm:text-sm">
-                    <input
-                        required
-                        type="checkbox"
-                        checked={details.privacyAccepted}
-                        onChange={(event) => patch({ privacyAccepted: event.target.checked })}
-                        className="mt-0.5 size-5 shrink-0 accent-[#006dfc]"
-                    />
-                    <span>
-                        I have read the information regarding the handling of my personal
-                        data and I agree.{' '}
-                        <a href="/privacy" className="font-semibold text-[#006dfc] underline underline-offset-2">
-                            Privacy Policy
-                        </a>
-                    </span>
-                </label>
-
                 {error && (
                     <p
                         role="alert"
@@ -363,13 +371,6 @@ const GuestDetailsStep = ({
                         {error}
                     </p>
                 )}
-
-                <button
-                    type="submit"
-                    className="min-h-12 w-full rounded-lg bg-[#006dfc] px-4 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(8,117,249,0.3)] transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm"
-                >
-                    Confirmation
-                </button>
             </form>
 
             <CancellationPolicyModal
