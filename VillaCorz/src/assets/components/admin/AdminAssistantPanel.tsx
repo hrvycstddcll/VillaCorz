@@ -16,6 +16,7 @@ import type {
     AssistantPage,
     DashboardRange,
 } from '../../../services/types'
+import AssistantRichText from '../ui/AssistantRichText'
 
 type DisplayMessage = AssistantChatMessage & { id: string }
 
@@ -166,7 +167,10 @@ const AdminAssistantPanel = () => {
 
             {open && (
                 <section
+                    role="dialog"
+                    aria-modal="true"
                     aria-label="Reporting assistant"
+                    data-lenis-prevent
                     className="fixed bottom-6 right-6 z-50 flex max-h-[min(640px,calc(100vh-8rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.08)] bg-white shadow-[0_18px_60px_rgba(15,23,42,0.18)] max-sm:inset-x-3 max-sm:bottom-3 max-sm:w-auto max-sm:max-h-[calc(100vh-5rem)]"
                 >
                     <div className="flex items-start justify-between gap-3 border-b border-[rgba(0,0,0,0.06)] px-5 py-4">
@@ -246,7 +250,11 @@ const AdminAssistantPanel = () => {
                                     }`}>
                                         {message.role === 'user' ? 'You' : 'Assistant'}
                                     </span>
-                                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                                    <AssistantRichText
+                                        content={message.content}
+                                        role={message.role}
+                                        linkSet="admin"
+                                    />
                                 </div>
                             ))
                         )}

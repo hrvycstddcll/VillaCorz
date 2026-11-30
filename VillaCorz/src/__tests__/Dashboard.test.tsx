@@ -371,7 +371,7 @@ describe('Dashboard', () => {
         ).toBeInTheDocument()
     })
 
-    it('fills both backtest curves with the sky-blue gradient', async () => {
+    it('draws analysis charts as solid lines without gradients', async () => {
         render(
             <MemoryRouter>
                 <Dashboard />
@@ -381,10 +381,13 @@ describe('Dashboard', () => {
         const accuracyChart = await screen.findByRole('group', {
             name: /Actual and predicted paid days/,
         })
-        expect(accuracyChart.querySelectorAll('linearGradient')).toHaveLength(2)
+        expect(accuracyChart.querySelectorAll('linearGradient')).toHaveLength(0)
         expect(
-            accuracyChart.querySelectorAll('path[fill^="url(#chart-area-"]'),
-        ).toHaveLength(2)
+            accuracyChart.querySelector('path[fill^="url(#chart-area-"]'),
+        ).toBeNull()
+        expect(accuracyChart.querySelectorAll('path[fill="none"]')).toHaveLength(
+            2,
+        )
 
         press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
 
@@ -408,12 +411,12 @@ describe('Dashboard', () => {
             name: 'Daily revenue for this month',
         })
         expect(
-            screen.getByText(/Click anywhere on the chart to inspect a day/),
+            screen.getByText(/Click the line to inspect a day/),
         ).toBeInTheDocument()
 
         fireEvent.click(
             within(revenueChart).getByRole('button', {
-                name: /11-16, Revenue:/,
+                name: /November 16, 2026, Revenue:/,
             }),
         )
 
@@ -428,6 +431,64 @@ describe('Dashboard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Close day details' }))
         expect(screen.queryByText('Selected day')).not.toBeInTheDocument()
+    }, 30000)
+
+    it('rolls year revenue into monthly points and opens the selected month in reports', async () => {
+        const yearSummary: DashboardSummary = {
+            ...summary,
+            range: 'year',
+            start: '2026-01-01',
+            end: '2026-12-31',
+            series: [
+                { date: '2026-01-05', bookings: 1, revenue: 1000, visits: 10 },
+                { date: '2026-01-06', bookings: 2, revenue: 2000, visits: 20 },
+                { date: '2026-02-10', bookings: 3, revenue: 3000, visits: 30 },
+            ],
+        }
+        vi.mocked(getDashboard).mockResolvedValueOnce({
+            data: {
+                success: true,
+                data: yearSummary,
+            },
+        } as Awaited<ReturnType<typeof getDashboard>>)
+
+        render(
+            <MemoryRouter initialEntries={['/dashboard?range=year']}>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const revenueChart = await screen.findByRole('group', {
+            name: 'Monthly revenue for this year',
+        })
+        expect(
+            screen.getByText(/Click the line to inspect a month/),
+        ).toBeInTheDocument()
+        expect(revenueChart.querySelectorAll('linearGradient')).toHaveLength(0)
+        expect(revenueChart.querySelectorAll('path')).toHaveLength(1)
+        expect(revenueChart.querySelector('path')).toHaveAttribute('fill', 'none')
+
+        const points = within(revenueChart).getAllByRole('button')
+        expect(points).toHaveLength(2)
+        expect(points[0].getAttribute('aria-label')).toContain(
+            'January 2026, Revenue: ₱3,000',
+        )
+
+        fireEvent.click(points[0])
+
+        const panel = screen
+            .getByText('Selected month')
+            .closest('[aria-live="polite"]') as HTMLElement
+        expect(within(panel).getByText('January 2026')).toBeInTheDocument()
+        expect(within(panel).getByText('₱3,000')).toBeInTheDocument()
+        expect(within(panel).getByText('3')).toBeInTheDocument()
+        expect(within(panel).getByText('30')).toBeInTheDocument()
+        expect(
+            within(panel).getByRole('link', { name: 'Open in Reports' }),
+        ).toHaveAttribute(
+            'href',
+            '/reports?report=revenue&from=2026-01-01&to=2026-01-31',
+        )
     }, 30000)
 
     it('switches the dashboard period with the rubber segment', async () => {

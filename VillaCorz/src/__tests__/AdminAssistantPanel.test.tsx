@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AdminAssistantPanel from '../assets/components/admin/AdminAssistantPanel'
+import ModalFocusManager from '../components/ModalFocusManager'
 import { sendAssistantMessage } from '../services/assistantService'
 
 vi.mock('../services/assistantService', () => ({
@@ -9,7 +10,8 @@ vi.mock('../services/assistantService', () => ({
 
 const mockedSend = vi.mocked(sendAssistantMessage)
 
-const answer = 'Revenue rose in the selected window. Verify figures in Reports before acting.'
+const answer =
+    '**Revenue rose** in the selected window.\n\n- Check [Reports](/reports)\n- Verify figures in Reports before acting.'
 
 const renderPanel = () =>
     render(
@@ -51,8 +53,11 @@ test('sends page context and renders the assistant answer', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
 
     await waitFor(() => {
-        expect(screen.getByText(answer)).toBeInTheDocument()
+        expect(screen.getByText('Revenue rose')).toHaveClass('font-semibold')
     })
+
+    expect(screen.getByRole('list')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Reports' }).length).toBeGreaterThan(0)
 
     expect(mockedSend).toHaveBeenCalledWith({
         message: 'What happened with revenue?',
@@ -76,5 +81,24 @@ test('shows a friendly error when the assistant is unavailable', async () => {
 
     await waitFor(() => {
         expect(screen.getByRole('alert')).toHaveTextContent('temporarily unavailable')
+    })
+})
+
+test('locks background scrolling while the assistant is open', async () => {
+    render(
+        <MemoryRouter>
+            <AdminAssistantPanel />
+            <ModalFocusManager />
+        </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI about reports' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Reporting assistant' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog).toHaveAttribute('data-lenis-prevent')
+
+    await waitFor(() => {
+        expect(document.documentElement).toHaveClass('modal-open')
     })
 })

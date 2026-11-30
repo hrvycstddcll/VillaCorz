@@ -14,6 +14,7 @@ import type {
     AssistantChatMessage,
     CustomerAssistantPage,
 } from '../../../services/types'
+import AssistantRichText from '../ui/AssistantRichText'
 
 type DisplayMessage = AssistantChatMessage & { id: string }
 
@@ -357,9 +358,11 @@ const CustomerAssistantPanel = () => {
                                             ? 'You'
                                             : 'VillaCorz assistant'}
                                     </span>
-                                    <p className="whitespace-pre-wrap break-words">
-                                        {message.content}
-                                    </p>
+                                    <AssistantRichText
+                                        content={message.content}
+                                        role={message.role}
+                                        linkSet="customer"
+                                    />
                                 </div>
                             ))
                         )}

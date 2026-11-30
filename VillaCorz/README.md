@@ -3,8 +3,10 @@
 Beach-house booking, payment, and admin demo (Laravel API + React/Vite frontend).
 
 ## Stack
-- Backend: Laravel 11 (PHP 8.3), MySQL, Sanctum
+- Backend: Laravel 12 (PHP 8.2+), MySQL locally / PostgreSQL on Neon in production, Sanctum
 - Frontend: React 19, TypeScript, Vite, Tailwind CSS v4
+
+See [ARCHITECTURE.md](../ARCHITECTURE.md) for the formal system architecture graph.
 
 ## Local setup
 

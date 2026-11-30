@@ -26,6 +26,7 @@ import type {
     AdminReportKind,
     DashboardRange,
     DashboardRecentBooking,
+    DashboardSeriesPoint,
     DashboardSummary,
 } from '../../../services/types'
 import DashboardLineChart from '../admin/DashboardLineChart'
@@ -59,21 +60,21 @@ type PriceRecommendation = DashboardSummary['room_recommendations'][number]
 
 const numberFormatter = new Intl.NumberFormat('en-PH')
 const revenueChartSeries: DashboardChartSeries[] = [
-    { key: 'revenue', label: 'Revenue', color: '#006dfc', fill: true },
+    { key: 'revenue', label: 'Revenue', color: '#006dfc' },
 ]
 const accuracyChartSeries: DashboardChartSeries[] = [
-    { key: 'actual', label: 'Actual paid days', color: '#64748b', fill: true },
+    { key: 'actual', label: 'Actual paid days', color: '#64748b' },
     {
         key: 'predicted',
         label: 'Predicted paid days',
         color: '#006dfc',
         strokeDasharray: '6 4',
-        fill: true,
     },
 ]
 const occupancyChartSeries: DashboardChartSeries[] = [
     { key: 'occupancy', label: 'Forecast occupancy', color: '#006dfc' },
 ]
+const analysisChartLegendId = 'analysis-chart-legend'
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]'
 
@@ -100,6 +101,48 @@ const formatChartDate = (value: string) => {
               year: 'numeric',
               timeZone: 'UTC',
           }).format(parsed)
+}
+const shortMonthFormatter = new Intl.DateTimeFormat('en-PH', {
+    month: 'short',
+    timeZone: 'UTC',
+})
+const longMonthFormatter = new Intl.DateTimeFormat('en-PH', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+})
+
+const monthEndDate = (monthKey: string) => {
+    const [year, month] = monthKey.split('-').map(Number)
+    if (!year || !month) return monthKey
+    const day = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    return `${monthKey}-${String(day).padStart(2, '0')}`
+}
+
+const aggregateYearPoints = (
+    series: DashboardSeriesPoint[],
+): DashboardChartPoint[] => {
+    const buckets = new Map<string, DashboardChartPoint>()
+
+    series.forEach((point) => {
+        const monthKey = point.date.slice(0, 7)
+        const parsedMonth = new Date(`${monthKey}-01T00:00:00Z`)
+        const bucket = buckets.get(monthKey) ?? {
+            label: shortMonthFormatter.format(parsedMonth),
+            fullLabel: longMonthFormatter.format(parsedMonth),
+            periodKey: monthKey,
+            values: { revenue: 0, bookings: 0, visits: 0 },
+        }
+
+        bucket.values.revenue += point.revenue
+        bucket.values.bookings += point.bookings
+        bucket.values.visits += point.visits
+        buckets.set(monthKey, bucket)
+    })
+
+    return Array.from(buckets.entries())
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([, bucket]) => bucket)
 }
 
 const modelLabel = (model: string) =>
@@ -584,18 +627,30 @@ const Dashboard = () => {
     const metrics = data?.metrics
     const comparison = data?.comparison
     const actionCenter = data?.action_center
+    const isYearRange = range === 'year'
     const revenueChartPoints = useMemo<DashboardChartPoint[]>(
         () =>
-            (data?.series ?? []).map((point) => ({
-                label: point.date.slice(5),
-                values: { revenue: point.revenue },
-            })),
-        [data],
+            isYearRange
+                ? aggregateYearPoints(data?.series ?? [])
+                : (data?.series ?? []).map((point) => ({
+                      label: point.date.slice(5),
+                      fullLabel: formatChartDate(point.date),
+                      periodKey: point.date,
+                      values: {
+                          revenue: point.revenue,
+                          bookings: point.bookings,
+                          visits: point.visits,
+                      },
+                  })),
+        [data, isYearRange],
     )
     const selectedRevenuePoint =
         selectedRevenueIndex === null
             ? null
-            : data?.series[selectedRevenueIndex] ?? null
+            : revenueChartPoints[selectedRevenueIndex] ?? null
+    const revenueAriaLabel = isYearRange
+        ? 'Monthly revenue for this year'
+        : `Daily revenue for ${rangeLabels[range].toLowerCase()}`
     const accuracyChartPoints = useMemo<DashboardChartPoint[]>(
         () =>
             accuracyPoints.map((point) => ({
@@ -1035,35 +1090,38 @@ const Dashboard = () => {
 
 
                                 <>
+                                    <ul
+                                        className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1"
+                                        aria-label="Revenue chart legend"
+                                    >
+                                        <li className="inline-flex items-center gap-2 text-[10px] text-slate-600">
+                                            <span
+                                                aria-hidden="true"
+                                                className="w-4 border-t-2 border-solid border-[#006dfc]"
+                                            />
+                                            Revenue
+                                        </li>
+                                    </ul>
                                     <DashboardLineChart
-
-
                                         points={revenueChartPoints}
-
-
                                         series={revenueChartSeries}
-
-
-                                        ariaLabel={`Daily revenue for ${rangeLabels[range].toLowerCase()}`}
-
-
+                                        ariaLabel={revenueAriaLabel}
                                         formatValue={money}
-
-
                                         strokeWidth={2}
-
-
                                         selectedIndex={selectedRevenueIndex}
-
-
                                         onSelectPoint={selectRevenueIndex}
-
-
+                                        axisLabel={
+                                            isYearRange
+                                                ? 'Monthly revenue (PHP)'
+                                                : 'Daily revenue (PHP)'
+                                        }
                                     />
 
                                     {!selectedRevenuePoint && (
                                         <p className="mt-2 text-center text-[11px] text-slate-500">
-                                            Click anywhere on the chart to inspect a day
+                                            {`Click the line to inspect a ${
+                                                isYearRange ? 'month' : 'day'
+                                            }`}
                                         </p>
                                     )}
 
@@ -1075,16 +1133,28 @@ const Dashboard = () => {
                                             <div className="flex items-start justify-between gap-3">
                                                 <div>
                                                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                                        Selected day
+                                                        {isYearRange
+                                                            ? 'Selected month'
+                                                            : 'Selected day'}
                                                     </p>
                                                     <p className="mt-0.5 font-jakarta-serif text-sm font-semibold text-slate-900">
-                                                        {formatChartDate(selectedRevenuePoint.date)}
+                                                        {isYearRange
+                                                            ? selectedRevenuePoint.fullLabel ??
+                                                              selectedRevenuePoint.label
+                                                            : formatChartDate(
+                                                                  selectedRevenuePoint.periodKey ??
+                                                                      '',
+                                                              )}
                                                     </p>
                                                 </div>
                                                 <button
                                                     type="button"
                                                     onClick={() => selectRevenueIndex(null)}
-                                                    aria-label="Close day details"
+                                                    aria-label={
+                                                        isYearRange
+                                                            ? 'Close month details'
+                                                            : 'Close day details'
+                                                    }
                                                     className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 ${focusRing}`}
                                                 >
                                                     <X className="size-4" aria-hidden="true" />
@@ -1094,15 +1164,24 @@ const Dashboard = () => {
                                                 {[
                                                     {
                                                         label: 'Revenue',
-                                                        value: money(selectedRevenuePoint.revenue),
+                                                        value: money(
+                                                            selectedRevenuePoint.values
+                                                                .revenue ?? 0,
+                                                        ),
                                                     },
                                                     {
                                                         label: 'Bookings',
-                                                        value: numberFormatter.format(selectedRevenuePoint.bookings),
+                                                        value: numberFormatter.format(
+                                                            selectedRevenuePoint.values
+                                                                .bookings ?? 0,
+                                                        ),
                                                     },
                                                     {
                                                         label: 'Visits',
-                                                        value: numberFormatter.format(selectedRevenuePoint.visits),
+                                                        value: numberFormatter.format(
+                                                            selectedRevenuePoint.values
+                                                                .visits ?? 0,
+                                                        ),
                                                     },
                                                 ].map((item) => (
                                                     <div
@@ -1118,6 +1197,21 @@ const Dashboard = () => {
                                                     </div>
                                                 ))}
                                             </dl>
+                                            {isYearRange &&
+                                                selectedRevenuePoint.periodKey && (
+                                                    <Link
+                                                        to={`/reports?${new URLSearchParams({
+                                                            report: 'revenue',
+                                                            from: `${selectedRevenuePoint.periodKey}-01`,
+                                                            to: monthEndDate(
+                                                                selectedRevenuePoint.periodKey,
+                                                            ),
+                                                        }).toString()}`}
+                                                        className={`mt-3 inline-flex min-h-11 items-center rounded-lg border border-[rgba(0,0,0,0.12)] px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 ${focusRing}`}
+                                                    >
+                                                        Open in Reports
+                                                    </Link>
+                                                )}
                                         </div>
                                     )}
                                 </>
@@ -1266,7 +1360,7 @@ const Dashboard = () => {
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                         <div className="lg:col-span-7">
-                            <AdminCard className="min-w-0 h-full border-[1.5px] border-[#0066FF] rounded-2xl">
+                            <AdminCard className="min-w-0 h-full rounded-2xl border border-[rgba(0,0,0,0.08)]">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                     <div>
                                         <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -1327,7 +1421,7 @@ const Dashboard = () => {
                                             </span>
                                         </WarmTooltip>
                                     )}
-                                    <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Chart legend">
+                                    <ul id={analysisChartLegendId} className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Chart legend">
                                         {analysisChartSeries.map((series) => (
                                             <li key={series.key} className="inline-flex items-center gap-2 text-[10px] text-slate-600">
                                                 <span aria-hidden="true" className="w-4 border-t-2" style={{ borderColor: series.color, borderTopStyle: series.strokeDasharray ? 'dashed' : 'solid' }} />
@@ -1355,6 +1449,11 @@ const Dashboard = () => {
                                             series={analysisChartSeries}
                                             ariaLabel={isAccuracy ? `Actual and predicted paid days over the last ${demandForecast?.accuracy?.window_days ?? backtestRange} days` : `Forecast occupancy over the next ${forecastPreset} days`}
                                             formatValue={isAccuracy ? undefined : formatPercent}
+                                            axisLabel={
+                                                isAccuracy ? 'Paid days' : 'Occupancy (%)'
+                                            }
+                                            maxValue={isAccuracy ? undefined : 100}
+                                            legendId={analysisChartLegendId}
                                         />
                                     </div>
                                 )}
