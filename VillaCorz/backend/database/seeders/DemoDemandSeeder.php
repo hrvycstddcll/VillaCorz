@@ -109,6 +109,14 @@ class DemoDemandSeeder extends Seeder
                         $createdAt = $date->copy()
                             ->setTime(8 + (crc32('hour-'.$reference) % 13), crc32('minute-'.$reference) % 60);
                     }
+                    $now = now(StayTime::TIMEZONE);
+                    if ($createdAt->gt($now)) {
+                        $createdAt = $now->copy()->subMinutes(10);
+                    }
+                    $paidAt = $createdAt->copy()->addMinutes(10);
+                    if ($paidAt->gt($now)) {
+                        $paidAt = $now->copy();
+                    }
                     $customer = $customers[crc32('customer-'.$reference) % $customers->count()];
                     $total = $this->bookingTotal($service, $checkIn, $paidDays);
 
@@ -120,7 +128,7 @@ class DemoDemandSeeder extends Seeder
                         'paid_days' => $paidDays,
                         'preferred_check_in' => $checkIn,
                         'created_at' => $createdAt,
-                        'paid_at' => $createdAt->copy()->addMinutes(10),
+                        'paid_at' => $paidAt,
                         'total' => $total,
                         'boundary' => $isBoundaryDate,
                     ];
@@ -129,8 +137,15 @@ class DemoDemandSeeder extends Seeder
                 $dailyTarget = 3333;
                 $bestMask = 0;
                 $bestTotal = -1.0;
+                $cheapestMask = 0;
+                $cheapestTotal = INF;
 
                 foreach ($candidates as $candidateIndex => $candidate) {
+                    if ($candidate['total'] < $cheapestTotal) {
+                        $cheapestTotal = $candidate['total'];
+                        $cheapestMask = 1 << $candidateIndex;
+                    }
+
                     if (
                         ($candidate['boundary'] || $candidate['total'] <= $dailyTarget)
                         && $candidate['total'] > $bestTotal
@@ -138,6 +153,9 @@ class DemoDemandSeeder extends Seeder
                         $bestTotal = $candidate['total'];
                         $bestMask = 1 << $candidateIndex;
                     }
+                }
+                if ($bestMask === 0) {
+                    $bestMask = $cheapestMask;
                 }
 
                 foreach ($candidates as $candidateIndex => $candidate) {

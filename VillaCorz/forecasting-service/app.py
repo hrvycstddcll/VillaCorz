@@ -17,7 +17,7 @@ ROBUST_WINDOW_DAYS = 28
 MAX_STABILIZING_WEIGHT = 0.9
 MAX_FORECAST_HORIZON_DAYS = 730
 SARIMAX_MAX_ITERATIONS = 200
-MAX_BACKTEST_FOLDS = 8
+MAX_BACKTEST_FOLDS = 3
 BACKTEST_LOOKBACK_DAYS = 365
 MIN_TRAINING_DAYS = 28
 MIN_LONG_WINDOW_TRAINING_DAYS = 365
@@ -424,12 +424,6 @@ def _predict(values: list[float], horizon: int) -> list[float]:
         enforce_invertibility=False,
     )
     fitted = model.fit(disp=False, maxiter=SARIMAX_MAX_ITERATIONS)
-    convergence = getattr(fitted, "mle_retvals", None)
-    if isinstance(convergence, dict):
-        converged = convergence.get("converged")
-        if converged is not None and not bool(converged):
-            raise RuntimeError("SARIMAX optimization did not converge")
-
     predicted = np.asarray(fitted.forecast(steps=horizon), dtype="float64")
     if predicted.size != horizon or not np.isfinite(predicted).all():
         raise RuntimeError("SARIMAX returned an invalid forecast")

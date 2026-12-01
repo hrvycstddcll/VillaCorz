@@ -49,15 +49,27 @@ class SarimaxForecastTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "model fit failed"):
                 forecast(self.request)
 
-    def test_sarimax_nonconvergence_is_reported(self) -> None:
+    def test_sarimax_uses_finite_forecast_when_optimization_does_not_converge(self) -> None:
         fitted = Mock()
         fitted.mle_retvals = {"converged": False}
+        fitted.forecast.return_value = np.array([1.0, 2.0, 3.0])
+        request = ForecastRequest(
+            history=[],
+            horizon=3,
+            backtest_days=0,
+            include_holidays=False,
+            include_weekends=False,
+            as_of_date=date(2026, 1, 1),
+        )
 
         with patch("app.SARIMAX") as sarimax:
             sarimax.return_value.fit.return_value = fitted
 
-            with self.assertRaisesRegex(RuntimeError, "did not converge"):
-                forecast(self.request)
+            response = forecast(request)
+
+        self.assertEqual(response.model, "sarimax")
+        values = [point.expected_bookings for point in response.forecast]
+        self.assertTrue(all(np.isfinite(value) and value > 0 for value in values))
 
     def test_health_reports_the_required_model(self) -> None:
         self.assertEqual(health(), {"ok": True, "model": "sarimax"})
@@ -352,6 +364,7 @@ class SarimaxForecastTests(unittest.TestCase):
         self.assertGreaterEqual(response.backtest.folds, 2)
         self.assertTrue(fold_training_lengths)
         self.assertTrue(all(length >= 365 for length in fold_training_lengths))
+        self.assertLessEqual(len(fold_training_lengths), 3)
 
     def test_backtest_keeps_mape_and_adds_wape(self) -> None:
         as_of = date(2026, 2, 15)

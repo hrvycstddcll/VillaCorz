@@ -76,6 +76,10 @@ from January 1, 2025 through the last complete day. These paid transactions
 also affect booking and revenue reports, so use them in production only when
 that reporting impact is explicitly intended. Synthetic backtest results
 demonstrate pipeline behavior, not real-world forecast accuracy.
+For a presentation that needs future scheduled stays, set
+`DEMO_DEMAND_HISTORY_END` to the desired end date before running the seeder.
+Future stays remain confirmed reservations and are not given future creation
+or payment timestamps.
 
 ### Start all local services
 From `VillaCorz`, launch the frontend, Laravel backend, and forecasting service
