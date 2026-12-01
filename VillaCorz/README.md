@@ -69,9 +69,11 @@ For a defense/demo database, run the synthetic demand seeder from `VillaCorz\bac
 ```powershell
 php artisan db:seed --class=Database\Seeders\DemoDemandSeeder
 ```
-It replaces its own `VC-DEMAND-*` rows and adjusts legacy `VC-DEMO-*` timestamps;
-run it only against a demo database. Synthetic backtest results demonstrate
-pipeline behavior, not real-world forecast accuracy.
+It replaces only its own `VC-DEMAND-*` rows and targets synthetic paid stays
+from January 1, 2025 through the last complete day. These paid transactions
+also affect booking and revenue reports, so use them in production only when
+that reporting impact is explicitly intended. Synthetic backtest results
+demonstrate pipeline behavior, not real-world forecast accuracy.
 
 ### Start all local services
 From `VillaCorz`, launch the frontend, Laravel backend, and forecasting service
@@ -122,12 +124,16 @@ cd VillaCorz && npm run lint
    cd VillaCorz/backend && composer install --no-dev --optimize-autoloader
    cd VillaCorz && npm ci && npm run build
    ```
-3. Run migrations and seed presentation data:
+3. Run migrations:
    ```bash
    cd VillaCorz/backend
    php artisan migrate --force
-   php artisan db:seed --force
    ```
+   Do not run the full `DatabaseSeeder` against production; it resets demo
+   transaction tables and assigns fixed demo account passwords. If synthetic
+   forecast history is explicitly wanted, run only
+   `php artisan db:seed --class='Database\Seeders\DemoDemandSeeder' --force`
+   after deployment and approval of its effect on booking and revenue reports.
 4. Serve `VillaCorz/backend/public` as the web root and point the frontend build at the production API origin.
 5. Keep `QUEUE_CONNECTION=database` or `redis` in production and run a queue worker for emails and scheduled reports.
 6. Deploy `VillaCorz/forecasting-service` with its `requirements.txt`, run it

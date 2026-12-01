@@ -7,9 +7,9 @@ use App\Models\BookingRoom;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\User;
-use Carbon\Carbon;
 use Database\Seeders\DemoDemandSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -51,8 +51,38 @@ class DemoDemandSeederTest extends TestCase
             'status' => 'active',
             'kind' => 'room',
         ]);
+        $blocker = Booking::create([
+            'reference' => 'VC-DEMAND-BLOCK-KEEP',
+            'contact_name' => 'Seed Blocker',
+            'contact_email' => 'blocker@example.com',
+            'check_in' => '2025-01-01 15:00:00',
+            'check_out' => '2025-01-02 13:00:00',
+            'nights' => 1,
+            'paid_days' => 1,
+            'adults' => 1,
+            'kids' => 0,
+            'subtotal' => 3000,
+            'total' => 3000,
+            'status' => 'cancelled',
+        ]);
 
-        $this->seed(DemoDemandSeeder::class);
+        Carbon::setTestNow('2026-01-01 12:00:00');
+        try {
+            $this->seed(DemoDemandSeeder::class);
+            $firstSeedCount = Booking::where('reference', 'like', 'VC-DEMAND-%')->count();
+            $this->seed(DemoDemandSeeder::class);
+            $this->assertSame(
+                $firstSeedCount,
+                Booking::where('reference', 'like', 'VC-DEMAND-%')->count(),
+                'Running the seeder again should replace only its own records.',
+            );
+        } finally {
+            Carbon::setTestNow();
+        }
+        $this->assertDatabaseHas('bookings', [
+            'id' => $blocker->id,
+            'reference' => 'VC-DEMAND-BLOCK-KEEP',
+        ]);
 
         $bookings = Booking::query()
             ->where('reference', 'like', 'VC-DEMAND-2025-%')
