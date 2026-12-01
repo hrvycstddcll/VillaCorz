@@ -6,16 +6,18 @@ export function RoomDetailView({
     stay,
     selectedPhoto,
     isReservationSelected,
+    datesValid,
     reservationBlocked = false,
-    onReserve,
+    onToggleReservation,
     onSelectPhoto,
     onBack,
 }: {
     stay: Stay
     selectedPhoto: string
     isReservationSelected: boolean
+    datesValid: boolean
     reservationBlocked?: boolean
-    onReserve: () => void
+    onToggleReservation: () => void
     onSelectPhoto: (photo: string) => void
     onBack: () => void
 }) {
@@ -107,24 +109,37 @@ export function RoomDetailView({
 
                     <button
                         type="button"
-                        onClick={onReserve}
-                        disabled={isReservationSelected || reservationBlocked}
+                        onClick={onToggleReservation}
+                        disabled={
+                            !isReservationSelected &&
+                            (!datesValid || reservationBlocked)
+                        }
                         title={
-                            reservationBlocked && !isReservationSelected
-                                ? stayCategoryConflictMessage(stay)
+                            !isReservationSelected
+                                ? !datesValid
+                                    ? 'Choose valid dates before selecting a room.'
+                                    : reservationBlocked
+                                      ? stayCategoryConflictMessage(stay)
+                                      : undefined
                                 : undefined
                         }
-                        className={`mt-5 min-h-11 rounded-lg bg-[#006dfc] px-4 text-[13px] font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm md:text-xs lg:text-base ${
-                            reservationBlocked && !isReservationSelected
-                                ? 'disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
-                                : 'disabled:cursor-not-allowed disabled:bg-emerald-700'
+                        className={`mt-5 min-h-11 rounded-lg px-4 text-[13px] font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-sm md:text-xs lg:text-base ${
+                            isReservationSelected
+                                ? 'bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-emerald-700'
+                                : `bg-[#006dfc] hover:bg-blue-700 focus-visible:outline-[#006dfc] ${
+                                      !datesValid || reservationBlocked
+                                          ? 'disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
+                                          : ''
+                                  }`
                         }`}
                     >
                         {isReservationSelected
-                            ? 'Added to booking'
-                            : reservationBlocked
-                              ? 'Blocked'
-                              : 'Add to booking'}
+                            ? 'Remove from booking'
+                            : !datesValid
+                              ? 'Choose dates first'
+                              : reservationBlocked
+                                ? 'Blocked'
+                                : 'Add to booking'}
                     </button>
 
                     {gallery.length > 1 && (

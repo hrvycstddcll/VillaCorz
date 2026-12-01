@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import { cancelBooking, getBooking } from '../../../services/bookingService'
 import { getPaymentStatus, getPublicPaymentStatus } from '../../../services/paymentService'
-import type { Booking } from '../../../services/types'
+import type { Booking, PaymentPublicStatus } from '../../../services/types'
 import { useAuth } from '../../../services/useAuth'
 import StateModal from '../ui/ModalComponents/StateModal'
 import PaymentSuccessView from './PaymentSuccessView'
@@ -21,7 +21,20 @@ type PaymentViewModel = {
     checkOut: string
     paidDays?: number
     nights?: number
-    rooms: Array<{ name: string; adults: number; kids: number }>
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+        additionalHeads: number
+        additionalHeadTotal: number
+        lineTotal: number
+    }>
+    addOns: Array<{
+        name: string
+        unitPrice: number
+        quantity: number
+        lineTotal: number
+    }>
     total: number
     canCancel: boolean
 }
@@ -52,6 +65,15 @@ const bookingToView = (booking: Booking): PaymentViewModel | null => {
             name: room.name,
             adults: room.adults,
             kids: room.kids,
+            additionalHeads: room.additional_heads,
+            additionalHeadTotal: Number(room.additional_head_total),
+            lineTotal: Number(room.line_total),
+        })),
+        addOns: (booking.add_ons ?? []).map((addOn) => ({
+            name: addOn.name,
+            unitPrice: Number(addOn.unit_price),
+            quantity: addOn.quantity,
+            lineTotal: Number(addOn.line_total),
         })),
         total: Number(booking.total),
         canCancel: payment.status === 'pending' && !payment.is_expired,
@@ -74,25 +96,7 @@ const Payment = () => {
     const [error, setError] = useState('')
     const [cancelling, setCancelling] = useState(false)
 
-    const applyPublicStatus = useCallback((data: {
-        reference: string
-        booking_reference: string | null
-        status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
-        qr_url: string
-        paid_at: string | null
-        is_expired: boolean
-        booking: {
-            reference: string
-            status: Booking['status']
-            check_in: string
-            check_out: string
-            paid_days: number
-            nights: number
-            total: string
-            contact: { name: string; email: string; phone: string | null }
-            rooms: Array<{ name: string; adults: number; kids: number }>
-        } | null
-    }) => {
+    const applyPublicStatus = useCallback((data: PaymentPublicStatus) => {
         const bookingData = data.booking
         if (!bookingData) return
 
@@ -114,7 +118,20 @@ const Payment = () => {
             checkOut: bookingData.check_out,
             paidDays: bookingData.paid_days,
             nights: bookingData.nights,
-            rooms: bookingData.rooms,
+            rooms: bookingData.rooms.map((room) => ({
+                name: room.name,
+                adults: room.adults,
+                kids: room.kids,
+                additionalHeads: room.additional_heads,
+                additionalHeadTotal: Number(room.additional_head_total),
+                lineTotal: Number(room.line_total),
+            })),
+            addOns: bookingData.add_ons.map((addOn) => ({
+                name: addOn.name,
+                unitPrice: Number(addOn.unit_price),
+                quantity: addOn.quantity,
+                lineTotal: Number(addOn.line_total),
+            })),
             total: Number(bookingData.total),
             canCancel: false,
         })
@@ -317,6 +334,7 @@ const Payment = () => {
             paidDays={view.paidDays}
             nights={view.nights}
             rooms={view.rooms}
+            addOns={view.addOns}
             total={view.total}
             error={error}
             onConfirm={() => {

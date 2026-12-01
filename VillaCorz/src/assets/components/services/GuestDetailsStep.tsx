@@ -1,17 +1,19 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
 import PhoneNumberInput from '../ui/FormComponents/PhoneNumberInput'
 import SavePhoneModal from '../ui/ModalComponents/SavePhoneModal'
 import CancellationPolicyModal from '../ui/ModalComponents/CancellationPolicyModal'
 import {
     formatPhoneNumber,
+    maskPhoneNumber,
     normalizePhoneNumber,
 } from '../../../lib/phoneNumber'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import { addAccountPhoneNumber } from '../../../services/phoneNumberService'
 import { AuthContext } from '../../../services/AuthContextValue'
-import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
-import type { Stay } from './shared'
+import BookingDetailsPanel, {
+    type BookingDetailsPanelProps,
+} from './BookingDetailsPanel'
+import PaymentMethodPicker from './PaymentMethodPicker'
 
 export type GuestDetails = {
     firstName: string
@@ -33,53 +35,18 @@ export const emptyGuestDetails = (): GuestDetails => ({
     privacyAccepted: false,
 })
 
-type GuestCounterProps = {
-    label: string
-    value: number
-    min: number
-    onChange: (value: number) => void
-}
-
-const GuestCounter = ({ label, value, min, onChange }: GuestCounterProps) => (
-    <div className="flex items-center gap-2">
-        <span className="font-poppins text-xs text-slate-500">{label}</span>
-        <button
-            type="button"
-            onClick={() => onChange(Math.max(min, value - 1))}
-            disabled={value <= min}
-            aria-label={`Decrease ${label.toLowerCase()}`}
-            className="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-            <Minus className="size-3.5" aria-hidden="true" />
-        </button>
-        <strong className="w-5 text-center font-jakarta text-sm font-bold tabular-nums text-slate-950">
-            {value}
-        </strong>
-        <button
-            type="button"
-            onClick={() => onChange(value + 1)}
-            aria-label={`Increase ${label.toLowerCase()}`}
-            className="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc]"
-        >
-            <Plus className="size-3.5" aria-hidden="true" />
-        </button>
-    </div>
-)
-
 type GuestDetailsStepProps = {
     details: GuestDetails
     onChange: (next: GuestDetails) => void
     onReady: (normalizedPhone: string) => void
-    rooms: { room: RoomGuests; stay: Stay; index: number }[]
-    onRoomGuestChange: (stayId: string, patch: Partial<RoomGuests>) => void
+    bookingDetails: BookingDetailsPanelProps
 }
 
 const GuestDetailsStep = ({
     details,
     onChange,
     onReady,
-    rooms,
-    onRoomGuestChange,
+    bookingDetails,
 }: GuestDetailsStepProps) => {
     const auth = useContext(AuthContext)
     const user = auth?.user ?? null
@@ -120,6 +87,11 @@ const GuestDetailsStep = ({
     const contactPhone = usingSavedNumber
         ? (selectedSavedNumber?.phone_number ?? '')
         : details.customPhoneNumber.trim()
+    const linkedNumber =
+        selectedSavedNumber ?? defaultSavedNumber ?? savedNumbers[0]
+    const paymentDetail = linkedNumber
+        ? maskPhoneNumber(linkedNumber.phone_number)
+        : 'No mobile number linked'
     const patch = (next: Partial<GuestDetails>) => {
         onChange({ ...details, ...next })
         setError('')
@@ -292,84 +264,56 @@ const GuestDetailsStep = ({
                     </div>
                 </div>
 
-                {rooms.length > 0 && (
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)] lg:items-start">
                     <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-5">
-                        <h3 className="font-jakarta text-sm font-semibold text-slate-900 sm:text-base">
-                            Guests per room
-                        </h3>
-                        <p className="mt-1 font-poppins text-[13px] text-slate-500 sm:text-sm">
-                            Adjust each room’s guests here. Room rates update automatically.
-                        </p>
-                        <div className="mt-3 divide-y divide-slate-100">
-                            {rooms.map(({ room, stay, index }) => (
-                                <div
-                                    key={`${stay.id}-${index}`}
-                                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="break-words font-jakarta text-[13px] font-semibold text-slate-950 sm:text-sm">
-                                            {stay.title}
-                                        </p>
-                                        <p className="mt-0.5 font-poppins text-[11px] text-slate-500">
-                                            Room {index + 1}
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <GuestCounter
-                                            label="Adults"
-                                            value={room.adults}
-                                            min={1}
-                                            onChange={(value) =>
-                                                onRoomGuestChange(stay.id, { adults: value })
-                                            }
-                                        />
-                                        <GuestCounter
-                                            label="Kids"
-                                            value={room.kids}
-                                            min={0}
-                                            onChange={(value) =>
-                                                onRoomGuestChange(stay.id, { kids: value })
-                                            }
-                                        />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                        <PaymentMethodPicker
+                            value={details.paymentMethod}
+                            onChange={(paymentMethod) => patch({ paymentMethod })}
+                            paymentDetail={paymentDetail}
+                        />
                     </div>
-                )}
+                    <BookingDetailsPanel {...bookingDetails} />
+                </div>
 
-                <label className="flex min-h-11 items-start gap-3 font-poppins text-[13px] leading-relaxed text-slate-600 sm:text-sm">
-                    <input
-                        required
-                        type="checkbox"
-                        checked={details.privacyAccepted}
-                        onChange={(event) => patch({ privacyAccepted: event.target.checked })}
-                        className="mt-0.5 size-5 shrink-0 accent-[#006dfc]"
-                    />
-                    <span>
-                        I have read the information regarding the handling of my personal
-                        data and I agree.{' '}
-                        <a href="/privacy" className="font-semibold text-[#006dfc] underline underline-offset-2">
-                            Privacy Policy
-                        </a>
-                    </span>
-                </label>
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)] sm:p-4">
+                    <label className="flex min-h-11 items-start gap-3 font-poppins text-[13px] leading-relaxed text-slate-600 sm:text-sm">
+                        <input
+                            required
+                            type="checkbox"
+                            checked={details.privacyAccepted}
+                            onChange={(event) =>
+                                patch({ privacyAccepted: event.target.checked })
+                            }
+                            className="mt-0.5 size-5 shrink-0 accent-[#006dfc]"
+                        />
+                        <span>
+                            I have read the information regarding the handling of my
+                            personal data and I agree.{' '}
+                            <a
+                                href="/privacy"
+                                className="font-semibold text-[#006dfc] underline underline-offset-2"
+                            >
+                                Privacy Policy
+                            </a>
+                        </span>
+                    </label>
 
-                {error && (
-                    <p
-                        role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 font-poppins text-[13px] leading-relaxed text-rose-800 sm:text-sm"
+                    {error && (
+                        <p
+                            role="alert"
+                            className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 font-poppins text-[13px] leading-relaxed text-rose-800 sm:text-sm"
+                        >
+                            {error}
+                        </p>
+                    )}
+
+                    <button
+                        type="submit"
+                        className="mt-3 min-h-12 w-full rounded-lg bg-[#006dfc] px-4 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(8,117,249,0.3)] transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm"
                     >
-                        {error}
-                    </p>
-                )}
-
-                <button
-                    type="submit"
-                    className="min-h-12 w-full rounded-lg bg-[#006dfc] px-4 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(8,117,249,0.3)] transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm"
-                >
-                    Confirmation
-                </button>
+                        Continue to confirmation
+                    </button>
+                </div>
             </form>
 
             <CancellationPolicyModal

@@ -1,27 +1,20 @@
-import { useContext, useMemo } from 'react'
 import { Trash2, UserRound } from 'lucide-react'
 import { money } from '../../../lib/format'
 import { getReservationPrice } from '../../../lib/reservation'
 import { formatStayDateTime } from '../../../lib/stayDateTime'
-import { maskPhoneNumber } from '../../../lib/phoneNumber'
-import { AuthContext } from '../../../services/AuthContextValue'
+import type { SelectedAddOn } from '../../../services/types'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
-import PaymentMethodPicker from './PaymentMethodPicker'
-import type { GuestDetails } from './GuestDetailsStep'
 import { getPaxRange, type Stay } from './shared'
 
 type AssignedRoom = { room: RoomGuests; stay: Stay; index: number }
 
-type BookingDetailsPanelProps = {
+export type BookingDetailsPanelProps = {
     assignedRooms: AssignedRoom[]
     checkIn: string
     checkOut: string
     paidDays: number
-    total: number
-    guest: GuestDetails
-    onPaymentChange: (method: string) => void
+    addOns: SelectedAddOn[]
     onRemove: (stay: Stay) => void
-    onBackToRooms: () => void
 }
 
 const BookingDetailsPanel = ({
@@ -29,44 +22,50 @@ const BookingDetailsPanel = ({
     checkIn,
     checkOut,
     paidDays,
-    total,
-    guest,
-    onPaymentChange,
+    addOns,
     onRemove,
-    onBackToRooms,
 }: BookingDetailsPanelProps) => {
-    const auth = useContext(AuthContext)
-    const user = auth?.user ?? null
-    const savedNumbers = useMemo(() => user?.phone_numbers ?? [], [user])
-
-    const selectedSavedNumber =
-        guest.phoneChoice !== 'new'
-            ? savedNumbers.find((phone) => String(phone.id) === guest.phoneChoice)
-            : undefined
-    const linkedNumber =
-        selectedSavedNumber ??
-        savedNumbers.find((phone) => phone.is_primary) ??
-        savedNumbers[0]
-    const paymentDetail = linkedNumber
-        ? maskPhoneNumber(linkedNumber.phone_number)
-        : 'No mobile number linked'
+    const pricedRooms = assignedRooms.map(({ room, stay, index }) => ({
+        room,
+        stay,
+        index,
+        pricing: getReservationPrice(
+            stay,
+            checkIn,
+            paidDays,
+            room.adults + room.kids,
+        ),
+    }))
+    const guestCount = pricedRooms.reduce(
+        (sum, { room }) => sum + room.adults + room.kids,
+        0,
+    )
+    const additionalGuestCount = pricedRooms.reduce(
+        (sum, { pricing }) => sum + pricing.extraHeads,
+        0,
+    )
+    const roomsTotal = pricedRooms.reduce(
+        (sum, { pricing }) => sum + pricing.total,
+        0,
+    )
+    const addOnsTotal = addOns.reduce(
+        (sum, addOn) => sum + addOn.price * addOn.quantity,
+        0,
+    )
+    const total = roomsTotal + addOnsTotal
 
     return (
-        <aside className="min-w-0 self-start lg:sticky lg:top-5">
+        <aside className="min-w-0 self-start">
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] sm:p-5">
                 <h2 className="font-jakarta text-base font-bold tracking-[-0.01em] text-slate-950 sm:text-lg">
                     Booking Details
                 </h2>
 
                 <div className="mt-3 divide-y divide-gray-200">
-                    {assignedRooms.map(({ room, stay, index }) => {
+                    {pricedRooms.map(({ room, stay, index, pricing }) => {
                         const guests = room.adults + room.kids
-                        const pricing = getReservationPrice(
-                            stay,
-                            checkIn,
-                            paidDays,
-                            guests,
-                        )
+                        const roomRateTotal =
+                            pricing.total - pricing.additionalHeadTotal
 
                         return (
                             <div key={`${stay.id}-${index}`} className="py-3 first:pt-0">
@@ -75,11 +74,11 @@ const BookingDetailsPanel = ({
                                         <p className="break-words font-jakarta text-[13px] font-bold text-slate-950 sm:text-sm">
                                             {stay.title}
                                         </p>
-                                        <p className="mt-0.5 font-poppins text-[11px] text-slate-500">
-                                            Room {index + 1} ·{' '}
+                                        <p className="mt-0.5 font-jakarta text-xs leading-5 text-slate-600">
                                             {stay.category === 'exclusive'
                                                 ? 'Whole villa'
-                                                : 'Private room'}
+                                                : 'Private room'}{' '}
+                                            · {guests} guest{guests === 1 ? '' : 's'}
                                         </p>
                                     </div>
                                     <button
@@ -110,9 +109,7 @@ const BookingDetailsPanel = ({
 
                                         <div
                                             className="flex items-center justify-center gap-1.5 sm:order-2"
-                                            aria-label={`${getPaxRange(stay)} pax capacity, ${guests} guest${
-                                                guests === 1 ? '' : 's'
-                                            } selected`}
+                                            aria-label={`${getPaxRange(stay)} pax capacity`}
                                         >
                                             <strong className="font-jakarta text-xs font-bold tabular-nums text-slate-950">
                                                 {getPaxRange(stay)}
@@ -135,52 +132,96 @@ const BookingDetailsPanel = ({
                                                     minute: '2-digit',
                                                 })}
                                             </strong>
-                                            <strong className="mt-1 block font-jakarta text-sm font-bold tabular-nums text-[#006dfc]">
-                                                {money(pricing.total)}
-                                            </strong>
                                         </div>
                                     </div>
+                                    <dl className="mt-3 space-y-2 border-t border-slate-200 pt-3 font-jakarta text-xs leading-5 sm:text-[13px]">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="text-slate-600">
+                                                Room rate · {paidDays} paid day{paidDays === 1 ? '' : 's'}
+                                            </dt>
+                                            <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                                {money(roomRateTotal)}
+                                            </dd>
+                                        </div>
+                                        {pricing.extraHeads > 0 && (
+                                            <div className="flex items-start justify-between gap-3">
+                                                <dt className="text-slate-600">
+                                                    Additional guest fee · {pricing.extraHeads} guest{pricing.extraHeads === 1 ? '' : 's'}
+                                                </dt>
+                                                <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                                    {money(pricing.additionalHeadTotal)}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2">
+                                            <dt className="font-semibold text-slate-800">
+                                                Room subtotal
+                                            </dt>
+                                            <dd className="shrink-0 font-bold tabular-nums text-slate-950">
+                                                {money(pricing.total)}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                 </div>
                             </div>
                         )
                     })}
                 </div>
 
-                <div className="mt-2 flex items-end justify-between gap-3 border-t border-gray-200 pt-3" aria-live="polite">
-                    <span className="font-jakarta text-sm font-semibold text-slate-900">
-                        Total
-                    </span>
-                    <strong className="font-jakarta text-lg font-bold tabular-nums text-slate-950">
-                        {money(total)}
-                    </strong>
-                </div>
-
-                <div className="mt-3 rounded-lg border border-gray-200 p-3">
-                    <div className="flex items-center justify-between gap-3">
-                        <span className="font-jakarta text-sm font-bold text-slate-950">
-                            Price Summary
-                        </span>
-                        <strong className="font-jakarta text-base font-bold tabular-nums text-[#006dfc]">
-                            {money(total)}
-                        </strong>
-                    </div>
-                </div>
-
-                <div className="mt-4 border-t border-gray-200 pt-4">
-                    <PaymentMethodPicker
-                        value={guest.paymentMethod}
-                        onChange={onPaymentChange}
-                        paymentDetail={paymentDetail}
-                    />
-                </div>
-
-                <button
-                    type="button"
-                    onClick={onBackToRooms}
-                    className="mt-4 min-h-11 w-full rounded-lg border border-slate-200 bg-white font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-sm"
+                <section
+                    aria-labelledby="booking-price-breakdown-heading"
+                    className="mt-3 rounded-lg border border-blue-100 bg-blue-50/60 p-3"
+                    aria-live="polite"
                 >
-                    Back to rooms
-                </button>
+                    <h3
+                        id="booking-price-breakdown-heading"
+                        className="font-jakarta text-sm font-bold tracking-[-0.01em] text-slate-950"
+                    >
+                        Price breakdown
+                    </h3>
+                    <p className="mt-1 font-jakarta text-xs leading-5 text-slate-600">
+                        {guestCount} guest{guestCount === 1 ? '' : 's'} total
+                        {additionalGuestCount > 0
+                            ? ` · ${additionalGuestCount} additional guest${additionalGuestCount === 1 ? '' : 's'} charged`
+                            : ' · no additional guest fees'}
+                    </p>
+                    <dl className="mt-3 space-y-2 font-jakarta text-xs leading-5 sm:text-[13px]">
+                        <div className="flex items-center justify-between gap-3">
+                            <dt className="text-slate-600">
+                                Room charges ({pricedRooms.length})
+                            </dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">
+                                {money(roomsTotal)}
+                            </dd>
+                        </div>
+                        {addOns.length === 0 ? (
+                            <p className="text-slate-500">No activities added.</p>
+                        ) : (
+                            addOns.map((addOn) => (
+                                <div
+                                    key={addOn.activity_id}
+                                    className="flex items-start justify-between gap-3"
+                                >
+                                    <dt className="min-w-0 text-slate-600">
+                                        <span className="block font-medium text-slate-800">
+                                            {addOn.name}
+                                        </span>
+                                        {addOn.quantity} participant{addOn.quantity === 1 ? '' : 's'} × {money(addOn.price)}
+                                    </dt>
+                                    <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                        {money(addOn.price * addOn.quantity)}
+                                    </dd>
+                                </div>
+                            ))
+                        )}
+                        <div className="flex items-center justify-between gap-3 border-t border-blue-100 pt-3">
+                            <dt className="font-bold text-slate-950">Total</dt>
+                            <dd className="font-jakarta text-lg font-bold tabular-nums text-[#006dfc]">
+                                {money(total)}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
             </div>
         </aside>
     )

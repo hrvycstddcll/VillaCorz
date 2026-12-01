@@ -429,16 +429,25 @@ export type PublicPaymentBooking = {
     paid_days: number
     nights: number
     total: string
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+        additional_heads: number
+        additional_head_total: string
+        line_total: string
+    }>
+    add_ons: Array<{
+        name: string
+        unit_price: string
+        quantity: number
+        line_total: string
+    }>
     contact: {
         name: string
         email: string
         phone: string | null
     }
-    rooms: Array<{
-        name: string
-        adults: number
-        kids: number
-    }>
 }
 
 export type PaymentPublicStatus = PaymentStatus & {

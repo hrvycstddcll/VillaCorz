@@ -25,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
@@ -111,7 +112,12 @@ class BookingController extends Controller
             'contact_name' => ['required', 'string', 'max:120'],
             'contact_email' => ['required', 'email', 'max:254'],
             'contact_phone' => ['required', 'string', 'max:32', new PhoneNumberRule()],
-            'payment_method' => ['required', 'string', 'max:40'],
+            'payment_method' => [
+                'required',
+                'string',
+                'max:40',
+                Rule::in(config('payments.methods', [])),
+            ],
             'add_ons' => ['sometimes', 'array', 'max:20'],
             'add_ons.*.activity_id' => ['required', 'integer', 'exists:activities,id'],
             'add_ons.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],

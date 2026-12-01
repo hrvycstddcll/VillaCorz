@@ -33,9 +33,6 @@ return [
         'GCash',
         'Maya',
         'PayPal',
-        'BDO',
-        'Unionbank Internet Banking',
-        'BPI',
     ],
 
 ];

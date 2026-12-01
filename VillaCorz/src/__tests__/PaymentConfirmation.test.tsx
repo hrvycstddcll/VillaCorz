@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import PaymentSuccessView from '../assets/components/pages/PaymentSuccessView'
+import PaymentMethodPicker from '../assets/components/services/PaymentMethodPicker'
 import StateModal from '../assets/components/ui/ModalComponents/StateModal'
 
 const paymentProps = {
@@ -13,8 +14,21 @@ const paymentProps = {
     checkOut: '2026-11-25T04:00:00.000Z',
     paidDays: 2,
     nights: 2,
-    rooms: [{ name: 'Room 1', adults: 2, kids: 0 }],
-    total: 3500,
+    rooms: [{
+        name: 'Room 1',
+        adults: 2,
+        kids: 0,
+        additionalHeads: 1,
+        additionalHeadTotal: 100,
+        lineTotal: 2100,
+    }],
+    addOns: [{
+        name: 'Kayak',
+        unitPrice: 250,
+        quantity: 2,
+        lineTotal: 500,
+    }],
+    total: 2600,
     onConfirm: () => {},
     onRefresh: () => {},
 }
@@ -25,9 +39,26 @@ describe('payment confirmation UI', () => {
 
         expect(screen.getByText('Scan to confirm')).toBeInTheDocument()
         expect(screen.getByText('Open confirmation link')).toBeInTheDocument()
-        expect(screen.getByText(/2 paid days/)).toBeInTheDocument()
+        expect(screen.getByText('2 paid days · 1 room · 2 guests')).toBeInTheDocument()
         expect(screen.queryByRole('slider')).not.toBeInTheDocument()
         expect(screen.queryByText('Slide to confirm')).not.toBeInTheDocument()
+    })
+
+    it('shows itemized room, additional guest, and activity charges with the return action at the top', () => {
+        render(<PaymentSuccessView {...paymentProps} />)
+
+        expect(screen.getByRole('heading', { name: 'Price breakdown' })).toBeInTheDocument()
+        expect(screen.getByText(/2 guests total · 1 additional guest charged/)).toBeInTheDocument()
+        expect(screen.getByText(/Additional guest fee · 1 guest/)).toBeInTheDocument()
+        expect(screen.getByText(/2 participants ×/)).toBeInTheDocument()
+        expect(screen.getByText('Kayak')).toBeInTheDocument()
+        expect(screen.queryByRole('navigation', { name: 'Booking progress' })).not.toBeInTheDocument()
+
+        const backButton = screen.getByRole('button', { name: 'Back to booking' })
+        const statusHeading = screen.getByRole('heading', { name: 'Waiting for QR scan' })
+        expect(
+            Boolean(backButton.compareDocumentPosition(statusHeading) & Node.DOCUMENT_POSITION_FOLLOWING),
+        ).toBe(true)
     })
 
     it('falls back to nights when paid days are not provided', () => {
@@ -35,7 +66,7 @@ describe('payment confirmation UI', () => {
         delete (legacyProps as { paidDays?: number }).paidDays
         render(<PaymentSuccessView {...legacyProps} />)
 
-        expect(screen.getByText(/2 nights/)).toBeInTheDocument()
+        expect(screen.getByText('2 nights · 1 room · 2 guests')).toBeInTheDocument()
     })
 
     it('exposes the confirmation link as an external link', () => {
@@ -94,5 +125,21 @@ describe('payment confirmation UI', () => {
 
         expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
         expect(screen.getByText(label)).toBeInTheDocument()
+    })
+
+    it('only offers GCash, Maya, and PayPal', () => {
+        render(
+            <PaymentMethodPicker
+                value="GCash"
+                onChange={() => {}}
+                paymentDetail="No mobile number linked"
+            />,
+        )
+
+        expect(screen.getAllByRole('radio')).toHaveLength(3)
+        expect(screen.getByRole('radio', { name: 'GCash' })).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: 'Maya' })).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: 'PayPal' })).toBeInTheDocument()
+        expect(screen.queryByText('BDO')).not.toBeInTheDocument()
     })
 })

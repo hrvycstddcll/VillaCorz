@@ -21,3 +21,12 @@
 - **Graph insights:** Keep a concise, data-grounded overall summary directly beneath each chart by default. Hover and keyboard focus may update the chart tooltip, but must not replace the overall summary. Switch to a point-specific insight only after explicit selection; deselection restores the overview. Preserve the deterministic summary and label AI unavailability instead of leaving the panel blank.
 - **Insight panel:** Use the chart's slate surface, a subtle neutral border, 12px padding, and a restrained blue insight icon. Avoid competing with the chart or repeating selected metrics already shown nearby.
 - **Backtest metrics:** Pair SARIMAX and weekday-baseline MAE/WAPE within separate labeled groups; keep rolling-window count distinct. Stack groups on narrow screens and place them in three columns when space allows. Keep the chart legend separate from the metric summaries.
+
+## Booking flow
+
+- **Intent:** Let a guest choose dates, rooms, and one booking-wide guest count without repeating room selection or per-room guest controls.
+- **Navigation:** Keep the progress stepper in normal document flow. Keep the date/guest control section sticky 80px below the fixed site header; show date and guest editors only on Dates & Rooms and use sequential Back navigation later.
+- **Guest model:** Show Adults and Children 7+ as booking-wide counters. Every paid guest counts once; children under 7 stay free and require ID for age confirmation on arrival. Keep this policy note subdued.
+- **Capacity and pricing:** Compare the booking-wide paid guest total with combined included pax. Fill selected rooms in selection order; assign overflow to the selected room with the highest additional-head charge over the booked dates.
+- **Step surfaces:** Hide Booking Details on Dates & Rooms and Add-ons. Show it beside Payment Method on Guest Details. Place the privacy agreement with its validated continue action at the end of the form in normal document flow.
+- **Spacing and depth:** Use the existing 4px rhythm, compact controls, soft slate borders, and restrained shadows. Only the booking-control section (date/guest editors or step summary/actions) sticks while scrolling.

@@ -24,7 +24,6 @@ type ConfirmationStepProps = {
     submitting: boolean
     submitError: string
     onConfirm: () => void
-    onBack: () => void
 }
 
 const ConfirmationStep = ({
@@ -39,15 +38,17 @@ const ConfirmationStep = ({
     submitting,
     submitError,
     onConfirm,
-    onBack,
 }: ConfirmationStepProps) => {
     const addOnTotal = addOns.reduce(
         (total, item) => total + item.price * item.quantity,
         0,
     )
-    const guestCount = assignedRooms.reduce(
-        (total, { room }) => total + room.adults + room.kids,
-        0,
+    const guestCounts = assignedRooms.reduce(
+        (total, { room }) => ({
+            adults: total.adults + room.adults,
+            kids: total.kids + room.kids,
+        }),
+        { adults: 0, kids: 0 },
     )
 
     return (
@@ -91,8 +92,12 @@ const ConfirmationStep = ({
                             })}
                         </p>
                         <p className="mt-1 font-poppins text-[13px] text-slate-500 sm:text-sm">
-                            {formatPaidDays(paidDays)} · {guestCount} guest{guestCount === 1 ? '' : 's'} ·
-                            times in PHT
+                            {formatPaidDays(paidDays)} · {guestCounts.adults} adult
+                            {guestCounts.adults === 1 ? '' : 's'}
+                            {guestCounts.kids > 0
+                                ? ` · ${guestCounts.kids} children 7+`
+                                : ''}{' '}
+                            · times in PHT
                         </p>
                     </section>
 
@@ -104,7 +109,7 @@ const ConfirmationStep = ({
                             </h3>
                         </div>
                         <ul className="mt-3 divide-y divide-slate-100">
-                            {assignedRooms.map(({ room, stay, index }) => (
+                            {assignedRooms.map(({ stay, index }) => (
                                 <li key={`${stay.id}-${index}`} className="flex items-center gap-3 py-3 first:pt-0">
                                     <img
                                         src={stay.image || wholeVilla}
@@ -117,8 +122,9 @@ const ConfirmationStep = ({
                                             {stay.title}
                                         </p>
                                         <p className="mt-0.5 font-poppins text-[13px] text-slate-500">
-                                            Room {index + 1} · {room.adults + room.kids} guest
-                                            {room.adults + room.kids === 1 ? '' : 's'}
+                                            {stay.category === 'exclusive'
+                                                ? 'Whole villa'
+                                                : 'Private room'}
                                         </p>
                                     </div>
                                 </li>
@@ -246,13 +252,6 @@ const ConfirmationStep = ({
                     >
                         {submitting ? 'Creating your booking…' : 'Confirm booking'}
                         {!submitting && <CheckCircle2 className="size-4" aria-hidden="true" />}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onBack}
-                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-4 font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
-                    >
-                        Back to guest details
                     </button>
                 </aside>
             </div>

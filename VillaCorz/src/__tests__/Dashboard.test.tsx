@@ -231,6 +231,47 @@ describe('Dashboard', () => {
         } as Awaited<ReturnType<typeof getDashboardGraphInsight>>)
     })
 
+    it('keeps the refresh button and header layout stable while reloading', async () => {
+        const response =
+            getDashboardResponse as Awaited<ReturnType<typeof getDashboard>>
+        let resolveRefresh!: (
+            value: Awaited<ReturnType<typeof getDashboard>>,
+        ) => void
+        const pendingRefresh = new Promise<
+            Awaited<ReturnType<typeof getDashboard>>
+        >((resolve) => {
+            resolveRefresh = resolve
+        })
+
+        vi.mocked(getDashboard)
+            .mockResolvedValueOnce(response)
+            .mockReturnValueOnce(pendingRefresh)
+
+        const { container } = render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const refreshButton = await screen.findByRole('button', {
+            name: 'Refresh dashboard',
+        })
+        await screen.findByRole('heading', { name: 'Demand outlook' })
+        await waitFor(() => {
+            expect(container.querySelector('time')).toBeInTheDocument()
+        })
+
+        fireEvent.click(refreshButton)
+
+        expect(refreshButton).toBeDisabled()
+        expect(container.querySelector('time')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+        expect(refreshButton).toHaveClass('w-11', 'sm:w-32')
+
+        resolveRefresh(response)
+        await waitFor(() => expect(refreshButton).not.toBeDisabled())
+    })
+
     it('keeps the KPI strip to four primary metrics', async () => {
         render(
             <MemoryRouter>

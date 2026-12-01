@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\ReservationConfirmed;
+use App\Models\Activity;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
@@ -1173,6 +1174,75 @@ class BookingPaymentTest extends TestCase
 
         $this->getJson("/api/payments/{$payment->booking->reference}/public-status?access_token=bad-token")
             ->assertForbidden();
+    }
+
+    public function test_public_payment_status_includes_itemized_room_and_activity_charges(): void
+    {
+        $user = User::factory()->create();
+        $service = $this->makeRoomService([
+            'price' => 1000,
+            'weekend_price' => 1500,
+            'pax' => 2,
+            'additional_head_weekday_price' => 100,
+            'additional_head_weekend_price' => 200,
+        ]);
+        $activity = Activity::query()->create([
+            'name' => 'Kayak ride',
+            'price' => 300,
+            'is_active' => true,
+        ]);
+        $checkIn = StayTime::parseLocal(
+            now()->next('Monday')->toDateString(),
+            '10:00',
+        );
+
+        $this->actingAs($user)
+            ->postJson('/api/bookings', $this->bookingPayload($service, [
+                'check_in' => $checkIn->toIso8601String(),
+                'paid_days' => 2,
+                'rooms' => [
+                    [
+                        'service_id' => $service->id,
+                        'adults' => 3,
+                        'kids' => 0,
+                    ],
+                ],
+                'add_ons' => [
+                    ['activity_id' => $activity->id, 'quantity' => 2],
+                ],
+            ]), ['Idempotency-Key' => 'itemized-payment'])
+            ->assertCreated();
+
+        $booking = Booking::query()
+            ->where('idempotency_key', 'itemized-payment')
+            ->firstOrFail();
+        $payment = $booking->payment;
+        $token = \App\Support\PaymentAccessToken::make($payment->fresh('booking'));
+
+        $this->getJson(
+            "/api/payments/{$booking->reference}/public-status?access_token={$token}",
+        )
+            ->assertOk()
+            ->assertJsonPath('data.booking.rooms.0.additional_heads', 1)
+            ->assertJsonPath('data.booking.rooms.0.additional_head_total', '200.00')
+            ->assertJsonPath('data.booking.rooms.0.line_total', '2200.00')
+            ->assertJsonPath('data.booking.add_ons.0.name', 'Kayak ride')
+            ->assertJsonPath('data.booking.add_ons.0.quantity', 2)
+            ->assertJsonPath('data.booking.add_ons.0.unit_price', '300.00')
+            ->assertJsonPath('data.booking.add_ons.0.line_total', '600.00');
+    }
+
+    public function test_booking_rejects_payment_methods_that_are_no_longer_offered(): void
+    {
+        $user = User::factory()->create();
+        $service = $this->makeRoomService();
+
+        $this->actingAs($user)
+            ->postJson('/api/bookings', $this->bookingPayload($service, [
+                'payment_method' => 'BDO',
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('payment_method');
     }
 
     public function test_demo_payment_return_url_gets_access_token(): void

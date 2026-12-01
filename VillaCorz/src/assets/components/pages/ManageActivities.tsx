@@ -135,7 +135,7 @@ export const ActivityModal = ({
                             {isEditing ? 'Edit activity' : 'Add activity'}
                         </h2>
                         <p className="mt-1 font-poppins text-sm text-slate-500">
-                            Enable it to show up instantly in Step 3 for customers.
+                            Enable it to show up instantly in Step 2 for customers.
                         </p>
                     </div>
                     <button

@@ -133,7 +133,8 @@ class CustomerAssistantContextBuilder
                 ->all(),
             'policies' => [
                 'cancellation' => 'Direct cancellation is available only for pending-payment or confirmed bookings with at least 7 days before check-in. Within 7 days, confirmed bookings may submit an emergency cancellation request for review. Completed, cancelled, and expired stays cannot be cancelled.',
-                'payments' => 'Payment options shown in the booking flow are GCash, Maya, PayPal, BDO, Unionbank Internet Banking, and BPI.',
+                'payments' => 'Payment options shown in the booking flow are GCash, Maya, and PayPal.',
+                'children' => 'Children under 7 stay free and are not included in the paid guest count. Guests must bring ID to confirm age on arrival.',
                 'support' => 'Customers can contact the VillaCorz team through the Contact page for human assistance.',
                 'stay' => 'One paid day is a 22-hour occupancy window starting at the guest check-in clock time. Default check-in is '.self::defaultCheckInTime().' PHT and default checkout is '.self::defaultCheckOutTime().' PHT.',
             ],

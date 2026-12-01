@@ -903,15 +903,17 @@ const Dashboard = () => {
         [actionCenter],
     )
 
+    const formattedUpdatedAt = lastUpdatedAt?.toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+    })
+
     const statusMessage = loading
         ? 'Loading dashboard data.'
         : error
           ? error
-          : lastUpdatedAt
-            ? `Dashboard updated ${lastUpdatedAt.toLocaleTimeString([], {
-                  hour: 'numeric',
-                  minute: '2-digit',
-              })}.`
+          : formattedUpdatedAt
+            ? `Dashboard updated ${formattedUpdatedAt}.`
             : ''
 
     return (
@@ -958,7 +960,7 @@ const Dashboard = () => {
                                         }
                                         aria-label="Refresh dashboard"
                                         disabled={loading}
-                                        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
+                                        className={`inline-flex min-h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60 sm:w-32 ${focusRing}`}
                                     >
                                         <RefreshCw
                                             className={`size-4 ${loading ? 'animate-spin motion-reduce:animate-none' : ''}`}
@@ -969,21 +971,26 @@ const Dashboard = () => {
                                         </span>
                                     </button>
                                 </WarmTooltip>
-                                {lastUpdatedAt && !loading && (
-                                    <WarmTooltip
-                                        content="Last updated time."
-                                        side="bottom"
-                                        size="sm"
-                                    >
-                                        <span className="w-full text-right text-[11px] text-slate-500 sm:w-auto">
-                                            Updated{' '}
-                                            {lastUpdatedAt.toLocaleTimeString([], {
-                                                hour: 'numeric',
-                                                minute: '2-digit',
-                                            })}
-                                        </span>
-                                    </WarmTooltip>
-                                )}
+                                <WarmTooltip
+                                    content="Last updated time."
+                                    side="bottom"
+                                    size="sm"
+                                >
+                                    <span className="w-full min-h-4 whitespace-nowrap text-right text-[11px] leading-4 tabular-nums text-slate-500 sm:w-32">
+                                        {lastUpdatedAt && formattedUpdatedAt ? (
+                                            <time dateTime={lastUpdatedAt.toISOString()}>
+                                                Updated {formattedUpdatedAt}
+                                            </time>
+                                        ) : (
+                                            <span
+                                                aria-hidden="true"
+                                                className="invisible"
+                                            >
+                                                Updated 00:00 PM
+                                            </span>
+                                        )}
+                                    </span>
+                                </WarmTooltip>
                             </div>
                         }
                     />
