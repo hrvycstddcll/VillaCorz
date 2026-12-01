@@ -30,8 +30,10 @@ npm run dev   # http://localhost:5173
 ```
 
 ### Forecasting service
-The admin dashboard requires the Python SARIMAX forecasting service. Start it
-in a separate PowerShell terminal before opening the dashboard:
+The dashboard loads its core metrics without the Python SARIMAX service. Start
+the service in a separate PowerShell terminal to enable model forecasts and
+rolling-accuracy results; if it is unavailable, the dashboard uses its PHP
+fallback forecast.
 ```powershell
 cd VillaCorz\forecasting-service
 .\start.ps1
@@ -138,8 +140,9 @@ cd VillaCorz && npm run lint
 5. Keep `QUEUE_CONNECTION=database` or `redis` in production and run a queue worker for emails and scheduled reports.
 6. Deploy `VillaCorz/forecasting-service` with its `requirements.txt`, run it
    under a process manager, and set `FORECAST_SERVICE_URL` in the backend
-   environment to its private address. The admin dashboard requires this
-   SARIMAX service to be reachable.
+   environment to its private address for model forecasts and rolling
+   accuracy. Core dashboard metrics load independently, with a PHP fallback
+   forecast if the service is unavailable.
 
 ## Hosted deployment (Render + Vercel)
 

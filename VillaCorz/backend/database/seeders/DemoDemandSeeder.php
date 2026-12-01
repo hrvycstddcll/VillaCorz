@@ -39,8 +39,14 @@ class DemoDemandSeeder extends Seeder
             );
         }
 
-        $historyStart = Carbon::parse(self::HISTORY_START, StayTime::TIMEZONE)->startOfDay();
-        $historyEnd = now()->startOfDay()->subDay();
+        $historyStart = Carbon::parse(
+            (string) env('DEMO_DEMAND_HISTORY_START', self::HISTORY_START),
+            StayTime::TIMEZONE,
+        )->startOfDay();
+        $historyEnd = Carbon::parse(
+            (string) env('DEMO_DEMAND_HISTORY_END', now()->startOfDay()->subDay()->toDateString()),
+            StayTime::TIMEZONE,
+        )->startOfDay();
 
         if ($historyEnd->lt($historyStart)) {
             throw new RuntimeException('Demo demand seeding requires at least one complete history day.');

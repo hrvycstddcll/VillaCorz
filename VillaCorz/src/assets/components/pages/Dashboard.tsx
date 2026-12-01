@@ -25,6 +25,7 @@ import {
 } from '../../../lib/dashboardGraphInsights'
 import {
     getDashboard,
+    getDashboardForecast,
     type DashboardForecastOptions,
 } from '../../../services/dashboardService'
 import { adjustServicePrice } from '../../../services/serviceService'
@@ -477,6 +478,19 @@ const Dashboard = () => {
         key: string
         message: string
     } | null>(null)
+    const [forecastStatus, setForecastStatus] = useState<{
+        key: string
+        loading: boolean
+        accuracyLoading: boolean
+        failure: string
+        accuracyFailure: string
+    }>({
+        key: '',
+        loading: true,
+        accuracyLoading: true,
+        failure: '',
+        accuracyFailure: '',
+    })
     const [analysisView, setAnalysisView] = useState<AnalysisView>('accuracy')
     const [showAllBookings, setShowAllBookings] = useState(false)
     const [selectedPriceRecommendation, setSelectedPriceRecommendation] =
@@ -517,20 +531,135 @@ const Dashboard = () => {
 
     useEffect(() => {
         let active = true
+        const forecastController = new AbortController()
         const options: DashboardForecastOptions = {
             forecastPreset,
             backtestRange,
             includeHolidays,
             includeWeekends,
         }
-
-        getDashboard(range, options)
+        getDashboard(range, { ...options, includeForecast: false })
             .then(({ data: envelope }) => {
-                if (active) {
-                    setResult({ key: requestKey, data: envelope.data })
-                    setFailure(null)
-                    setLastUpdatedAt(new Date())
-                }
+                if (!active) return
+
+                setResult({ key: requestKey, data: envelope.data })
+                setFailure(null)
+                setLastUpdatedAt(new Date())
+                setForecastStatus({
+                    key: requestKey,
+                    loading: true,
+                    accuracyLoading: true,
+                    failure: '',
+                    accuracyFailure: '',
+                })
+
+                void getDashboardForecast(
+                    range,
+                    { ...options, backtestRange: 0 },
+                    forecastController.signal,
+                )
+                    .then(({ data: forecastEnvelope }) => {
+                        if (!active) return
+                        setResult((current) =>
+                            current?.key === requestKey
+                                ? {
+                                      key: requestKey,
+                                      data: {
+                                          ...current.data,
+                                          ...forecastEnvelope.data,
+                                      },
+                                  }
+                                : current,
+                        )
+                        setForecastStatus((current) =>
+                            current.key === requestKey
+                                ? { ...current, loading: false }
+                                : {
+                                      key: requestKey,
+                                      loading: false,
+                                      accuracyLoading: true,
+                                      failure: '',
+                                      accuracyFailure: '',
+                                  },
+                        )
+
+                        void getDashboardForecast(
+                            range,
+                            options,
+                            forecastController.signal,
+                        )
+                            .then(({ data: validatedForecast }) => {
+                                if (!active) return
+                                setResult((current) =>
+                                    current?.key === requestKey
+                                        ? {
+                                              key: requestKey,
+                                              data: {
+                                                  ...current.data,
+                                                  ...validatedForecast.data,
+                                              },
+                                          }
+                                        : current,
+                                )
+                                if (
+                                    validatedForecast.data.demand_forecast.model ===
+                                        'fallback' &&
+                                    !validatedForecast.data.demand_forecast.accuracy
+                                ) {
+                                    setForecastStatus((current) =>
+                                        current.key === requestKey
+                                            ? {
+                                                  ...current,
+                                                  accuracyFailure:
+                                                      'Rolling accuracy is unavailable; fallback projections are shown.',
+                                              }
+                                            : current,
+                                    )
+                                }
+                            })
+                            .catch((requestFailure) => {
+                                if (active && !forecastController.signal.aborted) {
+                                    setForecastStatus((current) =>
+                                        current.key === requestKey
+                                            ? {
+                                                  ...current,
+                                                  accuracyFailure:
+                                                      getApiErrorMessage(
+                                                          requestFailure,
+                                                          'Unable to load forecast accuracy.',
+                                                      ),
+                                              }
+                                            : current,
+                                    )
+                                }
+                            })
+                            .finally(() => {
+                                if (active) {
+                                    setForecastStatus((current) =>
+                                        current.key === requestKey
+                                            ? {
+                                                  ...current,
+                                                  accuracyLoading: false,
+                                              }
+                                            : current,
+                                    )
+                                }
+                            })
+                    })
+                    .catch((requestFailure) => {
+                        if (active && !forecastController.signal.aborted) {
+                            setForecastStatus({
+                                key: requestKey,
+                                loading: false,
+                                accuracyLoading: false,
+                                failure: getApiErrorMessage(
+                                    requestFailure,
+                                    'Unable to load forecast details.',
+                                ),
+                                accuracyFailure: '',
+                            })
+                        }
+                    })
             })
             .catch((requestFailure) => {
                 if (active) {
@@ -541,11 +670,19 @@ const Dashboard = () => {
                             'Unable to load dashboard data.',
                         ),
                     })
+                    setForecastStatus({
+                        key: requestKey,
+                        loading: false,
+                        accuracyLoading: false,
+                        failure: '',
+                        accuracyFailure: '',
+                    })
                 }
             })
 
         return () => {
             active = false
+            forecastController.abort()
         }
     }, [
         range,
@@ -560,6 +697,14 @@ const Dashboard = () => {
     const data = result?.key === requestKey ? result.data : null
     const loading = data === null && failure?.key !== requestKey
     const error = failure?.key === requestKey ? failure.message : ''
+    const currentForecastStatus =
+        forecastStatus.key === requestKey ? forecastStatus : null
+    const forecastLoading = currentForecastStatus?.loading ?? true
+    const forecastFailure = currentForecastStatus?.failure ?? ''
+    const accuracyLoading = currentForecastStatus?.accuracyLoading ?? true
+    const accuracyFailure = currentForecastStatus?.accuracyFailure ?? ''
+    const forecastPending = loading || forecastLoading
+    const accuracyPending = loading || accuracyLoading
     const bookings = useMemo(() => data?.recent_bookings ?? [], [data])
     const funnelSteps = data?.funnel.steps ?? []
     const demandForecast = data?.demand_forecast
@@ -783,6 +928,7 @@ const Dashboard = () => {
         [data, metrics, comparison, reportHref],
     )
     const isAccuracy = analysisView === 'accuracy'
+    const analysisPending = isAccuracy ? accuracyPending : forecastPending
     const analysisChartPoints = isAccuracy
         ? accuracyChartPoints
         : useMonthlyRollup
@@ -1737,11 +1883,27 @@ const Dashboard = () => {
                                     )}
                                 </div>
 
-                                {loading ? (
+                                {analysisPending && isAccuracy && !forecastPending ? (
+                                    <p
+                                        role="status"
+                                        className="flex min-h-48 items-center justify-center py-16 text-center text-sm text-slate-500"
+                                    >
+                                        Forecast is ready. Rolling accuracy validation is still running.
+                                    </p>
+                                ) : analysisPending ? (
                                     <AnalysisChartSkeleton />
                                 ) : error ? (
                                     <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
                                         <p className="text-sm text-slate-600">{isAccuracy ? 'Model accuracy unavailable.' : 'Occupancy forecast unavailable.'}</p>
+                                        <button type="button" onClick={() => setRefreshToken((token) => token + 1)} className={`inline-flex min-h-11 items-center justify-center rounded-lg border border-[rgba(0,0,0,0.12)] px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}>Retry</button>
+                                    </div>
+                                ) : (forecastFailure || accuracyFailure) &&
+                                  isAccuracy &&
+                                  !demandForecast?.accuracy ? (
+                                    <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                                        <p role="status" className="text-sm text-slate-600">
+                                            {accuracyFailure || 'Model accuracy is unavailable; the fallback forecast remains available.'}
+                                        </p>
                                         <button type="button" onClick={() => setRefreshToken((token) => token + 1)} className={`inline-flex min-h-11 items-center justify-center rounded-lg border border-[rgba(0,0,0,0.12)] px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}>Retry</button>
                                     </div>
                                 ) : isAccuracy && accuracyChartPoints.length === 0 ? (
@@ -1768,14 +1930,14 @@ const Dashboard = () => {
                                         />
                                     </div>
                                 )}
-                                {!loading && !error && demandForecast && (
+                                {!forecastPending && !error && demandForecast && (
                                     <p className="mt-2 text-center text-[11px] text-slate-500">
                                         {selectedAnalysisIndex === null
                                             ? 'Select a point for a point-specific Ollama explanation.'
                                             : 'Select the point again or click the chart background to return to the overall summary.'}
                                     </p>
                                 )}
-                                {!loading && !error && demandForecast && (
+                                {!forecastPending && !error && demandForecast && (
                                     <DashboardGraphInsight
                                         insight={analysisGraphInsight.insight}
                                         status={analysisGraphInsight.status}
@@ -1798,7 +1960,19 @@ const Dashboard = () => {
                                         : `${demandForecast?.forecast.length ?? 0} days`}
                                 </span>
                             </div>
-                            {loading ? (
+                            {forecastFailure && !loading && (
+                                <p role="status" className="mt-3 text-xs text-amber-700">
+                                    Full forecast unavailable; showing fallback results. {forecastFailure}
+                                    <button
+                                        type="button"
+                                        onClick={() => setRefreshToken((token) => token + 1)}
+                                        className="ml-2 min-h-11 font-semibold underline underline-offset-2"
+                                    >
+                                        Retry
+                                    </button>
+                                </p>
+                            )}
+                            {forecastPending ? (
                                 <ForecastSummarySkeleton />
                             ) : error ? (
                                 <div className="flex flex-wrap items-center gap-3 py-8">
@@ -1870,7 +2044,7 @@ const Dashboard = () => {
                             {recommendations.length} offers
                         </span>
                     </div>
-                    {loading ? (
+                    {forecastPending ? (
                         <RecommendationsSkeleton />
                     ) : error ? (
                         <div className="flex flex-wrap items-center gap-3 py-8">

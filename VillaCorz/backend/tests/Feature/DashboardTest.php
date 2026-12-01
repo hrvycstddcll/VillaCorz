@@ -145,9 +145,11 @@ class DashboardTest extends TestCase
     public function test_guests_and_customers_cannot_read_the_dashboard(): void
     {
         $this->getJson('/api/dashboard')->assertUnauthorized();
+        $this->getJson('/api/dashboard/forecast')->assertUnauthorized();
 
         $customer = $this->makeUser('customer');
         $this->actingAs($customer)->getJson('/api/dashboard')->assertForbidden();
+        $this->actingAs($customer)->getJson('/api/dashboard/forecast')->assertForbidden();
     }
 
     public function test_admin_gets_dashboard_summary_with_expected_shape(): void
@@ -178,6 +180,39 @@ class DashboardTest extends TestCase
         $this->assertArrayHasKey('occupancy', $data['operational']);
         $this->assertCount(7, $data['revenue_by_weekday']);
         $this->assertSame('sarimax', $data['demand_forecast']['model']);
+    }
+
+    public function test_dashboard_summary_can_skip_python_forecasting_for_fast_initial_render(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        Http::fake();
+        $admin = $this->makeUser('admin');
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/dashboard?include_forecast=false')
+            ->assertOk()
+            ->assertJsonPath('data.demand_forecast.model', 'fallback');
+
+        $this->assertNotEmpty($response->json('data.demand_forecast.forecast'));
+        Http::assertNothingSent();
+    }
+
+    public function test_admin_can_load_dashboard_forecast_separately(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        $this->fakeSarimaxForecast();
+        $admin = $this->makeUser('admin');
+        $this->makeService();
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/dashboard/forecast?forecast_preset=30&backtest_range=0')
+            ->assertOk()
+            ->assertJsonPath('data.demand_forecast.model', 'sarimax');
+
+        $this->assertCount(1, $response->json('data.room_recommendations'));
+        Http::assertSent(fn ($request) => $request->data()['backtest_days'] === 0);
     }
 
     public function test_dashboard_reflects_a_paid_booking_in_the_range(): void

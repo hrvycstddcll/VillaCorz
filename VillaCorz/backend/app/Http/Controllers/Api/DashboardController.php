@@ -28,7 +28,7 @@ class DashboardController extends Controller
 {
     private const ALLOWED_FORECAST_PRESETS = ['14', '30', '60', '90', '180', '365', '730'];
 
-    private const ALLOWED_BACKTEST_RANGES = [7, 14, 30, 60, 90];
+    private const ALLOWED_BACKTEST_RANGES = [0, 7, 14, 30, 60, 90];
 
     private const ROOM_RECOMMENDATION_HORIZON_DAYS = 60;
 
@@ -50,18 +50,8 @@ class DashboardController extends Controller
         $startDate = $window['start_date'];
         $endDate = $window['end_date'];
 
-        $forecastPreset = (string) $request->input('forecast_preset', '30');
-        if (! in_array($forecastPreset, self::ALLOWED_FORECAST_PRESETS, true)) {
-            $forecastPreset = '30';
-        }
-
-        $backtestRange = (int) $request->integer('backtest_range', 14);
-        if (! in_array($backtestRange, self::ALLOWED_BACKTEST_RANGES, true)) {
-            $backtestRange = 14;
-        }
-
-        $includeHolidays = $request->boolean('include_holidays', true);
-        $includeWeekends = $request->boolean('include_weekends', true);
+        $forecastOptions = $this->resolveForecastOptions($request);
+        $forecastPreset = $forecastOptions['preset'];
 
         // --- Current window metrics ---
         $revenue = (float) Payment::query()
@@ -184,9 +174,10 @@ class DashboardController extends Controller
         $demandForecast = $this->buildDemandForecast(
             $services,
             $forecastPreset,
-            $backtestRange,
-            $includeHolidays,
-            $includeWeekends,
+            $forecastOptions['backtest_range'],
+            $forecastOptions['include_holidays'],
+            $forecastOptions['include_weekends'],
+            $forecastOptions['include_python_forecast'],
         );
 
         $actionCenter = [
@@ -436,6 +427,44 @@ class DashboardController extends Controller
         ]);
     }
 
+    public function forecast(Request $request): JsonResponse
+    {
+        $window = DashboardRange::window($request->input('range'));
+        $start = Carbon::instance($window['start']);
+        $end = Carbon::instance($window['end']);
+        $forecastOptions = $this->resolveForecastOptions($request);
+
+        $offerMetricsQuery = app(OfferMetricsQuery::class);
+        $services = $offerMetricsQuery->services();
+        $offerMetrics = $offerMetricsQuery->metricsFor(
+            $services,
+            $window['days'],
+            $start,
+            $end,
+        );
+        $demandForecast = $this->buildDemandForecast(
+            $services,
+            $forecastOptions['preset'],
+            $forecastOptions['backtest_range'],
+            $forecastOptions['include_holidays'],
+            $forecastOptions['include_weekends'],
+            true,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'demand_forecast' => $demandForecast,
+                'room_recommendations' => $this->buildRoomRecommendations(
+                    $services,
+                    $offerMetrics,
+                    $demandForecast,
+                    $forecastOptions['preset'],
+                ),
+            ],
+        ]);
+    }
+
     public function trackPageView(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -455,6 +484,36 @@ class DashboardController extends Controller
     }
 
     /**
+     * @return array{
+     *     preset: string,
+     *     backtest_range: int,
+     *     include_holidays: bool,
+     *     include_weekends: bool,
+     *     include_python_forecast: bool
+     * }
+     */
+    private function resolveForecastOptions(Request $request): array
+    {
+        $preset = (string) $request->input('forecast_preset', '30');
+        if (! in_array($preset, self::ALLOWED_FORECAST_PRESETS, true)) {
+            $preset = '30';
+        }
+
+        $backtestRange = (int) $request->integer('backtest_range', 14);
+        if (! in_array($backtestRange, self::ALLOWED_BACKTEST_RANGES, true)) {
+            $backtestRange = 14;
+        }
+
+        return [
+            'preset' => $preset,
+            'backtest_range' => $backtestRange,
+            'include_holidays' => $request->boolean('include_holidays', true),
+            'include_weekends' => $request->boolean('include_weekends', true),
+            'include_python_forecast' => $request->boolean('include_forecast', true),
+        ];
+    }
+
+    /**
      * Forecast daily paid room-stay demand; active services are the capacity proxy.
      */
     private function buildDemandForecast(
@@ -463,6 +522,7 @@ class DashboardController extends Controller
         int $backtestRange,
         bool $includeHolidays,
         bool $includeWeekends,
+        bool $includePythonForecast,
     ): array {
         $historyStart = Carbon::parse(self::FORECAST_HISTORY_START, StayTime::TIMEZONE)
             ->startOfDay();
@@ -480,20 +540,32 @@ class DashboardController extends Controller
         $presetDays = max(1, (int) $forecastPreset);
         $forecastEnd = $forecastStart->copy()->addDays($presetDays - 1);
 
-        try {
-            $pythonForecast = $this->requestPythonForecast(
-                $history,
-                $holidays,
-                $activeServiceCount,
-                $presetDays,
-                $forecastAsOfDate,
-                $backtestRange,
-                $includeHolidays,
-                $includeWeekends,
-            );
-        } catch (Throwable $exception) {
-            report($exception);
+        if ($includePythonForecast) {
+            try {
+                $pythonForecast = $this->requestPythonForecast(
+                    $history,
+                    $holidays,
+                    $activeServiceCount,
+                    $presetDays,
+                    $forecastAsOfDate,
+                    $backtestRange,
+                    $includeHolidays,
+                    $includeWeekends,
+                );
+            } catch (Throwable $exception) {
+                report($exception);
 
+                $pythonForecast = $this->buildFallbackForecast(
+                    $history,
+                    $holidays,
+                    $activeServiceCount,
+                    $presetDays,
+                    $forecastAsOfDate,
+                    $includeHolidays,
+                    $includeWeekends,
+                );
+            }
+        } else {
             $pythonForecast = $this->buildFallbackForecast(
                 $history,
                 $holidays,

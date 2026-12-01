@@ -323,7 +323,7 @@ const Offers = () => {
             const [serviceResponse, dashboardResponse, amenityResponse] =
                 await Promise.all([
                     getServices(),
-                    getDashboard('month'),
+                    getDashboard('month', { includeForecast: false }),
                     getAmenities().catch(() => null),
                 ])
             const nextServices = serviceResponse.data.data ?? []

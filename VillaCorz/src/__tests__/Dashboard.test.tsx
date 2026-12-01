@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../assets/components/pages/Dashboard'
 import {
     getDashboard,
+    getDashboardForecast,
     getDashboardGraphInsight,
 } from '../services/dashboardService'
 import { adjustServicePrice } from '../services/serviceService'
@@ -10,6 +11,7 @@ import type { DashboardSummary } from '../services/types'
 
 vi.mock('../services/dashboardService', () => ({
     getDashboard: vi.fn(),
+    getDashboardForecast: vi.fn(),
     getDashboardGraphInsight: vi.fn(),
 }))
 vi.mock('../services/serviceService', () => ({
@@ -217,11 +219,39 @@ const getDashboardResponse = {
     },
 }
 
+const getDashboardForecastResponse = {
+    data: {
+        success: true,
+        data: {
+            demand_forecast: summary.demand_forecast,
+            room_recommendations: summary.room_recommendations,
+        },
+    },
+}
+
+const modelOnlyForecastResponse = {
+    data: {
+        success: true,
+        data: {
+            ...getDashboardForecastResponse.data.data,
+            demand_forecast: {
+                ...summary.demand_forecast,
+                accuracy: null,
+            },
+        },
+    },
+}
+
 describe('Dashboard', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         vi.mocked(getDashboard).mockResolvedValue(
             getDashboardResponse as Awaited<ReturnType<typeof getDashboard>>,
+        )
+        vi.mocked(getDashboardForecast).mockResolvedValue(
+            getDashboardForecastResponse as Awaited<
+                ReturnType<typeof getDashboardForecast>
+            >,
         )
         vi.mocked(getDashboardGraphInsight).mockResolvedValue({
             data: {
@@ -229,6 +259,58 @@ describe('Dashboard', () => {
                 data: { insight: 'Selected point insight.' },
             },
         } as Awaited<ReturnType<typeof getDashboardGraphInsight>>)
+    })
+
+    it('renders dashboard metrics while the detailed forecast is pending', async () => {
+        vi.mocked(getDashboardForecast).mockReturnValue(
+            new Promise<Awaited<ReturnType<typeof getDashboardForecast>>>(
+                () => {},
+            ),
+        )
+
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('group', {
+                name: 'Daily revenue for this month',
+            }),
+        ).toBeInTheDocument()
+        expect(getDashboard).toHaveBeenCalledWith(
+            'month',
+            expect.objectContaining({ includeForecast: false }),
+        )
+    })
+
+    it('shows forecast summaries while rolling accuracy is still running', async () => {
+        vi.mocked(getDashboardForecast)
+            .mockResolvedValueOnce(
+                modelOnlyForecastResponse as Awaited<
+                    ReturnType<typeof getDashboardForecast>
+                >,
+            )
+            .mockReturnValueOnce(
+                new Promise<Awaited<ReturnType<typeof getDashboardForecast>>>(
+                    () => {},
+                ),
+            )
+
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        expect(await screen.findByText('Average occupancy')).toBeInTheDocument()
+        expect(
+            await screen.findByText(
+                'Forecast is ready. Rolling accuracy validation is still running.',
+            ),
+        ).toBeInTheDocument()
+        expect(getDashboardForecast).toHaveBeenCalledTimes(2)
     })
 
     it('keeps the refresh button and header layout stable while reloading', async () => {
@@ -506,6 +588,19 @@ describe('Dashboard', () => {
                 },
             },
         } as Awaited<ReturnType<typeof getDashboard>>)
+        vi.mocked(getDashboardForecast).mockResolvedValue({
+            ...getDashboardForecastResponse,
+            data: {
+                ...getDashboardForecastResponse.data,
+                data: {
+                    ...getDashboardForecastResponse.data.data,
+                    demand_forecast: {
+                        ...summary.demand_forecast,
+                        model: 'weekday_seasonal_naive',
+                    },
+                },
+            },
+        } as Awaited<ReturnType<typeof getDashboardForecast>>)
 
         render(
             <MemoryRouter>

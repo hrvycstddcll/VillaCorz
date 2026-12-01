@@ -7,21 +7,23 @@ import type {
     DashboardRange,
     DashboardGraphInsightRequest,
     DashboardGraphInsightResponse,
+    DashboardForecastResult,
     DashboardSummary,
 } from './types'
 
 export type DashboardForecastOptions = {
     forecastPreset?: '14' | '30' | '60' | '90' | '180' | '365' | '730'
-    backtestRange?: 7 | 14 | 30 | 60 | 90
+    backtestRange?: 0 | 7 | 14 | 30 | 60 | 90
     includeHolidays?: boolean
     includeWeekends?: boolean
+    includeForecast?: boolean
 }
 
-export const getDashboard = (
+const dashboardForecastParams = (
     range: DashboardRange = 'month',
     options: DashboardForecastOptions = {},
-) => {
-    const params = new URLSearchParams({
+) =>
+    new URLSearchParams({
         range: String(range),
         forecast_preset: String(options.forecastPreset ?? '30'),
         backtest_range: String(options.backtestRange ?? 14),
@@ -29,8 +31,25 @@ export const getDashboard = (
         include_weekends: String(options.includeWeekends ?? true),
     })
 
+export const getDashboard = (
+    range: DashboardRange = 'month',
+    options: DashboardForecastOptions = {},
+) => {
+    const params = dashboardForecastParams(range, options)
+    params.set('include_forecast', String(options.includeForecast ?? true))
+
     return api.get<ApiEnvelope<DashboardSummary>>(`/dashboard?${params.toString()}`)
 }
+
+export const getDashboardForecast = (
+    range: DashboardRange = 'month',
+    options: DashboardForecastOptions = {},
+    signal?: AbortSignal,
+) =>
+    api.get<ApiEnvelope<DashboardForecastResult>>(
+        `/dashboard/forecast?${dashboardForecastParams(range, options).toString()}`,
+        { signal },
+    )
 
 export const getDashboardGraphInsight = (
     payload: DashboardGraphInsightRequest,

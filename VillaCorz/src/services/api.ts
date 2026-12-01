@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { InternalAxiosRequestConfig } from "axios";
 
 const configuredOrigin = import.meta.env.VITE_API_URL?.trim()
 
@@ -129,8 +130,27 @@ api.interceptors.request.use((config) => {
     return config
 })
 
-const handleUnauthorized = () => {
+const headerValue = (value: unknown): string | null => {
+    if (typeof value === 'string') return value
+    if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+    return null
+}
+
+const requestToken = (config?: InternalAxiosRequestConfig): string | null => {
+    const headers = config?.headers
+    const authorization = headerValue(headers?.get?.('Authorization'))
+    const fallback = headerValue(headers?.get?.(TOKEN_FALLBACK_HEADER))
+
+    const bearer = authorization?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
+    const fallbackToken = fallback?.replace(/^bearer\s+/i, '').trim()
+
+    return bearer || fallbackToken || null
+}
+
+const handleUnauthorized = (config?: InternalAxiosRequestConfig) => {
     if (typeof window === 'undefined') return
+
+    if (requestToken(config) !== getAuthToken()) return
 
     clearAuthState()
     window.dispatchEvent(new CustomEvent('villacorz:unauthorized'))
@@ -143,9 +163,9 @@ api.interceptors.response.use(
         if (body && typeof body === 'object' && body.success === false) {
             const message = typeof body.message === 'string' ? body.message : 'Request failed.'
 
-            if (message === 'Unauthenticated.') {
-                handleUnauthorized()
-            }
+                    if (message === 'Unauthenticated.') {
+                        handleUnauthorized(response.config)
+                    }
 
             return Promise.reject(
                 new axios.AxiosError(
@@ -162,7 +182,7 @@ api.interceptors.response.use(
     },
     (error) => {
         if (error.response?.status === 401) {
-            handleUnauthorized()
+            handleUnauthorized(error.response?.config ?? error.config)
         }
 
         return Promise.reject(error)

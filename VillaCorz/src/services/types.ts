@@ -386,6 +386,12 @@ export type DashboardSummary = {
         reasons: string[]
     }>
 }
+
+export type DashboardForecastResult = Pick<
+    DashboardSummary,
+    'demand_forecast' | 'room_recommendations'
+>
+
 export type CreateBookingInput = {
     check_in: string
     paid_days: number
