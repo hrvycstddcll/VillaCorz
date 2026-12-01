@@ -177,7 +177,9 @@ export default function Services({
             : 1
     const [requestedStep, setRequestedStep] = useState(initialStep)
     const [activities, setActivities] = useState<Activity[]>([])
-    const [activitiesLoading, setActivitiesLoading] = useState(false)
+    const [activitiesLoading, setActivitiesLoading] = useState(
+        !bookingOnly && !reservationOnly,
+    )
     const [activitiesError, setActivitiesError] = useState('')
     const [selectedAddOns, setSelectedAddOns] = useState<SelectedAddOn[]>(
         () => routeState?.addOns ?? [],
@@ -234,13 +236,11 @@ export default function Services({
         if (bookingOnly || reservationOnly) return
 
         let active = true
-        setActivitiesLoading(true)
-        setActivitiesError('')
-
         getActivities()
             .then((response) => {
                 if (!active) return
                 setActivities(response.data.data ?? [])
+                setActivitiesError('')
             })
             .catch(() => {
                 if (!active) return

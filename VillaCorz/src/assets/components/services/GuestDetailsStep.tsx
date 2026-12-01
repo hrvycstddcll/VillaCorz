@@ -25,6 +25,7 @@ export type GuestDetails = {
     privacyAccepted: boolean
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const emptyGuestDetails = (): GuestDetails => ({
     firstName: '',
     lastName: '',

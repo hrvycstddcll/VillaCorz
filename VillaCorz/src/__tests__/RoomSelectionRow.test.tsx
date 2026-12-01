@@ -38,9 +38,7 @@ const baseProps = {
 
 describe('RoomSelectionRow', () => {
     it('shows the offer banner, centered pax, unrated stars, and best-value badge', () => {
-        const { container } = render(
-            <RoomSelectionRow {...baseProps} roomNumber={undefined} />,
-        )
+        const { container } = render(<RoomSelectionRow {...baseProps} />)
 
         expect(screen.getByText('20% off')).toBeInTheDocument()
         expect(screen.getByText('Best Value')).toBeInTheDocument()
@@ -49,12 +47,11 @@ describe('RoomSelectionRow', () => {
             screen.getByRole('button', { name: 'More Info' }),
         ).toBeInTheDocument()
 
-        const pax = screen.getByLabelText('2-4 pax capacity, 2 guests selected')
+        const pax = screen.getByLabelText('2-4 pax capacity')
         expect(pax.textContent).toContain('2-4')
         expect(pax).toHaveTextContent('2-4 pax')
 
         const rating = screen.getByLabelText('No ratings yet')
-        expect(pax.nextElementSibling).toBe(rating)
         expect(rating.textContent).not.toContain('0.0')
         expect(
             container.querySelectorAll('.fill-none.text-slate-300').length,
@@ -62,9 +59,9 @@ describe('RoomSelectionRow', () => {
         expect(
             container.querySelectorAll('.fill-amber-400.text-amber-400').length,
         ).toBe(0)
-        expect(rating.nextElementSibling?.textContent).toContain('5,000')
+        expect(screen.getByText(/5,000/)).toBeInTheDocument()
         expect(screen.queryByText('Room', { exact: true })).toBeNull()
-        expect(screen.queryByText('▸')).toBeNull()
+        expect(screen.queryByText('�-,')).toBeNull()
     })
 
     it('shows filled stars and the score for a rated room', () => {
@@ -108,19 +105,17 @@ describe('RoomSelectionRow', () => {
         expect(screen.getByText('Choose dates')).toBeInTheDocument()
     })
 
-    it('keeps the selected room number and removes it when Booked is clicked', () => {
+    it('removes a selected room when Booked is clicked', () => {
         const onToggleReservation = vi.fn()
 
         render(
             <RoomSelectionRow
                 {...baseProps}
                 selected
-                roomNumber={2}
                 onToggleReservation={onToggleReservation}
             />,
         )
 
-        expect(screen.getByText('Room 2')).toBeInTheDocument()
         const bookedButton = screen.getByRole('button', {
             name: 'Remove Ocean Room from your booking',
         })

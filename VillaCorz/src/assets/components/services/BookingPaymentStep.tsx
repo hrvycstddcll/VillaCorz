@@ -18,7 +18,20 @@ type PaymentViewModel = {
     checkOut: string
     paidDays?: number
     nights?: number
-    rooms: Array<{ name: string; adults: number; kids: number }>
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+        additionalHeads: number
+        additionalHeadTotal: number
+        lineTotal: number
+    }>
+    addOns: Array<{
+        name: string
+        unitPrice: number
+        quantity: number
+        lineTotal: number
+    }>
     total: number
     canCancel: boolean
 }
@@ -49,6 +62,15 @@ const bookingToView = (booking: Booking): PaymentViewModel | null => {
             name: room.name,
             adults: room.adults,
             kids: room.kids,
+            additionalHeads: room.additional_heads,
+            additionalHeadTotal: Number(room.additional_head_total),
+            lineTotal: Number(room.line_total),
+        })),
+        addOns: (booking.add_ons ?? []).map((addOn) => ({
+            name: addOn.name,
+            unitPrice: Number(addOn.unit_price),
+            quantity: addOn.quantity,
+            lineTotal: Number(addOn.line_total),
         })),
         total: Number(booking.total),
         canCancel: payment.status === 'pending' && !payment.is_expired,
@@ -249,8 +271,6 @@ export default function BookingPaymentStep({
     } else {
         content = (
             <PaymentSuccessView
-                embedded
-                hideDetails
                 status={view.status}
                 guestName={view.guestName}
                 email={view.email}
@@ -263,6 +283,7 @@ export default function BookingPaymentStep({
                 paidDays={view.paidDays}
                 nights={view.nights}
                 rooms={view.rooms}
+                addOns={view.addOns}
                 total={view.total}
                 error={error}
                 onConfirm={onDone}

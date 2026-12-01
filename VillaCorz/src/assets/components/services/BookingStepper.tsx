@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const BOOKING_STEPS = [
     { id: 1, label: 'Dates & Rooms', short: 'Stay' },
     { id: 2, label: 'Add-ons & Activities', short: 'Add-ons' },
