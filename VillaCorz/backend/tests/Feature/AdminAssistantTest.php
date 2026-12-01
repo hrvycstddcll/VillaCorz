@@ -199,6 +199,107 @@ class AdminAssistantTest extends TestCase
         });
     }
 
+    public function test_admin_graph_insights_use_local_ollama_when_groq_is_configured(): void
+    {
+        config()->set('assistant.enabled', true);
+        config()->set('assistant.provider', 'groq');
+        $admin = $this->makeUser('admin');
+        $this->fakeChat();
+
+        $this->actingAs($admin)
+            ->postJson('/api/dashboard/graph-insight', [
+                'chart' => 'revenue',
+                'period' => '2026-11-17',
+                'grain' => 'day',
+                'values' => [
+                    'revenue' => 7500,
+                    'bookings' => 3,
+                    'visits' => 25,
+                ],
+                'previous' => [
+                    'period' => '2026-11-16',
+                    'values' => [
+                        'revenue' => 5000,
+                        'bookings' => 2,
+                        'visits' => 20,
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.insight', "Revenue rose in the selected window.\nVerify figures in Reports before acting.");
+
+        Http::assertSent(function (HttpRequest $request): bool {
+            $data = $request->data();
+            $messages = $data['messages'] ?? [];
+
+            return str_ends_with($request->url(), '/api/chat')
+                && ($data['model'] ?? null) === config('assistant.model')
+                && ($messages[0]['role'] ?? null) === 'system'
+                && ($messages[1]['role'] ?? null) === 'user'
+                && str_contains((string) ($messages[1]['content'] ?? ''), '"chart":"revenue"');
+        });
+    }
+
+    public function test_graph_insights_are_admin_only_and_validate_chart_specific_data(): void
+    {
+        config()->set('assistant.enabled', true);
+        $customer = $this->makeUser('customer');
+
+        $this->postJson('/api/dashboard/graph-insight', [])
+            ->assertUnauthorized();
+
+        $this->actingAs($customer)
+            ->postJson('/api/dashboard/graph-insight', [])
+            ->assertForbidden();
+
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)
+            ->postJson('/api/dashboard/graph-insight', [
+                'chart' => 'occupancy',
+                'period' => '2026-11-17',
+                'grain' => 'day',
+                'values' => [
+                    'occupancy' => 70,
+                    'paid_stay_days' => 2,
+                    'sarimax' => 3,
+                ],
+            ])
+            ->assertUnprocessable();
+
+        Http::assertNothingSent();
+    }
+
+    public function test_graph_insights_report_disabled_and_unavailable_local_ollama(): void
+    {
+        $admin = $this->makeUser('admin');
+        $payload = [
+            'chart' => 'backtest',
+            'period' => '2026-11-17',
+            'grain' => 'day',
+            'values' => [
+                'actual' => 4,
+                'sarimax' => 5,
+                'baseline' => 3,
+            ],
+        ];
+
+        config()->set('assistant.enabled', false);
+        $this->actingAs($admin)
+            ->postJson('/api/dashboard/graph-insight', $payload)
+            ->assertStatus(503);
+
+        config()->set('assistant.enabled', true);
+        Http::fake([
+            '*/api/chat' => Http::response(['error' => 'unavailable'], 500),
+        ]);
+
+        $this->postJson('/api/dashboard/graph-insight', $payload)
+            ->assertStatus(502)
+            ->assertJsonPath('success', false);
+    }
+
     public function test_disabled_assistant_returns_service_unavailable(): void
     {
         config()->set('assistant.enabled', false);

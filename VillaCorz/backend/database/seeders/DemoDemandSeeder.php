@@ -11,31 +11,40 @@ use App\Support\StayPolicy;
 use App\Support\StayTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class DemoDemandSeeder extends Seeder
 {
     /**
-     * Seed historical booking demand with a smooth weekday/weekend/holiday
-     * curve and roughly Php 100k paid revenue per rolling 30 days.
+     * Seed historical demand with weekday, seasonal, holiday, and growth patterns.
      * Safe to run more than once.
      */
     public function run(): void
     {
-        $this->backdateExistingDemoBookings();
-        $this->resetDemandBookings();
+        DB::transaction(fn () => $this->seedDemandHistory());
+    }
 
+    private function seedDemandHistory(): void
+    {
         $customers = User::where('email', 'like', '%@demo.villacorz.test')
             ->orderBy('id')
             ->get();
 
         $services = Service::where('status', 'active')->orderBy('id')->get();
         if ($customers->isEmpty() || $services->isEmpty()) {
-            return;
+            throw new RuntimeException(
+                'Demo demand seeding requires at least one demo customer and active service.',
+            );
         }
+
+        $this->backdateExistingDemoBookings();
+        $this->resetDemandBookings();
 
         $rooms = $services->where('kind', 'room')->values();
         $pool = $rooms->isNotEmpty() ? $rooms : $services->values();
         $holidays = $this->philippineHolidays();
+        $longWeekendDates = $this->longWeekendDateKeys($holidays);
 
         $start = $this->historyStart();
         $end = $this->revenueEnd();
@@ -44,29 +53,8 @@ class DemoDemandSeeder extends Seeder
         while ($cursor->lte($end)) {
             $date = $cursor->copy();
             $dateKey = $date->toDateString();
-            $weekday = (int) $date->dayOfWeek;
-            $isPeakMonth = in_array((int) $date->month, [4, 5, 11, 12], true);
-            $isLowMonth = in_array((int) $date->month, [1, 2, 6, 9], true);
             $isAnchorDay = (int) $date->day === 1;
-
-            $weekdayBase = [0 => 0, 1 => 0, 2 => 0, 3 => 0, 4 => 1, 5 => 1, 6 => 1];
-            $count = $weekdayBase[$weekday] ?? 0;
-            if (isset($holidays[$dateKey])) {
-                $count += 1;
-            }
-            if ($isPeakMonth) {
-                $count += 1;
-            }
-            if ($isLowMonth) {
-                $count = crc32('low-'.$dateKey) % 3 === 0 ? 1 : 0;
-            }
-            if (crc32('spike-'.$dateKey) % 12 === 0) {
-                $count += 1;
-            }
-            if (crc32('dip-'.$dateKey) % 5 === 0) {
-                $count = 0;
-            }
-            $count = max(0, $count);
+            $count = $this->dailyDemandCount($date, $holidays, $longWeekendDates);
             if ($isAnchorDay || $date->isSameDay($start) || $date->isSameDay($end)) {
                 $count = max(1, $count);
             }
@@ -119,15 +107,27 @@ class DemoDemandSeeder extends Seeder
                 ];
             }
 
-            $dailyTarget = 3333;
+            $dailyTarget = (float) $pool->avg('price') * 2;
             $bestMask = 0;
-            $bestTotal = -1.0;
+            $bestTotal = 0.0;
+            $combinationCount = 1 << count($candidates);
 
-            foreach ($candidates as $candidateIndex => $candidate) {
-                if ($candidate['total'] <= $dailyTarget && $candidate['total'] > $bestTotal) {
-                    $bestTotal = $candidate['total'];
-                    $bestMask = 1 << $candidateIndex;
+            for ($mask = 1; $mask < $combinationCount; $mask++) {
+                $candidateTotal = 0.0;
+                foreach ($candidates as $candidateIndex => $candidate) {
+                    if (($mask & (1 << $candidateIndex)) !== 0) {
+                        $candidateTotal += $candidate['total'];
+                    }
                 }
+
+                if ($candidateTotal <= $dailyTarget && $candidateTotal > $bestTotal) {
+                    $bestTotal = $candidateTotal;
+                    $bestMask = $mask;
+                }
+            }
+
+            if ($bestMask === 0 && $candidates !== []) {
+                $bestMask = 1;
             }
 
             foreach ($candidates as $candidateIndex => $candidate) {
@@ -287,6 +287,7 @@ class DemoDemandSeeder extends Seeder
 
             if (! $this->shouldSeedBlocker($date, $end)) {
                 $cursor->addDay();
+
                 continue;
             }
 
@@ -388,6 +389,65 @@ class DemoDemandSeeder extends Seeder
         return Carbon::parse('2026-12-31', StayTime::TIMEZONE)->startOfDay();
     }
 
+    /**
+     * Generate a deterministic daily booking count from calendar demand signals.
+     *
+     * @param  array<string, string>  $holidays
+     * @param  array<string, true>  $longWeekendDates
+     */
+    private function dailyDemandCount(
+        Carbon $date,
+        array $holidays,
+        array $longWeekendDates,
+    ): int {
+        $weekdayBaseline = [
+            0 => 1.0,
+            1 => 0.55,
+            2 => 0.55,
+            3 => 0.55,
+            4 => 0.55,
+            5 => 0.95,
+            6 => 1.35,
+        ];
+        $seasonalFactors = [
+            1 => 0.86,
+            2 => 0.90,
+            3 => 1.0,
+            4 => 1.25,
+            5 => 1.22,
+            6 => 0.90,
+            7 => 0.82,
+            8 => 0.78,
+            9 => 0.75,
+            10 => 0.90,
+            11 => 1.15,
+            12 => 1.35,
+        ];
+        $dateKey = $date->toDateString();
+        $monthOffset = max(0, (($date->year - 2025) * 12) + $date->month - 1);
+        $growthFactor = 1 + ($monthOffset * 0.015);
+        $expectedCount = ($weekdayBaseline[$date->dayOfWeek] ?? 0.55)
+            * $seasonalFactors[$date->month]
+            * $growthFactor;
+
+        if (isset($holidays[$dateKey])) {
+            $expectedCount += 0.35;
+        }
+        if (isset($longWeekendDates[$dateKey])) {
+            $expectedCount += 0.15;
+        }
+
+        $noise = ((crc32('demand-noise-'.$dateKey) % 1000) / 1000 - 0.5) * 0.4;
+        $sampledCount = max(0, $expectedCount + $noise);
+        $count = (int) floor($sampledCount);
+        $roundingValue = (crc32('demand-rounding-'.$dateKey) % 1000) / 1000;
+        if ($roundingValue < ($sampledCount - $count)) {
+            $count++;
+        }
+
+        return min(3, $count);
+    }
+
     private function revenueEnd(): Carbon
     {
         return $this->historyEnd();
@@ -424,8 +484,67 @@ class DemoDemandSeeder extends Seeder
             $holidays["{$year}-12-25"] = 'Christmas Day';
             $holidays["{$year}-12-30"] = 'Rizal Day';
             $holidays["{$year}-12-31"] = "New Year's Eve";
+
+            $easter = $this->easterDate($year);
+            $holidays[$easter->copy()->subDays(3)->toDateString()] = 'Maundy Thursday';
+            $holidays[$easter->copy()->subDays(2)->toDateString()] = 'Good Friday';
         }
 
         return $holidays;
+    }
+
+    /**
+     * @param  array<string, string>  $holidays
+     * @return array<string, true>
+     */
+    private function longWeekendDateKeys(array $holidays): array
+    {
+        $dates = [];
+        foreach (array_keys($holidays) as $holidayKey) {
+            $holiday = Carbon::parse($holidayKey)->startOfDay();
+            $weekday = $holiday->dayOfWeekIso;
+
+            if ($weekday === 1) {
+                $start = $holiday->copy()->subDays(2);
+                $end = $holiday;
+            } elseif ($weekday === 2) {
+                $start = $holiday->copy()->subDays(3);
+                $end = $holiday;
+            } elseif ($weekday === 4) {
+                $start = $holiday;
+                $end = $holiday->copy()->addDays(3);
+            } elseif ($weekday === 5) {
+                $start = $holiday;
+                $end = $holiday->copy()->addDays(2);
+            } else {
+                continue;
+            }
+
+            for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+                $dates[$date->toDateString()] = true;
+            }
+        }
+
+        return $dates;
+    }
+
+    private function easterDate(int $year): Carbon
+    {
+        $a = $year % 19;
+        $b = intdiv($year, 100);
+        $c = $year % 100;
+        $d = intdiv($b, 4);
+        $e = $b % 4;
+        $f = intdiv($b + 8, 25);
+        $g = intdiv($b - $f + 1, 3);
+        $h = (19 * $a + $b - $d - $g + 15) % 30;
+        $i = intdiv($c, 4);
+        $k = $c % 4;
+        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+        $m = intdiv($a + 11 * $h + 22 * $l, 451);
+        $month = intdiv($h + $l - 7 * $m + 114, 31);
+        $day = (($h + $l - 7 * $m + 114) % 31) + 1;
+
+        return Carbon::createFromDate($year, $month, $day)->startOfDay();
     }
 }

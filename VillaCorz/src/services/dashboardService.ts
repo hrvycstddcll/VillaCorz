@@ -5,12 +5,14 @@ import type {
     AdminReportSchedule,
     ApiEnvelope,
     DashboardRange,
+    DashboardGraphInsightRequest,
+    DashboardGraphInsightResponse,
     DashboardSummary,
 } from './types'
 
 export type DashboardForecastOptions = {
-    forecastPreset?: '14' | '30' | '60'
-    backtestRange?: 7 | 14 | 30
+    forecastPreset?: '14' | '30' | '60' | '90' | '180' | '365' | '730'
+    backtestRange?: 7 | 14 | 30 | 60 | 90
     includeHolidays?: boolean
     includeWeekends?: boolean
 }
@@ -29,6 +31,16 @@ export const getDashboard = (
 
     return api.get<ApiEnvelope<DashboardSummary>>(`/dashboard?${params.toString()}`)
 }
+
+export const getDashboardGraphInsight = (
+    payload: DashboardGraphInsightRequest,
+    signal?: AbortSignal,
+) =>
+    api.post<ApiEnvelope<DashboardGraphInsightResponse>>(
+        '/dashboard/graph-insight',
+        payload,
+        { signal },
+    )
 
 export const trackPageView = (path: string, referrer?: string) =>
     api.post('/page-views', { path, referrer })

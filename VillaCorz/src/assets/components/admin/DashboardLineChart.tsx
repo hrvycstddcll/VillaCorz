@@ -18,6 +18,7 @@ export type DashboardChartSeries = {
     label: string
     color: string
     strokeDasharray?: string
+    strokeWidth?: number
 }
 
 type DashboardLineChartProps = {
@@ -138,6 +139,11 @@ const DashboardLineChart = ({
         points.map((point, index) =>
             getCoordinates(point.values[key] ?? 0, index),
         )
+    const lineSeries = [...series].sort(
+        (left, right) =>
+            (left.strokeWidth ?? strokeWidth) -
+            (right.strokeWidth ?? strokeWidth),
+    )
     const getPointBounds = (index: number) => {
         const center = getCenterX(index)
         const left =
@@ -165,7 +171,7 @@ const DashboardLineChart = ({
         ),
     ].join('|')
 
-    const displayedIndex = hoverIndex ?? selectedIndex ?? null
+    const displayedIndex = selectedIndex ?? hoverIndex ?? focusedIndex ?? null
     const displayedPoint =
         displayedIndex === null ? null : points[displayedIndex] ?? null
     const displayedYs =
@@ -275,14 +281,14 @@ const DashboardLineChart = ({
                 aria-describedby={describedBy}
                 onMouseMove={handlePointerMove}
                 onPointerMove={handlePointerMove}
-                onMouseLeave={() => setHoverIndex(null)}
-                onPointerLeave={() => setHoverIndex(null)}
                 onKeyDown={(event: ReactKeyboardEvent<SVGSVGElement>) => {
                     if (event.key === 'Escape') {
                         onSelectPoint?.(null)
                         setHoverIndex(null)
                     }
                 }}
+                onMouseLeave={() => setHoverIndex(null)}
+                onPointerLeave={() => setHoverIndex(null)}
             >
                 <defs>
                     <clipPath id={clipId}>
@@ -313,7 +319,7 @@ const DashboardLineChart = ({
                     width={plotWidth}
                     height={plotHeight}
                     fill="none"
-                    stroke="rgba(0,0,0,0.08)"
+                    stroke="rgba(15,23,42,0.12)"
                     pointerEvents="none"
                 />
                 {Array.from(
@@ -328,13 +334,13 @@ const DashboardLineChart = ({
                                 x2={chartWidth - padding.right}
                                 y1={y}
                                 y2={y}
-                                stroke="rgba(0,0,0,0.06)"
+                                stroke="rgba(15,23,42,0.10)"
                             />
                             <text
                                 x={padding.left - 8}
                                 y={y + 3}
                                 textAnchor="end"
-                                className="fill-slate-500 font-mono text-[10px] tabular-nums"
+                                className="fill-slate-600 font-mono text-[11px] tabular-nums"
                             >
                                 {formatValue(maxValue * tick)}
                             </text>
@@ -345,44 +351,21 @@ const DashboardLineChart = ({
                     <text
                         x={padding.left}
                         y={padding.top - 6}
-                        className="fill-slate-500 font-jakarta-serif text-[10px] font-medium"
+                        className="fill-slate-600 font-jakarta-serif text-[11px] font-semibold"
                         pointerEvents="none"
                     >
                         {axisLabel}
                     </text>
                 )}
-                {selectedIndex !== null && points[selectedIndex] && (
-                    <rect
-                        {...getPointBounds(selectedIndex)}
-                        y={padding.top}
-                        height={plotHeight}
-                        fill="#006dfc"
-                        fillOpacity="0.06"
-                        pointerEvents="none"
-                    />
-                )}
-                {focusedIndex !== null && points[focusTarget] && (
-                    <rect
-                        x={getPointBounds(focusTarget).x + 2}
-                        y={padding.top + 2}
-                        width={Math.max(0, getPointBounds(focusTarget).width - 4)}
-                        height={plotHeight - 4}
-                        rx="8"
-                        fill="none"
-                        stroke="#006dfc"
-                        strokeWidth="2"
-                        pointerEvents="none"
-                    />
-                )}
                 <g clipPath={`url(#${clipId})`}>
-                    {series.map((item) => (
+                    {lineSeries.map((item) => (
                         <path
                             key={item.key}
                             d={buildStraightPath(getSeriesCoordinates(item.key))}
                             fill="none"
                             stroke={item.color}
                             strokeDasharray={item.strokeDasharray}
-                            strokeWidth={strokeWidth}
+                            strokeWidth={item.strokeWidth ?? strokeWidth}
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             pointerEvents="none"
@@ -417,7 +400,7 @@ const DashboardLineChart = ({
                                     x={getCenterX(index)}
                                     y={chartHeight - 8}
                                     textAnchor="middle"
-                                    className="fill-slate-500 font-mono text-[10px] tabular-nums"
+                                    className="fill-slate-600 font-mono text-[11px] tabular-nums"
                                     aria-hidden="true"
                                     pointerEvents="none"
                                 >
@@ -451,18 +434,48 @@ const DashboardLineChart = ({
                                 }
                             />
                             {displayedIndex === index &&
-                                series.map((item) => (
-                                    <circle
-                                        key={item.key}
-                                        cx={getCenterX(index)}
-                                        cy={getY(point.values[item.key] ?? 0)}
-                                        r="5"
-                                        fill="white"
-                                        stroke={item.color}
-                                        strokeWidth="2.5"
-                                        pointerEvents="none"
-                                    />
-                                ))}
+                                series.map((item) => {
+                                    const x = getCenterX(index)
+                                    const y = getY(point.values[item.key] ?? 0)
+                                    const selected = selectedIndex === index
+                                    const focused =
+                                        focusedIndex === index && !selected
+
+                                    return (
+                                        <g key={item.key} pointerEvents="none">
+                                            {(selected || focused) && (
+                                                <circle
+                                                    cx={x}
+                                                    cy={y}
+                                                    r="8"
+                                                    fill="white"
+                                                    stroke={
+                                                        selected
+                                                            ? item.color
+                                                            : '#0f172a'
+                                                    }
+                                                    strokeWidth="2"
+                                                />
+                                            )}
+                                            <circle
+                                                cx={x}
+                                                cy={y}
+                                                r={selected || focused ? 3.5 : 5}
+                                                fill={
+                                                    selected || focused
+                                                        ? item.color
+                                                        : 'white'
+                                                }
+                                                stroke={
+                                                    selected || focused
+                                                        ? 'white'
+                                                        : item.color
+                                                }
+                                                strokeWidth="2"
+                                            />
+                                        </g>
+                                    )
+                                })}
                         </g>
                     )
                 })}
@@ -487,11 +500,11 @@ const DashboardLineChart = ({
                         transform: 'translate(-50%, calc(-100% - 8px))',
                     }}
                 >
-                    <p className="font-mono text-[10px] font-semibold tabular-nums text-slate-700">
+                    <p className="font-mono text-[11px] font-semibold tabular-nums text-slate-700">
                         {pointLabel(displayedPoint)}
                     </p>
                     {displayedPoint.annotation && (
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="mt-1 text-[11px] text-slate-600">
                             {displayedPoint.annotation}
                         </p>
                     )}
@@ -499,7 +512,7 @@ const DashboardLineChart = ({
                         {series.map((item) => (
                             <li
                                 key={item.key}
-                                className="flex items-center justify-between gap-4 text-[10px]"
+                                className="flex items-center justify-between gap-4 text-[11px]"
                             >
                                 <span className="flex items-center gap-1.5 text-slate-600">
                                     <span

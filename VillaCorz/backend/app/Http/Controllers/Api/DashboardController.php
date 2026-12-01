@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Queries\Offers\OfferMetricsQuery;
 use App\Support\DashboardRange;
 use App\Support\StayPolicy;
+use App\Support\StayTime;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -25,11 +26,13 @@ use Throwable;
 
 class DashboardController extends Controller
 {
-    private const ALLOWED_FORECAST_PRESETS = ['14', '30', '60'];
+    private const ALLOWED_FORECAST_PRESETS = ['14', '30', '60', '90', '180', '365', '730'];
 
-    private const ALLOWED_BACKTEST_RANGES = [7, 14, 30];
+    private const ALLOWED_BACKTEST_RANGES = [7, 14, 30, 60, 90];
 
-    private const FORECAST_FULL_DAYS = 60;
+    private const ROOM_RECOMMENDATION_HORIZON_DAYS = 60;
+
+    private const FORECAST_HISTORY_START = '2025-01-01';
 
     private const MINIMUM_PRICE_INCREASE = 500.0;
 
@@ -307,7 +310,7 @@ class DashboardController extends Controller
                 return [
                     'reference' => $booking->reference,
                     'guest' => $booking->user
-                        ? trim($booking->user->firstname . ' ' . $booking->user->lastname)
+                        ? trim($booking->user->firstname.' '.$booking->user->lastname)
                         : $booking->contact_name,
                     'email' => $booking->user?->email ?? $booking->contact_email,
                     'stay' => $booking->rooms->pluck('service_name')->filter()->values()->all(),
@@ -440,7 +443,7 @@ class DashboardController extends Controller
             'referrer' => ['nullable', 'string', 'max:512'],
         ]);
 
-        $sessionHash = hash('sha256', (string) $request->ip() . '|' . (string) $request->userAgent());
+        $sessionHash = hash('sha256', (string) $request->ip().'|'.(string) $request->userAgent());
 
         PageView::create([
             'path' => $validated['path'],
@@ -452,7 +455,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Build a daily room-night demand and occupancy forecast.
+     * Forecast daily paid room-stay demand; active services are the capacity proxy.
      */
     private function buildDemandForecast(
         $services,
@@ -461,12 +464,19 @@ class DashboardController extends Controller
         bool $includeHolidays,
         bool $includeWeekends,
     ): array {
-        $historyDays = 90;
+        $historyStart = Carbon::parse(self::FORECAST_HISTORY_START, StayTime::TIMEZONE)
+            ->startOfDay();
+        $today = now()->startOfDay();
+        if ($historyStart->gt($today)) {
+            $historyStart = $today;
+        }
+        $historyDays = (int) $historyStart->diffInDays($today) + 1;
         $history = $this->occupancyHistory($historyDays);
         $holidays = $this->philippineHolidays();
         $activeServiceCount = max(1, $services->where('status', 'active')->count());
 
         $forecastStart = now()->startOfDay()->addDay();
+        $forecastAsOfDate = $forecastStart->copy()->subDay()->toDateString();
         $presetDays = max(1, (int) $forecastPreset);
         $forecastEnd = $forecastStart->copy()->addDays($presetDays - 1);
 
@@ -475,7 +485,8 @@ class DashboardController extends Controller
                 $history,
                 $holidays,
                 $activeServiceCount,
-                self::FORECAST_FULL_DAYS,
+                $presetDays,
+                $forecastAsOfDate,
                 $backtestRange,
                 $includeHolidays,
                 $includeWeekends,
@@ -487,6 +498,8 @@ class DashboardController extends Controller
                 $history,
                 $holidays,
                 $activeServiceCount,
+                $presetDays,
+                $forecastAsOfDate,
                 $includeHolidays,
                 $includeWeekends,
             );
@@ -497,15 +510,67 @@ class DashboardController extends Controller
         $selectedForecast = collect($pythonForecast['forecast'])
             ->filter(fn (array $day) => $day['date'] >= $forecastStartKey && $day['date'] <= $forecastEndKey)
             ->values();
+        $monthlyForecast = $selectedForecast
+            ->groupBy(fn (array $day) => substr($day['date'], 0, 7))
+            ->map(function ($days, string $monthKey): array {
+                $month = Carbon::parse($monthKey.'-01');
+
+                return [
+                    'date' => $month->toDateString(),
+                    'label' => $month->format('M Y'),
+                    'days' => $days->count(),
+                    'expected_room_nights' => round((float) $days->sum('expected_room_nights'), 1),
+                    'expected_occupancy' => round((float) $days->avg('expected_occupancy'), 1),
+                ];
+            })
+            ->values()
+            ->all();
         $peakDay = $selectedForecast->sortByDesc('expected_occupancy')->first();
         $multipliers = $pythonForecast['multipliers'];
 
         $holidayImpact = '+45% expected room-nights on holiday dates';
+        $longWeekendImpact = 'Long-weekend effect is not learned by the fallback forecast';
+        $seasonImpact = 'Seasonal effects are not applied by the fallback forecast';
+        $monthlyImpact = 'Monthly effects are not applied by the fallback forecast';
+        $historyImpact = match ($pythonForecast['model']) {
+            'sarimax' => 'SARIMAX learns from paid stay-days per day',
+            'weekday_seasonal_naive' => 'Weekday seasonal baseline selected by rolling validation',
+            default => 'Fallback forecast uses average paid stay-days per day',
+        };
         if ($includeHolidays && $multipliers !== null) {
             $holidayImpact = sprintf(
                 '%+d%% expected room-nights on holidays, learned from stay history',
                 round(($multipliers['holiday'] - 1) * 100),
             );
+            $longWeekendImpact = sprintf(
+                '%+d%% expected room-nights on long-weekend dates, learned from stay history',
+                round(($multipliers['long_weekend'] - 1) * 100),
+            );
+        }
+        if ($multipliers !== null) {
+            $seasonImpact = sprintf(
+                'Dry months average %+d%%; rainy months average %+d%%',
+                round(($multipliers['dry_season'] - 1) * 100),
+                round(($multipliers['rainy_season'] - 1) * 100),
+            );
+            $months = $multipliers['months'];
+            $highestMonth = array_search(max($months), $months, true);
+            $lowestMonth = array_search(min($months), $months, true);
+            if (abs(max($months) - 1.0) < 0.01 && abs(min($months) - 1.0) < 0.01) {
+                $monthlyImpact = 'Monthly factors remain neutral until the annual sample is sufficiently representative';
+            } else {
+                $monthNames = [
+                    'January', 'February', 'March', 'April', 'May', 'June',
+                    'July', 'August', 'September', 'October', 'November', 'December',
+                ];
+                $monthlyImpact = sprintf(
+                    '%s %+d%%; %s %+d%%, learned from year-normalized history',
+                    $monthNames[$highestMonth],
+                    round(($months[$highestMonth] - 1) * 100),
+                    $monthNames[$lowestMonth],
+                    round(($months[$lowestMonth] - 1) * 100),
+                );
+            }
         }
 
         $weekendImpact = '+22% expected room-nights Fri–Sun';
@@ -524,7 +589,9 @@ class DashboardController extends Controller
                 'end' => $forecastEndKey,
             ],
             'forecast' => $selectedForecast->all(),
+            'monthly_forecast' => $monthlyForecast,
             'holiday_days' => $selectedForecast->filter(fn ($day) => $day['holiday'] !== null)->count(),
+            'long_weekend_days' => $selectedForecast->filter(fn ($day) => $day['is_long_weekend'])->count(),
             'average_forecast_occupancy' => round((float) ($selectedForecast->avg('expected_occupancy') ?? 0), 1),
             'expected_room_nights' => round((float) $selectedForecast->sum('expected_room_nights'), 1),
             'peak_day' => $peakDay === null ? null : [
@@ -536,8 +603,8 @@ class DashboardController extends Controller
             'factors' => [
                 [
                     'key' => 'history',
-                    'label' => '90-day stay history',
-                    'impact' => 'SARIMAX learns from occupied room-nights per day',
+                    'label' => 'Stay history since 2025',
+                    'impact' => $historyImpact,
                 ],
                 [
                     'key' => 'holidays',
@@ -549,6 +616,21 @@ class DashboardController extends Controller
                     'label' => 'Weekend pattern',
                     'impact' => $includeWeekends ? $weekendImpact : 'Excluded from this forecast',
                 ],
+                [
+                    'key' => 'long_weekends',
+                    'label' => 'Long weekends',
+                    'impact' => $includeHolidays ? $longWeekendImpact : 'Excluded with holidays',
+                ],
+                [
+                    'key' => 'seasons',
+                    'label' => 'Dry and rainy seasons',
+                    'impact' => $seasonImpact,
+                ],
+                [
+                    'key' => 'monthly_seasonality',
+                    'label' => 'Jan–Dec pattern',
+                    'impact' => $monthlyImpact,
+                ],
             ],
         ];
     }
@@ -559,19 +641,20 @@ class DashboardController extends Controller
         array $demandForecast,
         string $forecastPreset,
     ): array {
-        $forecast = collect($demandForecast['forecast'] ?? []);
+        $forecastWindowDays = min(
+            self::ROOM_RECOMMENDATION_HORIZON_DAYS,
+            max(1, (int) $forecastPreset),
+        );
+        $forecast = collect($demandForecast['forecast'] ?? [])
+            ->take($forecastWindowDays)
+            ->values();
         if ($forecast->isEmpty()) {
             return [];
         }
+        $forecastWindowDays = $forecast->count();
 
-        $forecastWindow = $demandForecast['forecast_window'] ?? [];
-        $forecastWindowDays = max(1, (int) $forecastPreset);
-        $selectedStart = Carbon::parse(
-            $forecastWindow['start'] ?? now()->addDay()->toDateString(),
-        )->startOfDay();
-        $selectedEnd = Carbon::parse(
-            $forecastWindow['end'] ?? $selectedStart->copy()->addDays($forecastWindowDays - 1)->toDateString(),
-        )->startOfDay();
+        $selectedStart = Carbon::parse($forecast->first()['date'])->startOfDay();
+        $selectedEnd = Carbon::parse($forecast->last()['date'])->startOfDay();
         $forwardStart = $selectedStart->toDateString();
         $forwardEnd = $selectedEnd->copy()->addDay()->toDateString();
 
@@ -601,8 +684,8 @@ class DashboardController extends Controller
         }
 
         $metricsByService = $offerMetrics->keyBy('service_id');
-        $holidayDays = (int) ($demandForecast['holiday_days'] ?? 0);
-        $avgForecastOccupancy = (float) ($demandForecast['average_forecast_occupancy'] ?? 0);
+        $holidayDays = $forecast->filter(fn (array $day) => $day['holiday'] !== null)->count();
+        $avgForecastOccupancy = (float) ($forecast->avg('expected_occupancy') ?? 0);
         $avgWeekendOccupancy = (float) ($forecast
             ->filter(fn (array $day) => $day['is_weekend'])
             ->avg('expected_occupancy') ?? 0);
@@ -620,8 +703,11 @@ class DashboardController extends Controller
             $holidayDays,
         ) {
             $metrics = $metricsByService->get($service->id);
-            $currentOccupancy = (float) ($metrics['occupancy'] ?? 0);
-            $forwardOccupancy = round((($forwardNights[(int) $service->id] ?? 0) / max(1, $forecastWindowDays)) * 100, 1);
+            $currentOccupancy = min(100.0, max(0.0, (float) ($metrics['occupancy'] ?? 0)));
+            $forwardOccupancy = min(
+                100.0,
+                max(0.0, round((($forwardNights[(int) $service->id] ?? 0) / max(1, $forecastWindowDays)) * 100, 1)),
+            );
             $demandScore = ($currentOccupancy * 0.55) + ($forwardOccupancy * 0.25) + ($avgForecastOccupancy * 0.2);
 
             $change = 0;
@@ -751,9 +837,16 @@ class DashboardController extends Controller
      * @param  array<string, string>  $holidays
      * @return array{
      *     forecast: array<int, array<string, mixed>>,
-     *     model: 'sarimax',
+     *     model: 'sarimax'|'weekday_seasonal_naive',
      *     backtest: array<string, mixed>|null,
-     *     multipliers: array{weekend: float, holiday: float}|null
+     *     multipliers: array{
+     *         weekend: float,
+     *         holiday: float,
+     *         long_weekend: float,
+     *         dry_season: float,
+     *         rainy_season: float,
+     *         months: array<int, float>
+     *     }|null
      * }
      */
     private function requestPythonForecast(
@@ -761,6 +854,7 @@ class DashboardController extends Controller
         array $holidays,
         int $activeServiceCount,
         int $horizon,
+        string $asOfDate,
         int $backtestDays,
         bool $includeHolidays,
         bool $includeWeekends,
@@ -778,7 +872,7 @@ class DashboardController extends Controller
             'backtest_days' => $backtestDays,
             'include_holidays' => $includeHolidays,
             'include_weekends' => $includeWeekends,
-            'as_of_date' => now()->toDateString(),
+            'as_of_date' => $asOfDate,
         ];
         $timeout = max(1, (int) config('forecasting.timeout', 90));
         $response = null;
@@ -814,17 +908,21 @@ class DashboardController extends Controller
         }
 
         $payload = $response->json();
-        if (! is_array($payload) || ($payload['model'] ?? null) !== 'sarimax') {
+        $forecastModel = is_array($payload) ? ($payload['model'] ?? null) : null;
+        if (
+            ! is_string($forecastModel)
+            || ! in_array($forecastModel, ['sarimax', 'weekday_seasonal_naive'], true)
+        ) {
             throw new HttpException(503, 'SARIMAX forecasting service returned an invalid model.');
         }
 
         $forecast = $payload['forecast'] ?? null;
-        if (! is_array($forecast) || $forecast === []) {
-            throw new HttpException(503, 'SARIMAX forecasting service returned no forecast.');
+        if (! is_array($forecast) || count($forecast) !== $horizon) {
+            throw new HttpException(503, 'SARIMAX forecasting service returned an incomplete forecast.');
         }
 
         $normalized = [];
-        foreach ($forecast as $point) {
+        foreach (array_values($forecast) as $index => $point) {
             if (
                 ! is_array($point)
                 || ! isset($point['date'], $point['expected_bookings'], $point['expected_occupancy'])
@@ -837,13 +935,30 @@ class DashboardController extends Controller
             }
 
             $date = Carbon::parse((string) $point['date']);
+            $expectedDate = Carbon::parse($asOfDate, StayTime::TIMEZONE)
+                ->startOfDay()
+                ->addDays($index + 1)
+                ->toDateString();
+            if ($date->toDateString() !== $expectedDate) {
+                throw new HttpException(503, 'SARIMAX forecasting service returned a non-contiguous forecast.');
+            }
+            $season = $point['season'] ?? ($date->month >= 6 && $date->month <= 11 ? 'rainy' : 'dry');
+            if (! in_array($season, ['dry', 'rainy'], true)) {
+                throw new HttpException(503, 'SARIMAX forecasting service returned an invalid season.');
+            }
+            $expectedRoomNights = max(0.0, (float) $point['expected_bookings']);
             $normalized[] = [
                 'date' => $date->toDateString(),
                 'label' => $date->format('M j'),
-                'expected_room_nights' => round((float) $point['expected_bookings'], 1),
-                'expected_occupancy' => round((float) $point['expected_occupancy'], 1),
+                'expected_room_nights' => round($expectedRoomNights, 1),
+                'expected_occupancy' => round(
+                    min(100.0, max(0.0, ($expectedRoomNights / max(1, $activeServiceCount)) * 100)),
+                    1,
+                ),
                 'factor' => round((float) ($point['factor'] ?? 1), 2),
                 'is_weekend' => (bool) ($point['is_weekend'] ?? false),
+                'is_long_weekend' => (bool) ($point['is_long_weekend'] ?? false),
+                'season' => $season,
                 'holiday' => isset($point['holiday']) && $point['holiday'] !== ''
                     ? (string) $point['holiday']
                     : null,
@@ -851,19 +966,53 @@ class DashboardController extends Controller
         }
 
         $rawMultipliers = $payload['multipliers'] ?? null;
-        $multipliers = null;
-        if (is_array($rawMultipliers)) {
-            $weekend = $rawMultipliers['weekend'] ?? null;
-            $holiday = $rawMultipliers['holiday'] ?? null;
-            $multipliers = [
-                'weekend' => is_numeric($weekend) && is_finite((float) $weekend)
-                    ? round((float) $weekend, 2)
-                    : 1.22,
-                'holiday' => is_numeric($holiday) && is_finite((float) $holiday)
-                    ? round((float) $holiday, 2)
-                    : 1.45,
-            ];
+        if (! is_array($rawMultipliers)) {
+            throw new HttpException(503, 'SARIMAX forecasting service returned invalid multipliers.');
         }
+
+        $monthlyMultipliers = $rawMultipliers['months'] ?? null;
+        if (! is_array($monthlyMultipliers) || count($monthlyMultipliers) !== 12) {
+            throw new HttpException(503, 'SARIMAX forecasting service returned invalid monthly factors.');
+        }
+
+        $monthlyMultipliers = array_values($monthlyMultipliers);
+        foreach ($monthlyMultipliers as $monthlyMultiplier) {
+            if (
+                ! is_numeric($monthlyMultiplier)
+                || ! is_finite((float) $monthlyMultiplier)
+                || (float) $monthlyMultiplier < 0.75
+                || (float) $monthlyMultiplier > 1.35
+            ) {
+                throw new HttpException(503, 'SARIMAX forecasting service returned invalid monthly factors.');
+            }
+        }
+
+        $weekend = $rawMultipliers['weekend'] ?? null;
+        $holiday = $rawMultipliers['holiday'] ?? null;
+        $multipliers = [
+            'weekend' => is_numeric($weekend) && is_finite((float) $weekend)
+                ? round((float) $weekend, 2)
+                : 1.22,
+            'holiday' => is_numeric($holiday) && is_finite((float) $holiday)
+                ? round((float) $holiday, 2)
+                : 1.45,
+            'long_weekend' => is_numeric($rawMultipliers['long_weekend'] ?? null)
+                && is_finite((float) $rawMultipliers['long_weekend'])
+                ? round((float) $rawMultipliers['long_weekend'], 2)
+                : 1.0,
+            'dry_season' => is_numeric($rawMultipliers['dry_season'] ?? null)
+                && is_finite((float) $rawMultipliers['dry_season'])
+                ? round((float) $rawMultipliers['dry_season'], 2)
+                : 1.0,
+            'rainy_season' => is_numeric($rawMultipliers['rainy_season'] ?? null)
+                && is_finite((float) $rawMultipliers['rainy_season'])
+                ? round((float) $rawMultipliers['rainy_season'], 2)
+                : 1.0,
+            'months' => array_map(
+                fn ($value) => round((float) $value, 2),
+                $monthlyMultipliers,
+            ),
+        ];
 
         $backtest = null;
         $rawBacktest = $payload['backtest'] ?? null;
@@ -871,6 +1020,12 @@ class DashboardController extends Controller
             if (
                 ! is_array($rawBacktest)
                 || ($rawBacktest['model'] ?? null) !== 'sarimax'
+                || ($rawBacktest['baseline_model'] ?? null) !== 'weekday_seasonal_naive'
+                || ! is_numeric($rawBacktest['baseline_mae'] ?? null)
+                || ! array_key_exists('baseline_wape', $rawBacktest)
+                || ($rawBacktest['baseline_wape'] !== null && ! is_numeric($rawBacktest['baseline_wape']))
+                || ($rawBacktest['baseline_wape'] !== null && ! is_finite((float) $rawBacktest['baseline_wape']))
+                || ! is_numeric($rawBacktest['folds'] ?? null)
                 || ! is_array($rawBacktest['points'] ?? null)
             ) {
                 throw new HttpException(503, 'SARIMAX forecasting service returned an invalid backtest.');
@@ -881,10 +1036,13 @@ class DashboardController extends Controller
                 if (
                     ! is_array($point)
                     || ! isset($point['date'], $point['actual_bookings'], $point['predicted_bookings'])
+                    || ! isset($point['baseline_bookings'])
                     || ! is_numeric($point['actual_bookings'])
                     || ! is_numeric($point['predicted_bookings'])
+                    || ! is_numeric($point['baseline_bookings'])
                     || ! is_finite((float) $point['actual_bookings'])
                     || ! is_finite((float) $point['predicted_bookings'])
+                    || ! is_finite((float) $point['baseline_bookings'])
                 ) {
                     throw new HttpException(503, 'SARIMAX forecasting service returned an invalid backtest point.');
                 }
@@ -895,6 +1053,7 @@ class DashboardController extends Controller
                     'label' => $date->format('M j'),
                     'actual_room_nights' => round((float) $point['actual_bookings'], 1),
                     'predicted_room_nights' => round((float) $point['predicted_bookings'], 1),
+                    'baseline_room_nights' => round((float) $point['baseline_bookings'], 1),
                 ];
             }
 
@@ -902,12 +1061,18 @@ class DashboardController extends Controller
                 $backtest = [
                     'window_days' => (int) ($rawBacktest['window_days'] ?? $backtestDays),
                     'model' => 'sarimax',
+                    'folds' => (int) $rawBacktest['folds'],
                     'mae' => round((float) ($rawBacktest['mae'] ?? 0), 2),
                     'mape' => isset($rawBacktest['mape']) && $rawBacktest['mape'] !== null
                         ? round((float) $rawBacktest['mape'], 1)
                         : null,
                     'wape' => isset($rawBacktest['wape']) && $rawBacktest['wape'] !== null
                         ? round((float) $rawBacktest['wape'], 1)
+                        : null,
+                    'baseline_model' => (string) $rawBacktest['baseline_model'],
+                    'baseline_mae' => round((float) $rawBacktest['baseline_mae'], 2),
+                    'baseline_wape' => isset($rawBacktest['baseline_wape']) && $rawBacktest['baseline_wape'] !== null
+                        ? round((float) $rawBacktest['baseline_wape'], 1)
                         : null,
                     'points' => $backtestPoints,
                 ];
@@ -916,7 +1081,7 @@ class DashboardController extends Controller
 
         return [
             'forecast' => $normalized,
-            'model' => 'sarimax',
+            'model' => $forecastModel,
             'backtest' => $backtest,
             'multipliers' => $multipliers,
         ];
@@ -926,37 +1091,43 @@ class DashboardController extends Controller
         array $history,
         array $holidays,
         int $activeServiceCount,
+        int $horizon,
+        string $asOfDate,
         bool $includeHolidays,
         bool $includeWeekends,
     ): array {
-        $baseline = $history === [] ? 0.0 : (float) (collect($history)->avg('bookings') ?? 0);
+        $baseline = $history === [] ? 0.0 : max(0.0, (float) (collect($history)->avg('bookings') ?? 0));
         $forecast = [];
-        $start = now()->startOfDay()->addDay();
+        $start = Carbon::parse($asOfDate, StayTime::TIMEZONE)->startOfDay()->addDay();
+        $longWeekendDates = $includeHolidays ? $this->longWeekendDateKeys($holidays) : [];
 
-        for ($offset = 0; $offset < self::FORECAST_FULL_DAYS; $offset++) {
+        for ($offset = 0; $offset < $horizon; $offset++) {
             $date = $start->copy()->addDays($offset);
             $dateKey = $date->toDateString();
             $factor = 1.0;
-            $isWeekend = $date->dayOfWeek >= 5;
+            $isWeekend = in_array($date->dayOfWeekIso, [5, 6, 7], true);
 
             if ($includeWeekends && $isWeekend) {
                 $factor *= 1.22;
             }
 
             $holiday = $includeHolidays ? ($holidays[$dateKey] ?? null) : null;
+            $isLongWeekend = isset($longWeekendDates[$dateKey]);
             if ($holiday !== null) {
                 $factor *= 1.45;
             }
 
-            $expected = round($baseline * $factor, 1);
+            $expected = round(max(0.0, $baseline * $factor), 1);
 
             $forecast[] = [
                 'date' => $dateKey,
                 'label' => $date->format('M j'),
                 'expected_room_nights' => $expected,
-                'expected_occupancy' => min(100.0, round(($expected / max(1, $activeServiceCount)) * 100, 1)),
+                'expected_occupancy' => min(100.0, max(0.0, round(($expected / max(1, $activeServiceCount)) * 100, 1))),
                 'factor' => round($factor, 2),
                 'is_weekend' => $isWeekend,
+                'is_long_weekend' => $isLongWeekend,
+                'season' => $date->month >= 6 && $date->month <= 11 ? 'rainy' : 'dry',
                 'holiday' => $holiday,
             ];
         }
@@ -970,6 +1141,43 @@ class DashboardController extends Controller
     }
 
     /**
+     * Mark long weekends that include a holiday on Monday, Tuesday, Thursday, or Friday.
+     *
+     * @param  array<string, string>  $holidays
+     * @return array<string, true>
+     */
+    private function longWeekendDateKeys(array $holidays): array
+    {
+        $dates = [];
+        foreach (array_keys($holidays) as $holidayKey) {
+            $holiday = Carbon::parse($holidayKey)->startOfDay();
+            $weekday = $holiday->dayOfWeekIso;
+
+            if ($weekday === 1) {
+                $start = $holiday->copy()->subDays(2);
+                $end = $holiday;
+            } elseif ($weekday === 2) {
+                $start = $holiday->copy()->subDays(3);
+                $end = $holiday;
+            } elseif ($weekday === 4) {
+                $start = $holiday;
+                $end = $holiday->copy()->addDays(3);
+            } elseif ($weekday === 5) {
+                $start = $holiday;
+                $end = $holiday->copy()->addDays(2);
+            } else {
+                continue;
+            }
+
+            for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+                $dates[$date->toDateString()] = true;
+            }
+        }
+
+        return $dates;
+    }
+
+    /**
      * @return array<string, string>
      */
     private function philippineHolidays(): array
@@ -977,7 +1185,7 @@ class DashboardController extends Controller
         $holidays = [];
         $currentYear = (int) now()->year;
 
-        foreach ([$currentYear, $currentYear + 1] as $year) {
+        foreach (range($currentYear - 1, $currentYear + 2) as $year) {
             $holidays["{$year}-01-01"] = "New Year's Day";
             $holidays["{$year}-04-09"] = 'Araw ng Kagitingan';
             $holidays["{$year}-05-01"] = 'Labor Day';

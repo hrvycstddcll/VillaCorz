@@ -32,16 +32,28 @@ class DashboardTest extends TestCase
         Http::fake([
             '*' => Http::response(array_replace([
                 'model' => 'sarimax',
-                'forecast' => [[
-                    'date' => now()->addDay()->toDateString(),
-                    'expected_bookings' => 0,
-                    'expected_occupancy' => 0,
-                    'factor' => 1,
-                    'is_weekend' => false,
-                    'holiday' => null,
-                ]],
+                'forecast' => array_map(
+                    fn (int $offset) => [
+                        'date' => now()->startOfDay()->addDays($offset + 1)->toDateString(),
+                        'expected_bookings' => 0,
+                        'expected_occupancy' => 0,
+                        'factor' => 1,
+                        'is_weekend' => false,
+                        'is_long_weekend' => false,
+                        'season' => 'dry',
+                        'holiday' => null,
+                    ],
+                    range(0, 29),
+                ),
                 'backtest' => null,
-                'multipliers' => ['weekend' => 1.22, 'holiday' => 1.45],
+                'multipliers' => [
+                    'weekend' => 1.22,
+                    'holiday' => 1.45,
+                    'long_weekend' => 1,
+                    'dry_season' => 1,
+                    'rainy_season' => 1,
+                    'months' => array_fill(0, 12, 1),
+                ],
             ], $overrides)),
         ]);
     }
@@ -51,7 +63,7 @@ class DashboardTest extends TestCase
         return User::create([
             'firstname' => ucfirst($role),
             'lastname' => 'User',
-            'email' => $role . '-' . uniqid() . '@example.com',
+            'email' => $role.'-'.uniqid().'@example.com',
             'password' => 'password',
             'role' => $role,
         ]);
@@ -82,8 +94,8 @@ class DashboardTest extends TestCase
 
         $booking = Booking::create([
             'user_id' => $user->id,
-            'reference' => 'VC-DASH-' . uniqid(),
-            'contact_name' => trim($user->firstname . ' ' . $user->lastname),
+            'reference' => 'VC-DASH-'.uniqid(),
+            'contact_name' => trim($user->firstname.' '.$user->lastname),
             'contact_email' => $user->email,
             'check_in' => $checkIn,
             'check_out' => $checkOut,
@@ -114,13 +126,13 @@ class DashboardTest extends TestCase
 
         Payment::create([
             'booking_id' => $booking->id,
-            'reference' => 'PAY-' . $booking->reference,
+            'reference' => 'PAY-'.$booking->reference,
             'provider' => 'demo',
             'method' => 'GCash',
             'amount' => (float) $service->price * 2,
             'currency' => 'PHP',
             'status' => 'paid',
-            'idempotency_key' => 'demo-' . strtolower($booking->reference),
+            'idempotency_key' => 'demo-'.strtolower($booking->reference),
             'qr_token_hash' => hash('sha256', uniqid()),
             'qr_url' => 'http://localhost/pay/x',
             'qr_expires_at' => now()->addHour(),
@@ -236,9 +248,11 @@ class DashboardTest extends TestCase
                 'expected_occupancy' => 50,
                 'factor' => 1,
                 'is_weekend' => false,
+                'is_long_weekend' => false,
+                'season' => 'dry',
                 'holiday' => $offset < 4 ? 'Fixture holiday' : null,
             ],
-            range(0, 59),
+            range(0, 13),
         );
         $this->fakeSarimaxForecast(['forecast' => $forecast]);
         $admin = $this->makeUser('admin');
@@ -254,7 +268,7 @@ class DashboardTest extends TestCase
         $this->assertSame('sarimax', $demandForecast['model']);
         $this->assertCount(14, $demandForecast['forecast']);
         $this->assertEquals(2.0, (float) $demandForecast['forecast'][0]['expected_room_nights']);
-        $this->assertEquals(50.0, (float) $demandForecast['forecast'][0]['expected_occupancy']);
+        $this->assertEquals(100.0, (float) $demandForecast['forecast'][0]['expected_occupancy']);
         $this->assertArrayNotHasKey('recommendations', $demandForecast);
         $this->assertArrayNotHasKey('suggested_price', $demandForecast);
 
@@ -270,7 +284,53 @@ class DashboardTest extends TestCase
             $history = $request->data()['history'] ?? [];
 
             return str_contains($request->url(), '/forecast')
+                && $request->data()['horizon'] === 14
                 && collect($history)->contains(fn (array $point) => $point['bookings'] > 0);
+        });
+    }
+
+    public function test_dashboard_supports_two_year_forecasts_and_monthly_rollups(): void
+    {
+        Carbon::setTestNow('2026-12-01 12:00:00');
+        CarbonImmutable::setTestNow('2026-12-01 12:00:00');
+        $forecast = array_map(
+            fn (int $offset) => [
+                'date' => now()->addDays($offset + 1)->toDateString(),
+                'expected_bookings' => $offset === 1 ? -2 : 2,
+                'expected_occupancy' => $offset === 1 ? -10 : 105,
+                'factor' => 1,
+                'is_weekend' => false,
+                'is_long_weekend' => false,
+                'season' => 'dry',
+                'holiday' => null,
+            ],
+            range(0, 729),
+        );
+        $this->fakeSarimaxForecast(['forecast' => $forecast]);
+
+        $response = $this->actingAs($this->makeUser('admin'))
+            ->getJson('/api/dashboard?forecast_preset=730&backtest_range=90')
+            ->assertOk();
+
+        $demandForecast = $response->json('data.demand_forecast');
+        $this->assertCount(730, $demandForecast['forecast']);
+        $this->assertSame('2026-12-02', $demandForecast['forecast_window']['start']);
+        $this->assertSame(now()->addDays(730)->toDateString(), $demandForecast['forecast_window']['end']);
+        $this->assertSame(2.0, (float) $demandForecast['forecast'][0]['expected_room_nights']);
+        $this->assertSame(100.0, (float) $demandForecast['forecast'][0]['expected_occupancy']);
+        $this->assertSame(0.0, (float) $demandForecast['forecast'][1]['expected_room_nights']);
+        $this->assertSame(0.0, (float) $demandForecast['forecast'][1]['expected_occupancy']);
+        $this->assertCount(24, $demandForecast['monthly_forecast']);
+        $this->assertEquals(
+            1458.0,
+            (float) collect($demandForecast['monthly_forecast'])->sum('expected_room_nights'),
+        );
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/forecast')
+                && $request->data()['horizon'] === 730
+                && $request->data()['backtest_days'] === 90
+                && isset($request->data()['holidays']['2028-12-25']);
         });
     }
 
@@ -287,8 +347,8 @@ class DashboardTest extends TestCase
 
         $booking = Booking::create([
             'user_id' => $customer->id,
-            'reference' => 'VC-DASH-PHT-' . uniqid(),
-            'contact_name' => trim($customer->firstname . ' ' . $customer->lastname),
+            'reference' => 'VC-DASH-PHT-'.uniqid(),
+            'contact_name' => trim($customer->firstname.' '.$customer->lastname),
             'contact_email' => $customer->email,
             'check_in' => $checkIn,
             'check_out' => $checkOut,
@@ -317,7 +377,7 @@ class DashboardTest extends TestCase
 
         Payment::create([
             'booking_id' => $booking->id,
-            'reference' => 'PAY-' . $booking->reference,
+            'reference' => 'PAY-'.$booking->reference,
             'provider' => 'demo',
             'method' => 'GCash',
             'amount' => 5000,
@@ -331,12 +391,15 @@ class DashboardTest extends TestCase
         $this->actingAs($admin)->getJson('/api/dashboard')->assertOk();
 
         Http::assertSent(function ($request) use ($checkInDate) {
-            $history = collect($request->data()['history'] ?? [])->keyBy('date');
+            $history = array_values($request->data()['history'] ?? []);
+            $historyByDate = collect($history)->keyBy('date');
             $previousDate = Carbon::parse($checkInDate)->subDay()->toDateString();
 
             return str_contains($request->url(), '/forecast')
-                && ($history[$checkInDate]['bookings'] ?? 0) === 1
-                && ($history[$previousDate]['bookings'] ?? 0) === 0;
+                && ($history[0]['date'] ?? null) === '2025-01-01'
+                && ($history[count($history) - 1]['date'] ?? null) === now()->toDateString()
+                && ($historyByDate[$checkInDate]['bookings'] ?? 0) === 1
+                && ($historyByDate[$previousDate]['bookings'] ?? 0) === 0;
         });
     }
 
@@ -346,16 +409,28 @@ class DashboardTest extends TestCase
             'backtest' => [
                 'window_days' => 3,
                 'model' => 'sarimax',
+                'folds' => 6,
                 'mae' => 1.5,
                 'mape' => 12.34,
                 'wape' => 9.87,
+                'baseline_model' => 'weekday_seasonal_naive',
+                'baseline_mae' => 2.5,
+                'baseline_wape' => 15.0,
                 'points' => [[
                     'date' => now()->subDay()->toDateString(),
                     'actual_bookings' => 10,
                     'predicted_bookings' => 9,
+                    'baseline_bookings' => 8,
                 ]],
             ],
-            'multipliers' => ['weekend' => 1.31, 'holiday' => 1.62],
+            'multipliers' => [
+                'weekend' => 1.31,
+                'holiday' => 1.62,
+                'long_weekend' => 1.18,
+                'dry_season' => 1.12,
+                'rainy_season' => 0.9,
+                'months' => [1.12, 1.1, 1.08, 1.05, 1.02, 0.98, 0.95, 0.92, 0.9, 0.94, 0.98, 1.1],
+            ],
         ]);
 
         $response = $this->actingAs($this->makeUser('admin'))
@@ -366,15 +441,22 @@ class DashboardTest extends TestCase
         $this->assertEquals(12.3, (float) $accuracy['mape']);
         $this->assertEquals(9.9, (float) $accuracy['wape']);
         $this->assertSame('sarimax', $accuracy['model']);
+        $this->assertSame(6, $accuracy['folds']);
+        $this->assertEquals(15.0, (float) $accuracy['baseline_wape']);
         $this->assertEquals(10.0, (float) $accuracy['points'][0]['actual_room_nights']);
+        $this->assertEquals(8.0, (float) $accuracy['points'][0]['baseline_room_nights']);
 
         $factors = collect($response->json('data.demand_forecast.factors'))->keyBy('key');
         $this->assertStringContainsString('31%', $factors['weekends']['impact']);
         $this->assertStringContainsString('62%', $factors['holidays']['impact']);
+        $this->assertStringContainsString('18%', $factors['long_weekends']['impact']);
+        $this->assertStringContainsString('12%', $factors['seasons']['impact']);
+        $this->assertStringContainsString('January', $factors['monthly_seasonality']['impact']);
 
         Http::assertSent(function ($request) {
             return str_contains($request->url(), '/forecast')
-                && $request->data()['as_of_date'] === now()->toDateString();
+                && $request->data()['as_of_date'] === now()->toDateString()
+                && isset($request->data()['holidays'][(now()->year - 1).'-12-25']);
         });
     }
 
@@ -398,14 +480,23 @@ class DashboardTest extends TestCase
 
     public function test_dashboard_uses_fallback_when_forecasting_fails(): void
     {
+        Carbon::setTestNow('2026-12-24 12:00:00');
         Http::fake(['*' => Http::response(['detail' => 'forecast failed'], 500)]);
 
         $response = $this->actingAs($this->makeUser('admin'))
-            ->getJson('/api/dashboard')
+            ->getJson('/api/dashboard?forecast_preset=730')
             ->assertOk()
             ->assertJsonPath('data.demand_forecast.model', 'fallback');
 
-        $this->assertNotEmpty($response->json('data.demand_forecast.forecast'));
+        $forecast = $response->json('data.demand_forecast.forecast');
+        $this->assertCount(730, $forecast);
+        $this->assertTrue($response->json('data.demand_forecast.forecast.0.is_long_weekend'));
+        $this->assertSame('dry', $response->json('data.demand_forecast.forecast.0.season'));
+        $this->assertTrue(collect($forecast)->every(
+            fn (array $point) => is_numeric($point['expected_occupancy'])
+                && $point['expected_occupancy'] >= 0
+                && $point['expected_occupancy'] <= 100,
+        ));
     }
 
     public function test_dashboard_retries_forecast_when_service_is_waking_up(): void
@@ -415,16 +506,28 @@ class DashboardTest extends TestCase
                 ->push(['detail' => 'service unavailable'], 503)
                 ->push([
                     'model' => 'sarimax',
-                    'forecast' => [[
-                        'date' => now()->addDay()->toDateString(),
-                        'expected_bookings' => 0,
-                        'expected_occupancy' => 0,
-                        'factor' => 1,
-                        'is_weekend' => false,
-                        'holiday' => null,
-                    ]],
+                    'forecast' => array_map(
+                        fn (int $offset) => [
+                            'date' => now()->startOfDay()->addDays($offset + 1)->toDateString(),
+                            'expected_bookings' => 0,
+                            'expected_occupancy' => 0,
+                            'factor' => 1,
+                            'is_weekend' => false,
+                            'is_long_weekend' => false,
+                            'season' => 'dry',
+                            'holiday' => null,
+                        ],
+                        range(0, 29),
+                    ),
                     'backtest' => null,
-                    'multipliers' => ['weekend' => 1.22, 'holiday' => 1.45],
+                    'multipliers' => [
+                        'weekend' => 1.22,
+                        'holiday' => 1.45,
+                        'long_weekend' => 1,
+                        'dry_season' => 1,
+                        'rainy_season' => 1,
+                        'months' => array_fill(0, 12, 1),
+                    ],
                 ]),
         ]);
 
@@ -447,6 +550,22 @@ class DashboardTest extends TestCase
             ->assertJsonPath('data.demand_forecast.model', 'fallback');
 
         $this->assertNotEmpty($response->json('data.demand_forecast.forecast'));
+    }
+
+    public function test_dashboard_accepts_the_selected_weekday_baseline_model(): void
+    {
+        $this->fakeSarimaxForecast(['model' => 'weekday_seasonal_naive']);
+
+        $response = $this->actingAs($this->makeUser('admin'))
+            ->getJson('/api/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.demand_forecast.model', 'weekday_seasonal_naive');
+
+        $factors = collect($response->json('data.demand_forecast.factors'))->keyBy('key');
+        $this->assertSame(
+            'Weekday seasonal baseline selected by rolling validation',
+            $factors['history']['impact'],
+        );
     }
 
     public function test_page_view_tracking_records_a_row(): void

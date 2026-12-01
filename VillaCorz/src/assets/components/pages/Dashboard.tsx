@@ -18,6 +18,12 @@ import {
 import { money } from '../../../lib/format'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import {
+    createBacktestGraphInsights,
+    createOccupancyGraphInsights,
+    createRevenueGraphInsights,
+    resolveDashboardGraphInsight,
+} from '../../../lib/dashboardGraphInsights'
+import {
     getDashboard,
     type DashboardForecastOptions,
 } from '../../../services/dashboardService'
@@ -29,6 +35,7 @@ import type {
     DashboardSeriesPoint,
     DashboardSummary,
 } from '../../../services/types'
+import useDashboardGraphInsight from '../../../hooks/useDashboardGraphInsight'
 import DashboardLineChart from '../admin/DashboardLineChart'
 import type {
     DashboardChartPoint,
@@ -39,6 +46,7 @@ import AdminCard from '../admin/AdminCard'
 import AdminEmptyState from '../admin/AdminEmptyState'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
+import DashboardGraphInsight from '../admin/DashboardGraphInsight'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import AdminPageHeader from '../ui/InteractiveComponents/AdminPageHeader'
 import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
@@ -53,9 +61,18 @@ const rangeLabels: Record<DashboardRange, string> = {
     month: 'This month',
     year: 'This year',
 }
-const forecastPresets = ['14', '30', '60'] as const
-const backtestRanges = [7, 14, 30] as const
+const forecastPresets = [
+    { value: '14', label: '14 days' },
+    { value: '30', label: '30 days' },
+    { value: '60', label: '60 days' },
+    { value: '90', label: '90 days' },
+    { value: '180', label: '6 months' },
+    { value: '365', label: '1 year' },
+    { value: '730', label: '2 years' },
+] as const
+const backtestRanges = [7, 14, 30, 60, 90] as const
 type AnalysisView = 'accuracy' | 'forecast'
+type ForecastRollup = 'daily' | 'monthly'
 type PriceRecommendation = DashboardSummary['room_recommendations'][number]
 
 const numberFormatter = new Intl.NumberFormat('en-PH')
@@ -63,16 +80,34 @@ const revenueChartSeries: DashboardChartSeries[] = [
     { key: 'revenue', label: 'Revenue', color: '#006dfc' },
 ]
 const accuracyChartSeries: DashboardChartSeries[] = [
-    { key: 'actual', label: 'Actual paid days', color: '#64748b' },
+    {
+        key: 'actual',
+        label: 'Actual paid stay-days',
+        color: '#334155',
+        strokeWidth: 2.75,
+    },
     {
         key: 'predicted',
-        label: 'Predicted paid days',
+        label: 'SARIMAX forecast',
         color: '#006dfc',
         strokeDasharray: '6 4',
+        strokeWidth: 1.5,
+    },
+    {
+        key: 'baseline',
+        label: 'Weekday seasonal baseline',
+        color: '#d97706',
+        strokeDasharray: '3 3',
+        strokeWidth: 1.5,
     },
 ]
 const occupancyChartSeries: DashboardChartSeries[] = [
-    { key: 'occupancy', label: 'Forecast occupancy', color: '#006dfc' },
+    {
+        key: 'occupancy',
+        label: 'Forecast occupancy',
+        color: '#006dfc',
+        strokeWidth: 2.5,
+    },
 ]
 const analysisChartLegendId = 'analysis-chart-legend'
 const focusRing =
@@ -90,6 +125,9 @@ const statusTone = (status: string) => {
 }
 
 const formatPercent = (value: number) => `${value.toFixed(1)}%`
+const accuracyFormatter = new Intl.NumberFormat('en-PH', {
+    maximumFractionDigits: 2,
+})
 
 const formatChartDate = (value: string) => {
     const parsed = new Date(`${value}T00:00:00Z`)
@@ -145,10 +183,15 @@ const aggregateYearPoints = (
         .map(([, bucket]) => bucket)
 }
 
-const modelLabel = (model: string) =>
-    model.toLowerCase() === 'sarimax'
-        ? 'SARIMAX'
-        : model.replaceAll('_', ' ')
+const modelLabel = (model: string) => {
+    const labels: Record<string, string> = {
+        sarimax: 'SARIMAX',
+        weekday_seasonal_naive: 'Weekday seasonal naive',
+        fallback: 'Fallback',
+    }
+
+    return labels[model.toLowerCase()] ?? model.replaceAll('_', ' ')
+}
 
 const Skeleton = ({ className = '' }: { className?: string }) => (
     <div
@@ -271,14 +314,14 @@ const AnalysisChartSkeleton = () => (
 const ForecastSummarySkeleton = () => (
     <div role="status" aria-label="Loading forecast summary" className="mt-3">
         <span className="sr-only">Loading forecast summary</span>
-        <ul className="grid gap-4 sm:grid-cols-2" aria-hidden="true">
-            {Array.from({ length: 2 }).map((_, i) => (
+        <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-hidden="true">
+            {Array.from({ length: 4 }).map((_, i) => (
                 <li
                     key={i}
-                    className="rounded-xl border border-[rgba(0,0,0,0.06)] bg-white p-4 shadow-sm"
+                    className="rounded-xl border border-[rgba(0,0,0,0.06)] bg-white p-3 shadow-sm"
                 >
                     <Skeleton className="h-3 w-28 rounded-sm" />
-                    <Skeleton className="mt-3 h-8 w-24 rounded-sm" />
+                    <Skeleton className="mt-2 h-7 w-24 rounded-sm" />
                     <Skeleton className="mt-2 h-3 w-4/5 rounded-sm" />
                 </li>
             ))}
@@ -417,7 +460,9 @@ const Dashboard = () => {
     const [searchParams, setSearchParams] = useSearchParams()
     const range = parseRange(searchParams.get('range'))
     const [forecastPreset, setForecastPreset] =
-        useState<(typeof forecastPresets)[number]>('30')
+        useState<(typeof forecastPresets)[number]['value']>('30')
+    const [forecastRollup, setForecastRollup] =
+        useState<ForecastRollup>('daily')
     const [backtestRange, setBacktestRange] =
         useState<(typeof backtestRanges)[number]>(14)
     const [includeHolidays, setIncludeHolidays] = useState(true)
@@ -439,6 +484,13 @@ const Dashboard = () => {
     const [priceAdjustmentLoading, setPriceAdjustmentLoading] = useState(false)
     const [priceAdjustmentError, setPriceAdjustmentError] = useState('')
     const [priceAdjustmentNotice, setPriceAdjustmentNotice] = useState('')
+    const revenueGraphInsight = useDashboardGraphInsight()
+    const backtestGraphInsight = useDashboardGraphInsight()
+    const occupancyGraphInsight = useDashboardGraphInsight()
+    const [analysisSelection, setAnalysisSelection] = useState<{
+        key: string
+        index: number
+    } | null>(null)
 
     const requestKey = [
         range,
@@ -448,6 +500,7 @@ const Dashboard = () => {
         includeWeekends,
         refreshToken,
     ].join('|')
+    const analysisStateKey = `${requestKey}|${analysisView}`
     const [revenueSelection, setRevenueSelection] = useState<{
         key: string
         index: number
@@ -457,6 +510,10 @@ const Dashboard = () => {
     const selectRevenueIndex = (index: number | null) => {
         setRevenueSelection(index === null ? null : { key: requestKey, index })
     }
+    const selectedAnalysisIndex =
+        analysisSelection?.key === analysisStateKey
+            ? analysisSelection.index
+            : null
 
     useEffect(() => {
         let active = true
@@ -515,13 +572,38 @@ const Dashboard = () => {
         () =>
             (demandForecast?.forecast ?? [])
                 .slice(0, Number(forecastPreset))
-                .map((point) => ({
-                    label: point.label,
-                    annotation: point.holiday ?? undefined,
-                    values: { occupancy: point.expected_occupancy },
-                })),
+                .map((point, index, points) => {
+                    const context =
+                        point.holiday ??
+                        (point.is_long_weekend
+                            ? 'Long weekend'
+                            : point.season !== points[index - 1]?.season
+                              ? `${point.season === 'dry' ? 'Dry' : 'Rainy'} season`
+                              : undefined)
+
+                    return {
+                        label: point.label,
+                        fullLabel: formatChartDate(point.date),
+                        annotation: context
+                            ? `${numberFormatter.format(point.expected_room_nights)} paid stay-days · ${context}`
+                            : `${numberFormatter.format(point.expected_room_nights)} paid stay-days`,
+                        values: { occupancy: point.expected_occupancy },
+                    }
+                }),
         [demandForecast, forecastPreset],
     )
+    const monthlyOccupancyPoints = useMemo<DashboardChartPoint[]>(
+        () =>
+            (demandForecast?.monthly_forecast ?? []).map((point) => ({
+                label: point.label,
+                annotation: `${point.days} days; ${numberFormatter.format(point.expected_room_nights)} paid stay-days`,
+                values: { occupancy: point.expected_occupancy },
+            })),
+        [demandForecast],
+    )
+    const useMonthlyRollup =
+        Number(forecastPreset) > 90 ||
+        (forecastRollup === 'monthly' && Number(forecastPreset) > 60)
     const reportHref = useCallback(
         (
             report: AdminReportKind,
@@ -655,9 +737,11 @@ const Dashboard = () => {
         () =>
             accuracyPoints.map((point) => ({
                 label: point.label,
+                fullLabel: formatChartDate(point.date),
                 values: {
                     actual: point.actual_room_nights,
                     predicted: point.predicted_room_nights,
+                    baseline: point.baseline_room_nights,
                 },
             })),
         [accuracyPoints],
@@ -701,10 +785,86 @@ const Dashboard = () => {
     const isAccuracy = analysisView === 'accuracy'
     const analysisChartPoints = isAccuracy
         ? accuracyChartPoints
-        : occupancyPoints
+        : useMonthlyRollup
+          ? monthlyOccupancyPoints
+          : occupancyPoints
     const analysisChartSeries = isAccuracy
         ? accuracyChartSeries
         : occupancyChartSeries
+    const revenueInsightData = useMemo(
+        () =>
+            createRevenueGraphInsights(
+                revenueChartPoints,
+                isYearRange ? 'month' : 'day',
+            ),
+        [revenueChartPoints, isYearRange],
+    )
+    const backtestInsightData = useMemo(
+        () => createBacktestGraphInsights(demandForecast?.accuracy),
+        [demandForecast?.accuracy],
+    )
+    const occupancyInsightData = useMemo(
+        () =>
+            createOccupancyGraphInsights(
+                demandForecast,
+                useMonthlyRollup,
+                Number(forecastPreset),
+            ),
+        [demandForecast, forecastPreset, useMonthlyRollup],
+    )
+    const revenueInsightPresentation = resolveDashboardGraphInsight(
+        revenueInsightData.descriptors[selectedRevenueIndex ?? -1],
+        selectedRevenueIndex,
+        revenueInsightData.overview,
+        revenueGraphInsight.state,
+    )
+    const analysisInsightData = isAccuracy
+        ? backtestInsightData
+        : occupancyInsightData
+    const analysisGraphInsight = resolveDashboardGraphInsight(
+        analysisInsightData.descriptors[selectedAnalysisIndex ?? -1],
+        selectedAnalysisIndex,
+        analysisInsightData.overview,
+        isAccuracy
+            ? backtestGraphInsight.state
+            : occupancyGraphInsight.state,
+    )
+    const selectRevenuePoint = (index: number | null) => {
+        selectRevenueIndex(index)
+        if (index === null) {
+            revenueGraphInsight.clearInsight()
+            return
+        }
+
+        const descriptor = revenueInsightData.descriptors[index]
+        if (descriptor) {
+            void revenueGraphInsight.requestInsight(
+                descriptor.request,
+                descriptor.fallback,
+            )
+        }
+    }
+    const selectAnalysisPoint = (index: number | null) => {
+        setAnalysisSelection(
+            index === null ? null : { key: analysisStateKey, index },
+        )
+        const graphInsight = isAccuracy
+            ? backtestGraphInsight
+            : occupancyGraphInsight
+
+        if (index === null) {
+            graphInsight.clearInsight()
+            return
+        }
+
+        const descriptor = analysisInsightData.descriptors[index]
+        if (descriptor) {
+            void graphInsight.requestInsight(
+                descriptor.request,
+                descriptor.fallback,
+            )
+        }
+    }
     const visibleBookings = useMemo(
         () => (showAllBookings ? bookings : bookings.slice(0, 5)),
         [bookings, showAllBookings],
@@ -1109,7 +1269,7 @@ const Dashboard = () => {
                                         formatValue={money}
                                         strokeWidth={2}
                                         selectedIndex={selectedRevenueIndex}
-                                        onSelectPoint={selectRevenueIndex}
+                                        onSelectPoint={selectRevenuePoint}
                                         axisLabel={
                                             isYearRange
                                                 ? 'Monthly revenue (PHP)'
@@ -1119,9 +1279,9 @@ const Dashboard = () => {
 
                                     {!selectedRevenuePoint && (
                                         <p className="mt-2 text-center text-[11px] text-slate-500">
-                                            {`Click the line to inspect a ${
+                                            {`The insight below summarizes the full chart. Select a ${
                                                 isYearRange ? 'month' : 'day'
-                                            }`}
+                                            } for a point-specific Ollama explanation.`}
                                         </p>
                                     )}
 
@@ -1149,7 +1309,7 @@ const Dashboard = () => {
                                                 </div>
                                                 <button
                                                     type="button"
-                                                    onClick={() => selectRevenueIndex(null)}
+                                                    onClick={() => selectRevenuePoint(null)}
                                                     aria-label={
                                                         isYearRange
                                                             ? 'Close month details'
@@ -1214,6 +1374,10 @@ const Dashboard = () => {
                                                 )}
                                         </div>
                                     )}
+                                    <DashboardGraphInsight
+                                        insight={revenueInsightPresentation.insight}
+                                        status={revenueInsightPresentation.status}
+                                    />
                                 </>
                             )}
 
@@ -1283,8 +1447,8 @@ const Dashboard = () => {
                                 Occupancy forecast
                             </h2>
                             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-                                See expected paid days and occupancy by day,
-                                with a backtest of the model's accuracy.
+                                Forecast paid room-stay days and estimated occupancy,
+                                with rolling validation against a weekday baseline.
                             </p>
                         </div>
                     </div>
@@ -1358,9 +1522,12 @@ const Dashboard = () => {
                         </WarmTooltip>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                        <div className="lg:col-span-7">
-                            <AdminCard className="min-w-0 h-full rounded-2xl border border-[rgba(0,0,0,0.08)]">
+                    <div
+                        data-testid="forecast-chart-summary-layout"
+                        className="grid grid-cols-1 gap-4"
+                    >
+                        <div className="min-w-0">
+                            <AdminCard className="min-w-0 w-full rounded-2xl border border-[rgba(0,0,0,0.08)]">
                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                     <div>
                                         <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -1371,14 +1538,16 @@ const Dashboard = () => {
                                         </h3>
                                         <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">
                                             {isAccuracy
-                                                ? 'Compare recent paid days with the SARIMAX backtest.'
-                                                : 'Expected share of available paid-day capacity occupied each day.'}
+                                                ? 'Solid line: actual demand. Patterned lines: model forecasts. Select a point to inspect it.'
+                                                : 'Forecast occupancy is estimated from paid stay-days and available capacity. Select a point for details.'}
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap items-end gap-3">
                                         <div className="grid min-w-0 gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                                             <WarmTooltip
-                                                content={isAccuracy ? 'Past days to compare results.' : 'Days to forecast occupancy.'}
+                                                content={isAccuracy
+                                                    ? 'Past days to compare results. Windows of 60 days or more require at least one year of training history.'
+                                                    : 'Daily outlooks are available through 90 days; longer horizons use monthly planning projections.'}
                                                 side="top"
                                                 size="sm"
                                             >
@@ -1394,41 +1563,171 @@ const Dashboard = () => {
                                                     if (isAccuracy) {
                                                         setBacktestRange(Number(value) as (typeof backtestRanges)[number]);
                                                     } else {
-                                                        setForecastPreset(value as (typeof forecastPresets)[number]);
+                                                        setForecastPreset(value as (typeof forecastPresets)[number]['value']);
                                                     }
                                                 }}
                                                 options={isAccuracy
                                                     ? backtestRanges.map((days) => ({ value: String(days), label: `Last ${days} days` }))
-                                                    : forecastPresets.map((days) => ({ value: days, label: `${days} days` }))}
+                                                    : forecastPresets.map(({ value, label }) => ({ value, label }))}
                                                 showTags={false}
                                                 size="md"
                                                 menuWidth={160}
                                             />
                                         </div>
+                                        {!isAccuracy && Number(forecastPreset) > 60 && Number(forecastPreset) <= 90 && (
+                                            <div className="grid min-w-0 gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                                <span>Chart rollup</span>
+                                                <GlideSelect
+                                                    ariaLabel="Forecast chart rollup"
+                                                    value={forecastRollup}
+                                                    onChange={(value) =>
+                                                        setForecastRollup(value as ForecastRollup)
+                                                    }
+                                                    options={[
+                                                        { value: 'daily', label: 'Daily' },
+                                                        { value: 'monthly', label: 'Monthly' },
+                                                    ]}
+                                                    showTags={false}
+                                                    size="md"
+                                                    menuWidth={160}
+                                                />
+                                            </div>
+                                        )}
+                                        {!isAccuracy && Number(forecastPreset) > 90 && (
+                                            <span className="pb-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                                Monthly planning projection
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
-                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                                    <span className="rounded-full bg-slate-50 px-3 py-1.5 font-jakarta-serif text-[10px] font-medium capitalize text-slate-600">
-                                        {modelLabel(demandForecast?.model ?? 'sarimax')}
-                                    </span>
+                                <div className="mt-4 space-y-3">
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <span className="w-fit rounded-full bg-slate-50 px-3 py-1.5 font-jakarta-serif text-[10px] font-medium capitalize text-slate-600">
+                                            Forecast model: {modelLabel(demandForecast?.model ?? 'sarimax')}
+                                        </span>
+                                        {!isAccuracy && (
+                                            <ul
+                                                id={analysisChartLegendId}
+                                                className="grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-x-4"
+                                                aria-label="Chart legend"
+                                            >
+                                                {analysisChartSeries.map((series) => (
+                                                    <li key={series.key} className="inline-flex min-w-0 items-center gap-2 text-[11px] text-slate-700">
+                                                        <span aria-hidden="true" className="w-5 shrink-0 border-t-2" style={{ borderColor: series.color, borderTopStyle: series.strokeDasharray ? 'dashed' : 'solid', borderTopWidth: series.strokeWidth ?? 2 }} />
+                                                        <span>{series.label}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+
                                     {isAccuracy && demandForecast?.accuracy && (
-                                        <WarmTooltip content="Prediction error (lower is better)." side="top" size="sm">
-                                            <span className="font-jakarta-serif text-[10px] tabular-nums text-slate-500">
-                                                MAE {demandForecast.accuracy.mae}
-                                                {demandForecast.accuracy.mape !== null && ` • MAPE ${demandForecast.accuracy.mape}%`}
-                                                {demandForecast.accuracy.wape != null && ` • WAPE ${demandForecast.accuracy.wape}%`}
-                                            </span>
-                                        </WarmTooltip>
+                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                            <section
+                                                aria-label="Mean absolute error comparison"
+                                                className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.06)] bg-slate-50/70 px-3 py-2.5"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">
+                                                        MAE
+                                                    </h4>
+                                                    <span className="text-[10px] text-slate-500">
+                                                        Lower is better
+                                                    </span>
+                                                </div>
+                                                <dl className="mt-2 grid grid-cols-2 gap-3">
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-slate-500">
+                                                            SARIMAX
+                                                        </dt>
+                                                        <dd className="mt-0.5 font-jakarta-serif text-base font-semibold tabular-nums text-slate-900">
+                                                            {accuracyFormatter.format(demandForecast.accuracy.mae)}
+                                                        </dd>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-slate-500">
+                                                            Weekday baseline
+                                                        </dt>
+                                                        <dd className="mt-0.5 font-jakarta-serif text-base font-semibold tabular-nums text-slate-900">
+                                                            {accuracyFormatter.format(demandForecast.accuracy.baseline_mae)}
+                                                        </dd>
+                                                    </div>
+                                                </dl>
+                                            </section>
+
+                                            <section
+                                                aria-label="Percentage error comparison"
+                                                className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.06)] bg-slate-50/70 px-3 py-2.5"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h4 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">
+                                                        WAPE
+                                                    </h4>
+                                                    <span className="text-[10px] text-slate-500">
+                                                        Lower is better
+                                                    </span>
+                                                </div>
+                                                <dl className="mt-2 grid grid-cols-2 gap-3">
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-slate-500">
+                                                            SARIMAX
+                                                        </dt>
+                                                        <dd className="mt-0.5 font-jakarta-serif text-base font-semibold tabular-nums text-slate-900">
+                                                            {demandForecast.accuracy.wape != null
+                                                                ? formatPercent(demandForecast.accuracy.wape)
+                                                                : '—'}
+                                                        </dd>
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-slate-500">
+                                                            Weekday baseline
+                                                        </dt>
+                                                        <dd className="mt-0.5 font-jakarta-serif text-base font-semibold tabular-nums text-slate-900">
+                                                            {demandForecast.accuracy.baseline_wape != null
+                                                                ? formatPercent(demandForecast.accuracy.baseline_wape)
+                                                                : '—'}
+                                                        </dd>
+                                                    </div>
+                                                </dl>
+                                                {demandForecast.accuracy.mape !== null && (
+                                                    <p className="mt-2 text-[10px] text-slate-500">
+                                                        SARIMAX MAPE {formatPercent(demandForecast.accuracy.mape)}
+                                                    </p>
+                                                )}
+                                            </section>
+
+                                            <section
+                                                aria-label="Rolling validation windows"
+                                                className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.06)] bg-slate-50/70 px-3 py-2.5"
+                                            >
+                                                <h4 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-600">
+                                                    Rolling windows
+                                                </h4>
+                                                <p className="mt-1 font-jakarta-serif text-base font-semibold tabular-nums text-slate-900">
+                                                    {demandForecast.accuracy.folds}
+                                                </p>
+                                                <p className="text-[10px] text-slate-500">
+                                                    {demandForecast.accuracy.window_days}-day validation folds
+                                                </p>
+                                            </section>
+                                        </div>
                                     )}
-                                    <ul id={analysisChartLegendId} className="flex flex-wrap gap-x-4 gap-y-2" aria-label="Chart legend">
-                                        {analysisChartSeries.map((series) => (
-                                            <li key={series.key} className="inline-flex items-center gap-2 text-[10px] text-slate-600">
-                                                <span aria-hidden="true" className="w-4 border-t-2" style={{ borderColor: series.color, borderTopStyle: series.strokeDasharray ? 'dashed' : 'solid' }} />
-                                                {series.label}
-                                            </li>
-                                        ))}
-                                    </ul>
+
+                                    {isAccuracy && (
+                                        <ul
+                                            id={analysisChartLegendId}
+                                            className="grid grid-cols-2 gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-4"
+                                            aria-label="Chart legend"
+                                        >
+                                            {analysisChartSeries.map((series) => (
+                                                <li key={series.key} className="inline-flex min-w-0 items-center gap-2 text-[11px] text-slate-700">
+                                                    <span aria-hidden="true" className="w-5 shrink-0 border-t-2" style={{ borderColor: series.color, borderTopStyle: series.strokeDasharray ? 'dashed' : 'solid', borderTopWidth: series.strokeWidth ?? 2 }} />
+                                                    <span>{series.label}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
                                 </div>
 
                                 {loading ? (
@@ -1447,28 +1746,50 @@ const Dashboard = () => {
                                         <DashboardLineChart
                                             points={analysisChartPoints}
                                             series={analysisChartSeries}
-                                            ariaLabel={isAccuracy ? `Actual and predicted paid days over the last ${demandForecast?.accuracy?.window_days ?? backtestRange} days` : `Forecast occupancy over the next ${forecastPreset} days`}
+                                            ariaLabel={isAccuracy ? `Actual paid stay-days, SARIMAX forecast, and weekday seasonal baseline for the latest holdout; metrics aggregate over ${demandForecast?.accuracy?.folds ?? 0} rolling windows` : `${useMonthlyRollup ? 'Monthly average' : 'Daily'} forecast occupancy over the next ${forecastPreset} days`}
                                             formatValue={isAccuracy ? undefined : formatPercent}
                                             axisLabel={
-                                                isAccuracy ? 'Paid days' : 'Occupancy (%)'
+                                                isAccuracy ? 'Paid stay-days' : 'Occupancy (%)'
                                             }
                                             maxValue={isAccuracy ? undefined : 100}
                                             legendId={analysisChartLegendId}
+                                            strokeWidth={2.5}
+                                            selectedIndex={selectedAnalysisIndex}
+                                            onSelectPoint={selectAnalysisPoint}
+                                            height={320}
+                                            compactHeight={240}
                                         />
                                     </div>
                                 )}
+                                {!loading && !error && demandForecast && (
+                                    <p className="mt-2 text-center text-[11px] text-slate-500">
+                                        {selectedAnalysisIndex === null
+                                            ? 'Select a point for a point-specific Ollama explanation.'
+                                            : 'Select the point again or click the chart background to return to the overall summary.'}
+                                    </p>
+                                )}
+                                {!loading && !error && demandForecast && (
+                                    <DashboardGraphInsight
+                                        insight={analysisGraphInsight.insight}
+                                        status={analysisGraphInsight.status}
+                                    />
+                                )}
                             </AdminCard>
                         </div>
-                        <div className="lg:col-span-5 flex flex-col justify-between bg-transparent border-0 shadow-none p-0">
+                        <div className="min-w-0">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Forecast summary</p>
-                                    <h3 className="mt-1 font-jakarta-serif text-xl font-bold tracking-tight">Demand outlook</h3>
+                                    <h3 className="mt-1 font-jakarta-serif text-lg font-bold tracking-tight">Demand outlook</h3>
                                     <p className="mt-1 text-xs leading-5 text-slate-500">
                                         {demandForecast?.forecast_window ? `${demandForecast.forecast_window.start} to ${demandForecast.forecast_window.end}` : 'Expected demand for the selected window.'}
                                     </p>
                                 </div>
-                                <span className="font-jakarta-serif text-xs tabular-nums text-slate-500">{demandForecast?.forecast.length ?? 0} days</span>
+                                <span className="font-jakarta-serif text-xs tabular-nums text-slate-500">
+                                    {useMonthlyRollup
+                                        ? `${demandForecast?.monthly_forecast.length ?? 0} months`
+                                        : `${demandForecast?.forecast.length ?? 0} days`}
+                                </span>
                             </div>
                             {loading ? (
                                 <ForecastSummarySkeleton />
@@ -1481,26 +1802,28 @@ const Dashboard = () => {
                                 <p className="py-8 text-sm text-slate-500">No forecast data is available for this window.</p>
                             ) : (
                                 <>
-                                    <div className="mt-4 grid grid-cols-2 gap-3.5">
-                                        <div className="bg-white border-[1.5px] border-[#0066FF] rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-                                            <div className="flex items-start justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Average occupancy</p><span className="p-2 rounded-xl bg-blue-50 text-blue-600"><BedDouble className="size-4" /></span></div>
-                                            <p className="mt-2 font-jakarta-serif text-3xl font-bold tracking-tight text-slate-900">{formatPercent(demandForecast.average_forecast_occupancy)}</p>
+                                    <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                                        <div className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white p-3 shadow-sm">
+                                            <div className="flex items-start justify-between gap-2"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Average occupancy</p><span className="shrink-0 rounded-lg bg-blue-50 p-1.5 text-blue-600"><BedDouble className="size-4" /></span></div>
+                                            <p className="mt-1.5 font-jakarta-serif text-2xl font-bold tracking-tight text-slate-900">{formatPercent(demandForecast.average_forecast_occupancy)}</p>
                                             <p className="mt-1 text-[11px] text-slate-500">Across the selected forecast window.</p>
                                         </div>
-                                        <div className="bg-white border-[1.5px] border-[#0066FF] rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-                                            <div className="flex items-start justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Expected paid days</p><span className="p-2 rounded-xl bg-blue-50 text-blue-600"><CalendarCheck className="size-4" /></span></div>
-                                            <p className="mt-2 font-jakarta-serif text-3xl font-bold tracking-tight text-slate-900">{numberFormatter.format(demandForecast.expected_room_nights)}</p>
+                                        <div className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white p-3 shadow-sm">
+                                            <div className="flex items-start justify-between gap-2"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Expected paid days</p><span className="shrink-0 rounded-lg bg-blue-50 p-1.5 text-blue-600"><CalendarCheck className="size-4" /></span></div>
+                                            <p className="mt-1.5 font-jakarta-serif text-2xl font-bold tracking-tight text-slate-900">{numberFormatter.format(demandForecast.expected_room_nights)}</p>
                                             <p className="mt-1 text-[11px] text-slate-500">Total paid 22-hour stays projected.</p>
                                         </div>
-                                        <div className="bg-white border-[1.5px] border-[#0066FF] rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-                                            <div className="flex items-start justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Peak day</p><span className="p-2 rounded-xl bg-blue-50 text-blue-600"><TrendingUp className="size-4" /></span></div>
-                                            <p className="mt-2 font-jakarta-serif text-3xl font-bold tracking-tight text-slate-900">{demandForecast.peak_day?.label ?? '—'}</p>
+                                        <div className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white p-3 shadow-sm">
+                                            <div className="flex items-start justify-between gap-2"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Peak day</p><span className="shrink-0 rounded-lg bg-blue-50 p-1.5 text-blue-600"><TrendingUp className="size-4" /></span></div>
+                                            <p className="mt-1.5 font-jakarta-serif text-2xl font-bold tracking-tight text-slate-900">{demandForecast.peak_day?.label ?? '—'}</p>
                                             <p className="mt-1 text-[11px] text-slate-500">{demandForecast.peak_day ? `${formatPercent(demandForecast.peak_day.expected_occupancy)} projected occupancy` : 'No peak day projected.'}</p>
                                         </div>
-                                        <div className="bg-white border-[1.5px] border-[#0066FF] rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-                                            <div className="flex items-start justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Holiday dates</p><span className="p-2 rounded-xl bg-blue-50 text-blue-600"><Sun className="size-4" /></span></div>
-                                            <p className="mt-2 font-jakarta-serif text-3xl font-bold tracking-tight text-slate-900">{demandForecast.holiday_days}</p>
-                                            <p className="mt-1 text-[11px] text-slate-500">Holidays inside the forecast window.</p>
+                                        <div className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white p-3 shadow-sm">
+                                            <div className="flex items-start justify-between gap-2"><p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">Holiday dates</p><span className="shrink-0 rounded-lg bg-blue-50 p-1.5 text-blue-600"><Sun className="size-4" /></span></div>
+                                            <p className="mt-1.5 font-jakarta-serif text-2xl font-bold tracking-tight text-slate-900">{demandForecast.holiday_days}</p>
+                                            <p className="mt-1 text-[11px] text-slate-500">
+                                                Holidays and {demandForecast.long_weekend_days} long-weekend days.
+                                            </p>
                                         </div>
                                     </div>
                                     <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2" aria-label="Forecast factors">
