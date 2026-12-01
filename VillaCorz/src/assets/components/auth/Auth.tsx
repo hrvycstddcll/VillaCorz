@@ -44,7 +44,7 @@ const RememberMeField = ({ checked }: { checked: boolean }) => (
 )
 
 const logo =
-    'https://res.cloudinary.com/ql4hruc3/image/upload/v1791786033/VillaCorzLogo.png'
+    'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364127/villacorz/ui/src/assets/VillaCorz-SVGLogo.svg'
 
 const collageImage =
     'https://res.cloudinary.com/ql4hruc3/image/upload/v1791785313/CenterCollage.png'
