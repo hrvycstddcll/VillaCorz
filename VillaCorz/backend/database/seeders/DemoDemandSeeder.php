@@ -37,12 +37,17 @@ class DemoDemandSeeder extends Seeder
         $pool = $rooms->isNotEmpty() ? $rooms : $services->values();
         $holidays = $this->philippineHolidays();
 
-        for ($offset = 365; $offset >= 1; $offset--) {
-            $date = now()->startOfDay()->subDays($offset);
+        $start = $this->historyStart();
+        $end = $this->revenueEnd();
+        $cursor = $start->copy();
+
+        while ($cursor->lte($end)) {
+            $date = $cursor->copy();
             $dateKey = $date->toDateString();
             $weekday = (int) $date->dayOfWeek;
             $isPeakMonth = in_array((int) $date->month, [4, 5, 11, 12], true);
             $isLowMonth = in_array((int) $date->month, [1, 2, 6, 9], true);
+            $isAnchorDay = (int) $date->day === 1;
 
             $weekdayBase = [0 => 0, 1 => 0, 2 => 0, 3 => 0, 4 => 1, 5 => 1, 6 => 1];
             $count = $weekdayBase[$weekday] ?? 0;
@@ -53,7 +58,7 @@ class DemoDemandSeeder extends Seeder
                 $count += 1;
             }
             if ($isLowMonth) {
-                $count = 0;
+                $count = crc32('low-'.$dateKey) % 3 === 0 ? 1 : 0;
             }
             if (crc32('spike-'.$dateKey) % 12 === 0) {
                 $count += 1;
@@ -62,6 +67,9 @@ class DemoDemandSeeder extends Seeder
                 $count = 0;
             }
             $count = max(0, $count);
+            if ($isAnchorDay || $date->isSameDay($start) || $date->isSameDay($end)) {
+                $count = max(1, $count);
+            }
 
             $candidates = [];
             for ($index = 0; $index < $count; $index++) {
@@ -71,16 +79,29 @@ class DemoDemandSeeder extends Seeder
                     continue;
                 }
 
-                $service = $pool[crc32($reference) % $pool->count()];
-                $paidDays = 1 + (crc32('paid-days-'.$reference) % 3);
+                $forceAnchor = $index === 0
+                    && ($isAnchorDay || $date->isSameDay($start) || $date->isSameDay($end));
+                $service = $forceAnchor
+                    ? $pool->sortBy('price')->first()
+                    : $pool[crc32($reference) % $pool->count()];
+                $remainingDays = $date->diffInDays($end) + 1;
+                $paidDays = $forceAnchor
+                    ? 1
+                    : min(1 + (crc32('paid-days-'.$reference) % 3), max(1, $remainingDays));
                 $leadDays = 3 + (crc32('lead-'.$reference) % 46);
                 $checkIn = StayTime::parseLocal(
-                    $date->copy()->addDays($leadDays)->toDateString(),
+                    $date->toDateString(),
                     StayPolicy::defaultCheckInTime(),
                 );
                 $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
-                $createdAt = $date->copy()
-                    ->setTime(8 + (crc32('hour-'.$reference) % 13), crc32('minute-'.$reference) % 60);
+                $hour = 8 + (crc32('hour-'.$reference) % 13);
+                $minute = crc32('minute-'.$reference) % 60;
+                $createdAt = $forceAnchor
+                    ? $date->copy()->setTime($hour, $minute)
+                    : $date->copy()->subDays($leadDays)->setTime($hour, $minute);
+                if ($createdAt->lt($start)) {
+                    $createdAt = $start->copy()->setTime($hour, $minute);
+                }
                 $customer = $customers[crc32('customer-'.$reference) % $customers->count()];
                 $total = $this->bookingTotal($service, $checkIn, $paidDays);
 
@@ -184,7 +205,11 @@ class DemoDemandSeeder extends Seeder
                     'updated_at' => $createdAt,
                 ])->saveQuietly();
             }
+
+            $cursor->addDay();
         }
+
+        $this->seedAvailabilityBlockers($start, $this->historyEnd(), $services, $customers);
     }
 
     /**
@@ -240,6 +265,132 @@ class DemoDemandSeeder extends Seeder
         Payment::query()->whereIn('booking_id', $bookingIds)->delete();
         BookingRoom::query()->whereIn('booking_id', $bookingIds)->delete();
         Booking::query()->whereIn('id', $bookingIds)->delete();
+    }
+
+    private function seedAvailabilityBlockers(
+        Carbon $start,
+        Carbon $end,
+        $services,
+        $customers,
+    ): void {
+        $villa = $services->firstWhere('kind', 'exclusive');
+        if ($villa === null || $customers->isEmpty()) {
+            return;
+        }
+
+        $customer = $customers->first();
+        $cursor = $start->copy();
+
+        while ($cursor->lte($end)) {
+            $date = $cursor->copy();
+            $dateKey = $date->toDateString();
+
+            if (! $this->shouldSeedBlocker($date, $end)) {
+                $cursor->addDay();
+                continue;
+            }
+
+            $reference = 'VC-DEMAND-BLOCK-'.$dateKey;
+            $paidReference = 'PAY-DEMAND-BLOCK-'.$dateKey;
+
+            if (! Booking::where('reference', $reference)->exists()) {
+                $checkIn = StayTime::parseLocal(
+                    $dateKey,
+                    StayPolicy::defaultCheckInTime(),
+                );
+                $checkOut = StayPolicy::checkOutFor($checkIn, 1);
+                $createdAt = $date->copy()->setTime(9, 0);
+                $paidAt = $createdAt->copy()->addMinutes(10);
+                $total = $this->bookingTotal($villa, $checkIn, 1);
+
+                $booking = Booking::create([
+                    'user_id' => $customer->id,
+                    'reference' => $reference,
+                    'contact_name' => trim($customer->firstname.' '.$customer->lastname),
+                    'contact_email' => $customer->email,
+                    'contact_phone' => null,
+                    'check_in' => $checkIn,
+                    'check_out' => $checkOut,
+                    'paid_days' => 1,
+                    'nights' => 1,
+                    'adults' => 2,
+                    'kids' => 0,
+                    'subtotal' => $total,
+                    'total' => $total,
+                    'currency' => 'PHP',
+                    'status' => 'confirmed',
+                    'payment_method' => 'GCash',
+                    'confirmed_at' => $createdAt->copy()->addMinutes(5),
+                    'completed_at' => $checkOut->isPast() ? $checkOut : null,
+                    'confirmation_email_sent_at' => $createdAt->copy()->addMinutes(15),
+                    'idempotency_key' => 'seed-demand-block-booking-'.$dateKey,
+                    'request_hash' => hash('sha256', $reference),
+                ]);
+                $booking->forceFill([
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
+                ])->saveQuietly();
+
+                BookingRoom::create([
+                    'booking_id' => $booking->id,
+                    'service_id' => $villa->id,
+                    'service_name' => $villa->name,
+                    'kind' => $villa->kind,
+                    'adults' => 2,
+                    'kids' => 0,
+                    'weekday_price' => $villa->price,
+                    'weekend_price' => $villa->weekend_price ?? $villa->price,
+                    'line_total' => $total,
+                ]);
+
+                $payment = Payment::create([
+                    'booking_id' => $booking->id,
+                    'reference' => $paidReference,
+                    'provider' => 'demo',
+                    'method' => 'GCash',
+                    'amount' => $total,
+                    'currency' => 'PHP',
+                    'status' => 'paid',
+                    'idempotency_key' => 'seed-demand-block-payment-'.$dateKey,
+                    'qr_token_hash' => hash('sha256', 'seed-demand-block-token-'.$dateKey),
+                    'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/block-'.$dateKey,
+                    'qr_expires_at' => $createdAt->copy()->addHour(),
+                    'paid_at' => $paidAt,
+                ]);
+                $payment->forceFill([
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
+                ])->saveQuietly();
+            }
+
+            $cursor->addDay();
+        }
+    }
+
+    private function shouldSeedBlocker(Carbon $date, Carbon $end): bool
+    {
+        if ($date->isSameDay($end)) {
+            return true;
+        }
+
+        $cadence = $date->month === 12 ? 7 : 45;
+
+        return crc32('villa-block-'.$date->toDateString()) % $cadence === 0;
+    }
+
+    private function historyStart(): Carbon
+    {
+        return Carbon::parse('2025-01-01', StayTime::TIMEZONE)->startOfDay();
+    }
+
+    private function historyEnd(): Carbon
+    {
+        return Carbon::parse('2026-12-31', StayTime::TIMEZONE)->startOfDay();
+    }
+
+    private function revenueEnd(): Carbon
+    {
+        return $this->historyEnd();
     }
 
     private function bookingTotal(Service $service, mixed $checkIn, int $paidDays): float

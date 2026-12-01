@@ -83,7 +83,11 @@ const AdminPageHeader = ({
                 </div>
             )}
         </div>
-        {action && <div className="flex min-w-0 items-center gap-2">{action}</div>}
+        {action && (
+            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                {action}
+            </div>
+        )}
     </header>
 )
 

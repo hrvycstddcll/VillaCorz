@@ -34,6 +34,8 @@ type DashboardLineChartProps = {
     tickCount?: number
     pageStep?: number
     legendId?: string
+    height?: number
+    compactHeight?: number
 }
 
 const fallbackWidth = 760
@@ -79,6 +81,8 @@ const DashboardLineChart = ({
     tickCount = 4,
     pageStep = 1,
     legendId,
+    height,
+    compactHeight,
 }: DashboardLineChartProps) => {
     const containerRef = useRef<HTMLDivElement>(null)
     const pointRefs = useRef<Array<SVGRectElement | null>>([])
@@ -101,7 +105,7 @@ const DashboardLineChart = ({
     }, [])
 
     const compact = chartWidth < 480
-    const chartHeight = compact ? 220 : 260
+    const chartHeight = compact ? (compactHeight ?? 220) : (height ?? 260)
     const padding = {
         top: 20,
         right: compact ? 8 : 16,

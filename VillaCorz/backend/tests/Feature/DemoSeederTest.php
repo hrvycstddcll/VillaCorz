@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\BookingRoom;
 use App\Models\CancellationRequest;
+use App\Models\PageView;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\ServiceImage;
@@ -11,8 +13,10 @@ use App\Models\ServiceReview;
 use App\Models\ServiceReviewImage;
 use App\Models\User;
 use App\Support\StayPolicy;
+use App\Support\StayTime;
 use Database\Seeders\DemoReseedSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class DemoSeederTest extends TestCase
@@ -81,8 +85,97 @@ class DemoSeederTest extends TestCase
             ])
             ->sum('amount');
 
-        $this->assertGreaterThanOrEqual(120000, $revenue);
-        $this->assertLessThanOrEqual(235000, $revenue);
+        $this->assertGreaterThanOrEqual(100000, $revenue);
+        $this->assertLessThanOrEqual(250000, $revenue);
+
+        $this->assertBlockerPaymentsMatchBookingTotals();
+        $this->assertDashboardHistoryCoverage();
+    }
+
+    private function assertBlockerPaymentsMatchBookingTotals(): void
+    {
+        $blockers = Booking::query()
+            ->where('reference', 'like', 'VC-DEMAND-BLOCK-%')
+            ->with('payments')
+            ->get();
+
+        $this->assertGreaterThan(0, $blockers->count());
+
+        foreach ($blockers as $booking) {
+            $payment = $booking->payments->firstWhere('status', 'paid');
+
+            $this->assertNotNull($payment, $booking->reference);
+            $this->assertEquals((float) $booking->total, (float) $payment->amount, $booking->reference);
+        }
+    }
+
+    private function assertDashboardHistoryCoverage(): void
+    {
+        $start = Carbon::parse('2025-01-01', StayTime::TIMEZONE)->startOfDay();
+        $end = Carbon::parse('2026-12-31', StayTime::TIMEZONE)->startOfDay();
+
+        $stayDates = BookingRoom::query()
+            ->whereHas('booking', function ($query) {
+                $query->whereIn('status', ['confirmed', 'completed'])
+                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->where('status', 'paid'));
+            })
+            ->with('booking:id,check_in,check_out,paid_days,nights')
+            ->get()
+            ->flatMap(function (BookingRoom $room) {
+                $booking = $room->booking;
+                if ($booking === null || $booking->check_in === null) {
+                    return [];
+                }
+
+                $paidDays = (int) ($booking->paid_days ?? 0);
+                if ($paidDays < 1) {
+                    return [];
+                }
+
+                return array_column(StayPolicy::windows($booking->check_in, $paidDays), 'date');
+            })
+            ->unique()
+            ->values();
+
+        $paymentDates = Payment::query()
+            ->where('status', 'paid')
+            ->whereNotNull('paid_at')
+            ->pluck('paid_at')
+            ->map(fn ($value) => Carbon::parse($value)->toDateString())
+            ->unique()
+            ->values();
+
+        $pageViewDates = PageView::query()
+            ->whereNotNull('created_at')
+            ->pluck('created_at')
+            ->map(fn ($value) => Carbon::parse($value)->toDateString())
+            ->unique()
+            ->values();
+
+        foreach ([
+            'paid stays' => $stayDates,
+            'payments' => $paymentDates,
+            'page views' => $pageViewDates,
+        ] as $label => $dates) {
+            $this->assertNotEmpty($dates, $label);
+            $this->assertSame($start->toDateString(), $dates->min(), $label.' start');
+            $this->assertSame($end->toDateString(), $dates->max(), $label.' end');
+            $this->assertTrue(
+                $dates->every(fn ($date) => $date >= $start->toDateString() && $date <= $end->toDateString()),
+                $label.' range',
+            );
+
+            $months = $dates->map(fn ($date) => substr($date, 0, 7))->unique()->values();
+            $cursor = $start->copy();
+            while ($cursor->lte($end)) {
+                $this->assertContains(
+                    $cursor->format('Y-m'),
+                    $months->all(),
+                    $label.' month '.$cursor->format('Y-m'),
+                );
+                $cursor->addMonthNoOverflow();
+            }
+        }
     }
 
     private function seedBaseline(): void
