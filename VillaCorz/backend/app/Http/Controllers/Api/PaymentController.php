@@ -36,8 +36,9 @@ class PaymentController extends Controller
 
         if ($payment->isExpired()) {
             $payment->markExpired();
-            $payment->load('booking.rooms');
         }
+
+        $payment->loadMissing(['booking.rooms', 'booking.addOns']);
 
         return response()->json([
             'success' => true,
@@ -163,6 +164,15 @@ class PaymentController extends Controller
                     'name' => $room->service_name,
                     'adults' => $room->adults,
                     'kids' => $room->kids,
+                    'additional_heads' => $room->additional_heads,
+                    'additional_head_total' => (string) $room->additional_head_total,
+                    'line_total' => (string) $room->line_total,
+                ])->values(),
+                'add_ons' => $booking->addOns->map(fn ($addOn) => [
+                    'name' => $addOn->name,
+                    'unit_price' => (string) $addOn->unit_price,
+                    'quantity' => $addOn->quantity,
+                    'line_total' => (string) $addOn->line_total,
                 ])->values(),
             ] : null,
         ];

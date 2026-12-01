@@ -1,24 +1,23 @@
 import { Check } from 'lucide-react'
 
 export const BOOKING_STEPS = [
-    { id: 1, label: 'Choose Date', short: 'Date' },
-    { id: 2, label: 'Choose Rooms', short: 'Rooms' },
-    { id: 3, label: 'Add-ons & Activities', short: 'Add-ons' },
-    { id: 4, label: 'Guest Details', short: 'Details' },
-    { id: 5, label: 'Confirmation', short: 'Confirm' },
+    { id: 1, label: 'Dates & Rooms', short: 'Stay' },
+    { id: 2, label: 'Add-ons & Activities', short: 'Add-ons' },
+    { id: 3, label: 'Guest Details', short: 'Details' },
+    { id: 4, label: 'Confirmation', short: 'Confirm' },
 ] as const
 
 export type BookingStepperProps = {
     currentStep: number
-    maxReachedStep: number
-    roomsConfirmed: boolean
+    furthestAccessibleStep: number
+    completedSteps: number[]
     onSelect: (step: number) => void
 }
 
 const BookingStepper = ({
     currentStep,
-    maxReachedStep,
-    roomsConfirmed,
+    furthestAccessibleStep,
+    completedSteps,
     onSelect,
 }: BookingStepperProps) => {
     const current = BOOKING_STEPS.find((step) => step.id === currentStep)
@@ -44,8 +43,10 @@ const BookingStepper = ({
                             className={`h-1.5 rounded-full transition-all ${
                                 step.id === currentStep
                                     ? 'w-5 bg-[#006dfc]'
-                                    : step.id <= maxReachedStep
+                                    : completedSteps.includes(step.id)
                                       ? 'w-1.5 bg-[#006dfc]/45'
+                                      : step.id <= furthestAccessibleStep
+                                        ? 'w-1.5 bg-[#006dfc]/15'
                                       : 'w-1.5 bg-slate-200'
                             }`}
                         />
@@ -57,11 +58,9 @@ const BookingStepper = ({
                 {BOOKING_STEPS.map((step, index) => {
                     const isCurrent = step.id === currentStep
                     const isComplete =
-                        step.id === 2
-                            ? roomsConfirmed
-                            : step.id < currentStep ||
-                              (step.id < maxReachedStep && !isCurrent)
-                    const canNavigate = step.id <= maxReachedStep && !isCurrent
+                        completedSteps.includes(step.id) && !isCurrent
+                    const isLocked = step.id > furthestAccessibleStep
+                    const canNavigate = !isLocked && !isCurrent
 
                     return (
                         <li
@@ -73,12 +72,28 @@ const BookingStepper = ({
                             <button
                                 type="button"
                                 disabled={!canNavigate}
+                                aria-label={`Step ${step.id} ${step.label}${
+                                    isCurrent
+                                        ? ', current'
+                                        : isComplete
+                                          ? ', complete'
+                                          : isLocked
+                                            ? ', locked'
+                                            : ', available'
+                                }`}
                                 aria-current={isCurrent ? 'step' : undefined}
                                 onClick={() => canNavigate && onSelect(step.id)}
+                                title={
+                                    isLocked
+                                        ? 'Complete earlier booking steps first'
+                                        : undefined
+                                }
                                 className={`group flex min-w-0 shrink-0 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition ${
-                                    canNavigate
-                                        ? 'cursor-pointer hover:bg-slate-50'
-                                        : 'cursor-default'
+                                    isLocked
+                                        ? 'cursor-not-allowed opacity-60'
+                                        : canNavigate
+                                          ? 'cursor-pointer hover:bg-slate-50'
+                                          : 'cursor-default'
                                 }`}
                             >
                                 <span
@@ -98,7 +113,11 @@ const BookingStepper = ({
                                     </span>
                                     <span
                                         className={`block truncate font-jakarta text-[11px] font-semibold lg:text-xs ${
-                                            isCurrent ? 'text-slate-950' : 'text-slate-500'
+                                            isCurrent
+                                                ? 'text-slate-950'
+                                                : isLocked
+                                                  ? 'text-slate-400'
+                                                  : 'text-slate-500'
                                         }`}
                                     >
                                         {step.label}
@@ -109,7 +128,9 @@ const BookingStepper = ({
                                 <span
                                     aria-hidden="true"
                                     className={`mx-1 h-px min-w-3 flex-1 ${
-                                        step.id < currentStep ? 'bg-[#006dfc]/40' : 'bg-slate-200'
+                                        completedSteps.includes(step.id)
+                                            ? 'bg-[#006dfc]/40'
+                                            : 'bg-slate-200'
                                     }`}
                                 />
                             )}

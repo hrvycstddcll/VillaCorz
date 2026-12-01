@@ -315,7 +315,7 @@ export type DashboardSummary = {
         share: number
     }>
     demand_forecast: {
-        model: string
+        model: 'sarimax' | 'weekday_seasonal_naive' | 'fallback'
         forecast_preset?: string
         forecast_window?: {
             start: string
@@ -328,9 +328,19 @@ export type DashboardSummary = {
             expected_occupancy: number
             factor: number
             is_weekend: boolean
+            is_long_weekend: boolean
+            season: 'dry' | 'rainy'
             holiday: string | null
         }>
+        monthly_forecast: Array<{
+            date: string
+            label: string
+            days: number
+            expected_room_nights: number
+            expected_occupancy: number
+        }>
         holiday_days: number
+        long_weekend_days: number
         average_forecast_occupancy: number
         expected_room_nights: number
         peak_day: {
@@ -341,14 +351,19 @@ export type DashboardSummary = {
         accuracy: {
             window_days: number
             model: string
+            folds: number
             mae: number
             mape: number | null
             wape?: number | null
+            baseline_model: string
+            baseline_mae: number
+            baseline_wape: number | null
             points: Array<{
                 date: string
                 label: string
                 actual_room_nights: number
                 predicted_room_nights: number
+                baseline_room_nights: number
             }>
         } | null
         factors: Array<{
@@ -414,16 +429,25 @@ export type PublicPaymentBooking = {
     paid_days: number
     nights: number
     total: string
+    rooms: Array<{
+        name: string
+        adults: number
+        kids: number
+        additional_heads: number
+        additional_head_total: string
+        line_total: string
+    }>
+    add_ons: Array<{
+        name: string
+        unit_price: string
+        quantity: number
+        line_total: string
+    }>
     contact: {
         name: string
         email: string
         phone: string | null
     }
-    rooms: Array<{
-        name: string
-        adults: number
-        kids: number
-    }>
 }
 
 export type PaymentPublicStatus = PaymentStatus & {
@@ -586,6 +610,54 @@ export type AssistantStatus = {
     enabled: boolean
     reachable: boolean
     model: string
+}
+
+export type DashboardGraphInsightRequest =
+    | {
+          chart: 'revenue'
+          period: string
+          grain: 'day' | 'month'
+          values: {
+              revenue: number
+              bookings: number
+              visits: number
+          }
+          previous?: {
+              period: string
+              values: {
+                  revenue: number
+                  bookings: number
+                  visits: number
+              }
+          }
+      }
+    | {
+          chart: 'backtest'
+          period: string
+          grain: 'day'
+          values: {
+              actual: number
+              sarimax: number
+              baseline: number
+          }
+      }
+    | {
+          chart: 'occupancy'
+          period: string
+          grain: 'day' | 'month'
+          values: {
+              occupancy: number
+              paid_stay_days: number
+          }
+          context?: {
+              holiday: string | null
+              long_weekend: boolean
+              season: 'dry' | 'rainy'
+          }
+      }
+
+export type DashboardGraphInsightResponse = {
+    insight: string
 }
 
 export type CustomerAssistantPage =

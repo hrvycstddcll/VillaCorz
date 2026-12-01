@@ -11,7 +11,6 @@ type AddOnsStepProps = {
     error: string
     selected: SelectedAddOn[]
     onChange: (next: SelectedAddOn[]) => void
-    onSkip: () => void
 }
 
 const AddOnsStep = ({
@@ -20,7 +19,6 @@ const AddOnsStep = ({
     error,
     selected,
     onChange,
-    onSkip,
 }: AddOnsStepProps) => {
     const toggle = (activity: Activity) => {
         const exists = selected.some((item) => item.activity_id === activity.id)
@@ -197,7 +195,7 @@ const AddOnsStep = ({
                 </div>
             )}
 
-            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-slate-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-5 rounded-xl border border-slate-100 bg-white p-4">
                 <div>
                     <p className="font-poppins text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                         Activities total
@@ -206,13 +204,6 @@ const AddOnsStep = ({
                         {money(addOnTotal)}
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={onSkip}
-                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-5 font-poppins text-[13px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] sm:text-sm"
-                >
-                    Skip and continue
-                </button>
             </div>
         </section>
     )

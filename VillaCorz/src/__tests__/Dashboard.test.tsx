@@ -1,12 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../assets/components/pages/Dashboard'
-import { getDashboard } from '../services/dashboardService'
+import {
+    getDashboard,
+    getDashboardGraphInsight,
+} from '../services/dashboardService'
 import { adjustServicePrice } from '../services/serviceService'
 import type { DashboardSummary } from '../services/types'
 
 vi.mock('../services/dashboardService', () => ({
     getDashboard: vi.fn(),
+    getDashboardGraphInsight: vi.fn(),
 }))
 vi.mock('../services/serviceService', () => ({
     adjustServicePrice: vi.fn(),
@@ -132,9 +136,28 @@ const summary: DashboardSummary = {
             expected_occupancy: index === 0 ? 72 : 40,
             factor: 1,
             is_weekend: false,
+            is_long_weekend: false,
+            season: 'dry',
             holiday: null,
         })),
+        monthly_forecast: [
+            {
+                date: '2026-11-01',
+                label: 'Nov 2026',
+                days: 13,
+                expected_room_nights: 15.6,
+                expected_occupancy: 42.5,
+            },
+            {
+                date: '2026-12-01',
+                label: 'Dec 2026',
+                days: 17,
+                expected_room_nights: 20.4,
+                expected_occupancy: 40,
+            },
+        ],
         holiday_days: 0,
+        long_weekend_days: 0,
         average_forecast_occupancy: 72,
         expected_room_nights: 36,
         peak_day: {
@@ -145,22 +168,27 @@ const summary: DashboardSummary = {
         accuracy: {
             window_days: 7,
             model: 'sarimax',
+            folds: 6,
             mae: 0.4,
             mape: 12.5,
             wape: 9.8,
+            baseline_model: 'weekday_seasonal_naive',
+            baseline_mae: 0.6,
+            baseline_wape: 11.2,
             points: [
                 {
                     date: '2026-11-17',
                     label: 'Nov 17',
                     actual_room_nights: 2,
                     predicted_room_nights: 1.6,
+                    baseline_room_nights: 1.4,
                 },
             ],
         },
         factors: [
             {
                 key: 'history',
-                label: '90-day stay history',
+                label: 'Stay history since 2025',
                 impact: 'SARIMAX learns from paid-day demand per day',
             },
         ],
@@ -195,6 +223,53 @@ describe('Dashboard', () => {
         vi.mocked(getDashboard).mockResolvedValue(
             getDashboardResponse as Awaited<ReturnType<typeof getDashboard>>,
         )
+        vi.mocked(getDashboardGraphInsight).mockResolvedValue({
+            data: {
+                success: true,
+                data: { insight: 'Selected point insight.' },
+            },
+        } as Awaited<ReturnType<typeof getDashboardGraphInsight>>)
+    })
+
+    it('keeps the refresh button and header layout stable while reloading', async () => {
+        const response =
+            getDashboardResponse as Awaited<ReturnType<typeof getDashboard>>
+        let resolveRefresh!: (
+            value: Awaited<ReturnType<typeof getDashboard>>,
+        ) => void
+        const pendingRefresh = new Promise<
+            Awaited<ReturnType<typeof getDashboard>>
+        >((resolve) => {
+            resolveRefresh = resolve
+        })
+
+        vi.mocked(getDashboard)
+            .mockResolvedValueOnce(response)
+            .mockReturnValueOnce(pendingRefresh)
+
+        const { container } = render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const refreshButton = await screen.findByRole('button', {
+            name: 'Refresh dashboard',
+        })
+        await screen.findByRole('heading', { name: 'Demand outlook' })
+        await waitFor(() => {
+            expect(container.querySelector('time')).toBeInTheDocument()
+        })
+
+        fireEvent.click(refreshButton)
+
+        expect(refreshButton).toBeDisabled()
+        expect(container.querySelector('time')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+        expect(refreshButton).toHaveClass('w-11', 'sm:w-32')
+
+        resolveRefresh(response)
+        await waitFor(() => expect(refreshButton).not.toBeDisabled())
     })
 
     it('keeps the KPI strip to four primary metrics', async () => {
@@ -348,26 +423,205 @@ describe('Dashboard', () => {
             </MemoryRouter>,
         )
 
+        const accuracyChart = await screen.findByRole('group', {
+            name: /Actual paid stay-days, SARIMAX forecast, and weekday seasonal baseline/,
+        })
+        expect(accuracyChart).toBeInTheDocument()
+        const accuracyLines = accuracyChart.querySelectorAll(
+            'g[clip-path] path',
+        )
         expect(
-            await screen.findByRole('group', {
-                name: /Actual and predicted paid days/,
-            }),
-        ).toBeInTheDocument()
+            Array.from(accuracyLines, (line) =>
+                line.getAttribute('stroke-width'),
+            ),
+        ).toEqual(['1.5', '1.5', '2.75'])
+        expect(accuracyLines[2]).toHaveAttribute('stroke', '#334155')
 
         press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
 
-        expect(
-            await screen.findByRole('group', {
-                name: /Forecast occupancy/,
-            }),
-        ).toBeInTheDocument()
+        const occupancyChart = await screen.findByRole('group', {
+            name: /Daily forecast occupancy/,
+        })
+        expect(occupancyChart).toBeInTheDocument()
         expect(
             screen.queryByRole('group', {
-                name: /Actual and predicted paid days/,
+                name: /Actual paid stay-days, SARIMAX forecast, and weekday seasonal baseline/,
             }),
         ).not.toBeInTheDocument()
         expect(
             screen.getByRole('heading', { name: 'Occupancy forecast' }),
+        ).toBeInTheDocument()
+
+        const chartPoint = within(occupancyChart).getByRole('button', {
+            name: /November 18, 2026/,
+        })
+        fireEvent.mouseEnter(chartPoint)
+
+        const tooltip = await screen.findByRole('tooltip')
+        expect(tooltip).toHaveTextContent('November 18, 2026')
+        expect(tooltip).toHaveTextContent('1.2 paid stay-days')
+    })
+
+    it('groups backtest metrics into responsive, readable comparisons', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const mae = await screen.findByRole('region', {
+            name: 'Mean absolute error comparison',
+        })
+        const wape = screen.getByRole('region', {
+            name: 'Percentage error comparison',
+        })
+        const rollingWindows = screen.getByRole('region', {
+            name: 'Rolling validation windows',
+        })
+
+        expect(within(mae).getByText('0.4')).toBeInTheDocument()
+        expect(within(mae).getByText('0.6')).toBeInTheDocument()
+        expect(within(wape).getByText('9.8%')).toBeInTheDocument()
+        expect(within(wape).getByText('11.2%')).toBeInTheDocument()
+        expect(within(wape).getByText('SARIMAX MAPE 12.5%')).toBeInTheDocument()
+        expect(within(rollingWindows).getByText('6')).toBeInTheDocument()
+        expect(mae.parentElement).toHaveClass(
+            'grid-cols-1',
+            'sm:grid-cols-2',
+            'lg:grid-cols-3',
+        )
+    })
+
+    it('labels the selected weekday seasonal baseline model', async () => {
+        vi.mocked(getDashboard).mockResolvedValue({
+            ...getDashboardResponse,
+            data: {
+                ...getDashboardResponse.data,
+                data: {
+                    ...summary,
+                    demand_forecast: {
+                        ...summary.demand_forecast,
+                        model: 'weekday_seasonal_naive',
+                    },
+                },
+            },
+        } as Awaited<ReturnType<typeof getDashboard>>)
+
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByText('Forecast model: Weekday seasonal naive'),
+        ).toBeInTheDocument()
+    })
+
+    it('offers 60- and 90-day rolling backtests', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const backtest = screen.getByRole('combobox', {
+            name: 'Backtest window',
+        })
+        fireEvent.pointerDown(backtest, { button: 0 })
+        for (let step = 0; step < 3; step += 1) {
+            fireEvent.keyDown(backtest, { key: 'ArrowDown' })
+        }
+        fireEvent.keyDown(backtest, { key: 'Enter' })
+
+        await waitFor(() =>
+            expect(getDashboard).toHaveBeenLastCalledWith(
+                'month',
+                expect.objectContaining({ backtestRange: 90 }),
+            ),
+        )
+    })
+
+    it('keeps the 90-day outlook in daily view', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        const horizon = screen.getByRole('combobox', { name: 'Forecast window' })
+        fireEvent.pointerDown(horizon, { button: 0 })
+        for (let step = 0; step < 2; step += 1) {
+            fireEvent.keyDown(horizon, { key: 'ArrowDown' })
+        }
+        fireEvent.keyDown(horizon, { key: 'Enter' })
+
+        await waitFor(() =>
+            expect(getDashboard).toHaveBeenLastCalledWith(
+                'month',
+                expect.objectContaining({ forecastPreset: '90' }),
+            ),
+        )
+
+        expect(
+            screen.getByRole('combobox', { name: 'Forecast chart rollup' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('group', {
+                name: /Daily forecast occupancy over the next 90 days/,
+            }),
+        ).toBeInTheDocument()
+    })
+
+    it('places compact forecast metrics beneath the full-width chart', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        await screen.findByRole('heading', { name: 'Demand outlook' })
+
+        const layout = screen.getByTestId('forecast-chart-summary-layout')
+        const metricGrid = screen.getByText('Average occupancy').closest('.grid')
+
+        expect(layout).toHaveClass('grid-cols-1')
+        expect(layout.children).toHaveLength(2)
+        expect(metricGrid).toHaveClass('grid-cols-2', 'xl:grid-cols-4')
+    })
+
+    it('forces monthly planning projections beyond 90 days', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        const horizon = screen.getByRole('combobox', { name: 'Forecast window' })
+        fireEvent.pointerDown(horizon, { button: 0 })
+        for (let step = 0; step < 4; step += 1) {
+            fireEvent.keyDown(horizon, { key: 'ArrowDown' })
+        }
+        fireEvent.keyDown(horizon, { key: 'Enter' })
+
+        await waitFor(() =>
+            expect(getDashboard).toHaveBeenLastCalledWith(
+                'month',
+                expect.objectContaining({ forecastPreset: '365' }),
+            ),
+        )
+
+        expect(screen.getByText('Monthly planning projection')).toBeInTheDocument()
+        expect(
+            screen.queryByRole('combobox', { name: 'Forecast chart rollup' }),
+        ).not.toBeInTheDocument()
+        expect(await screen.findByText('2 months')).toBeInTheDocument()
+        expect(
+            screen.getByRole('group', {
+                name: /Monthly average forecast occupancy over the next 365 days/,
+            }),
         ).toBeInTheDocument()
     })
 
@@ -379,20 +633,18 @@ describe('Dashboard', () => {
         )
 
         const accuracyChart = await screen.findByRole('group', {
-            name: /Actual and predicted paid days/,
+            name: /Actual paid stay-days, SARIMAX forecast, and weekday seasonal baseline/,
         })
         expect(accuracyChart.querySelectorAll('linearGradient')).toHaveLength(0)
         expect(
             accuracyChart.querySelector('path[fill^="url(#chart-area-"]'),
         ).toBeNull()
-        expect(accuracyChart.querySelectorAll('path[fill="none"]')).toHaveLength(
-            2,
-        )
+        expect(accuracyChart.querySelectorAll('path[fill="none"]')).toHaveLength(3)
 
         press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
 
         const occupancyChart = await screen.findByRole('group', {
-            name: /Forecast occupancy/,
+            name: /Daily forecast occupancy/,
         })
         expect(occupancyChart.querySelectorAll('linearGradient')).toHaveLength(0)
         expect(
@@ -411,7 +663,7 @@ describe('Dashboard', () => {
             name: 'Daily revenue for this month',
         })
         expect(
-            screen.getByText(/Click the line to inspect a day/),
+            screen.getByText(/Select a day for a point-specific Ollama explanation/),
         ).toBeInTheDocument()
 
         fireEvent.click(
@@ -432,6 +684,72 @@ describe('Dashboard', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Close day details' }))
         expect(screen.queryByText('Selected day')).not.toBeInTheDocument()
     }, 30000)
+
+    it('keeps the overall revenue insight until a point is selected', async () => {
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const revenueChart = await screen.findByRole('group', {
+            name: 'Daily revenue for this month',
+        })
+        const point = within(revenueChart).getByRole('button', {
+            name: /November 17, 2026, Revenue:/,
+        })
+        const insight = screen.getAllByLabelText('Graph insight')[0]
+
+        fireEvent.focus(point)
+
+        expect(insight).toHaveTextContent('Across 2 days')
+        expect(getDashboardGraphInsight).not.toHaveBeenCalled()
+
+        fireEvent.click(point)
+
+        await within(insight).findByText('Selected point insight.')
+        expect(getDashboardGraphInsight).toHaveBeenCalledWith(
+            expect.objectContaining({
+                chart: 'revenue',
+                period: '2026-11-17',
+                grain: 'day',
+                values: { revenue: 7500, bookings: 1, visits: 25 },
+            }),
+            expect.any(AbortSignal),
+        )
+
+        fireEvent.click(point)
+        await waitFor(() => {
+            expect(insight).toHaveTextContent('Across 2 days')
+        })
+        expect(getDashboardGraphInsight).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the data summary visible when Ollama cannot generate an insight', async () => {
+        vi.mocked(getDashboardGraphInsight).mockRejectedValueOnce(
+            new Error('Local Ollama is unavailable.'),
+        )
+
+        render(
+            <MemoryRouter>
+                <Dashboard />
+            </MemoryRouter>,
+        )
+
+        const revenueChart = await screen.findByRole('group', {
+            name: 'Daily revenue for this month',
+        })
+        fireEvent.click(
+            within(revenueChart).getByRole('button', {
+                name: /November 17, 2026, Revenue:/,
+            }),
+        )
+
+        const insight = screen.getAllByLabelText('Graph insight')[0]
+        await within(insight).findByText('Data summary · AI unavailable')
+        expect(insight).toHaveTextContent('₱7,500 revenue')
+        expect(insight).toHaveTextContent('25 visits')
+    })
 
     it('rolls year revenue into monthly points and opens the selected month in reports', async () => {
         const yearSummary: DashboardSummary = {
@@ -462,7 +780,7 @@ describe('Dashboard', () => {
             name: 'Monthly revenue for this year',
         })
         expect(
-            screen.getByText(/Click the line to inspect a month/),
+            screen.getByText(/Select a month for a point-specific Ollama explanation/),
         ).toBeInTheDocument()
         expect(revenueChart.querySelectorAll('linearGradient')).toHaveLength(0)
         expect(revenueChart.querySelectorAll('path')).toHaveLength(1)

@@ -1,13 +1,16 @@
 .rubber-segment-shell {
   position: relative;
   display: inline-block;
+  box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
+  overflow: hidden;
   vertical-align: middle;
 }
 
 .rubber-segment {
   --rs-track: rgba(15, 23, 42, 0.06);
+  box-sizing: border-box;
   --rs-thumb: #ffffff;
   --rs-ink: #475569;
   --rs-ink-active: #006dfc;
@@ -114,6 +117,7 @@
 }
 
 .rubber-segment__item {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -171,11 +175,13 @@
 }
 
 .rubber-segment__thumb {
+  box-sizing: border-box;
   position: absolute;
   top: var(--rs-inset);
   bottom: var(--rs-inset);
   left: var(--rs-inset);
   width: calc(100% - var(--rs-inset) * 2);
+  max-width: calc(100% - var(--rs-inset) * 2);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: auto;
@@ -226,7 +232,7 @@
 
 @media (max-width: 640px) {
   .rubber-segment {
-    --rs-pad: 9px !important;
+    --rs-pad: 8px !important;
     --rs-h: 38px !important;
     --rs-min: 40px !important;
   }
@@ -235,11 +241,22 @@
   .rubber-segment[data-equal],
   .rubber-segment__thumb,
   .rubber-segment[data-equal] .rubber-segment__thumb {
-    grid-auto-columns: max-content;
+    grid-auto-columns: minmax(0, 1fr);
   }
 
   .rubber-segment__item {
+    min-width: 0;
     min-height: 44px;
+  }
+
+  .rubber-segment__label {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .rubber-segment__count {
+    display: none;
   }
 }
 

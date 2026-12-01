@@ -1,9 +1,11 @@
 const gcashLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364193/villacorz/ui/src/assets/images/gcash.png'
 const mayaLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364197/villacorz/ui/src/assets/images/maya.png'
+const paypalLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364201/villacorz/ui/src/assets/images/paypal.png'
 
 const paymentOptions = [
     { name: 'GCash', logo: gcashLogo },
     { name: 'Maya', logo: mayaLogo },
+    { name: 'PayPal', logo: paypalLogo },
 ]
 
 type PaymentMethodPickerProps = {

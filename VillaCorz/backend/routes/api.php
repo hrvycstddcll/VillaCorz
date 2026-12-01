@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CustomerAssistantController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DashboardGraphInsightController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PhoneNumberController;
 use App\Http\Controllers\Api\ServiceController;
@@ -148,6 +149,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
         ->middleware('throttle:10,1');
 
     Route::get('/dashboard', [DashboardController::class, 'summary']);
+    Route::post('/dashboard/graph-insight', DashboardGraphInsightController::class)
+        ->middleware('throttle:30,1');
     Route::get('/admin/offers', AdminOfferController::class);
     Route::get('/reports/export', [AdminReportController::class, 'export']);
     Route::get('/reports', [AdminReportController::class, 'index']);

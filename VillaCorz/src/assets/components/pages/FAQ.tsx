@@ -68,9 +68,15 @@ const faqs: FaqItem[] = [
   },
   {
     category: 'Booking & Rates',
+    question: 'Do children under 7 count toward the paid guest total?',
+    answer:
+      'Children under 7 stay free and are not included in the paid guest count. Please bring ID so we can confirm their age when you arrive.',
+  },
+  {
+    category: 'Booking & Rates',
     question: 'What payment methods are accepted?',
     answer:
-      'We accept GCash, Maya, PayPal, BDO, and BPI. Your reservation is saved only after the QR payment is confirmed; unpaid QR codes expire and you will need to book again.',
+      'We accept GCash, Maya, and PayPal. Your reservation is saved only after the QR payment is confirmed; unpaid QR codes expire and you will need to book again.',
   },
   {
     category: 'Booking & Rates',

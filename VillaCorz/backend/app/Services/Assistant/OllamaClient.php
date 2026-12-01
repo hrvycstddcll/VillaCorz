@@ -15,6 +15,11 @@ class OllamaClient
             : $this->chatWithOllama($systemPrompt, $messages);
     }
 
+    public function chatLocal(string $systemPrompt, array $messages): string
+    {
+        return $this->chatWithOllama($systemPrompt, $messages);
+    }
+
     public function ping(): bool
     {
         return $this->isGroq() ? $this->pingGroq() : $this->pingOllama();

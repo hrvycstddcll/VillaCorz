@@ -38,6 +38,41 @@ cd VillaCorz\forecasting-service
 ```
 Keep it running on `127.0.0.1:8001` while using Laravel locally.
 
+The dashboard sends continuous paid room-stay-day history from January 1, 2025
+through the current date to the forecasting service. Daily horizons can be
+selected from 14 through 90 days. Longer outlooks are available at 6 months,
+1 year, and 2 years and are displayed as monthly planning projections aggregated
+from the daily forecast. The model learns Friday-to-Sunday, Philippine holiday,
+long-weekend, and year-normalized January-to-December demand effects. Monthly
+effects are learned from adequately covered years, require sufficient paid
+stay-days, and are shrunk toward neutral and bounded when history is limited.
+
+Backtests support 7-, 14-, 30-, 60-, and 90-day rolling windows and compare
+SARIMAX with a weekday seasonal-naive baseline using MAE and WAPE. Windows of
+60 days or more require at least one year of training history. The forecast
+uses whichever model has the lower aggregate MAE in those rolling windows; this
+avoids serving SARIMAX when it underperforms the simple baseline. Multi-year
+accuracy claims require multiple complete years of representative history;
+synthetic demo data validates the pipeline, not real-world accuracy.
+Forecast demand means paid room-stay days; the displayed occupancy percentage
+uses active services as a capacity proxy and is bounded to 0–100%.
+
+Revenue, backtest, and occupancy charts show an overall data-based summary by
+default; hovering or focusing points only updates the chart tooltip. Selecting a
+point switches the panel to a concise explanation from local Ollama using only
+aggregate chart values. Deselecting returns to the overall summary. If local
+Ollama is unavailable or the assistant is disabled, a data-based point summary
+remains visible. Graph insights always use local Ollama, even when the general
+assistant provider is configured as Groq.
+
+For a defense/demo database, run the synthetic demand seeder from `VillaCorz\backend`:
+```powershell
+php artisan db:seed --class=Database\Seeders\DemoDemandSeeder
+```
+It replaces its own `VC-DEMAND-*` rows and adjusts legacy `VC-DEMO-*` timestamps;
+run it only against a demo database. Synthetic backtest results demonstrate
+pipeline behavior, not real-world forecast accuracy.
+
 ### Start all local services
 From `VillaCorz`, launch the frontend, Laravel backend, and forecasting service
 in separate terminal windows:

@@ -1,45 +1,20 @@
-import { Minus, Plus, Trash2, UserRound, X } from 'lucide-react'
+import { Trash2, UserRound } from 'lucide-react'
 import { money } from '../../../lib/format'
 import { getReservationPrice } from '../../../lib/reservation'
 import { formatStayDateTime } from '../../../lib/stayDateTime'
 import type { SelectedAddOn } from '../../../services/types'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
-import PaymentMethodPicker from './PaymentMethodPicker'
 import { getPaxRange, type Stay } from './shared'
-
-const wholeVilla =
-    'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364279/villacorz/ui/src/assets/images/wholevilla.png'
-const MAX_ADD_ON_QUANTITY = 50
 
 type AssignedRoom = { room: RoomGuests; stay: Stay; index: number }
 
-type BookingDetailsPanelProps = {
+export type BookingDetailsPanelProps = {
     assignedRooms: AssignedRoom[]
     checkIn: string
     checkOut: string
     paidDays: number
-    roomTotal: number
-    total: number
+    addOns: SelectedAddOn[]
     onRemove: (stay: Stay) => void
-    onBackToRooms?: () => void
-    addOns?: SelectedAddOn[]
-    showAddOns?: boolean
-    editableAddOns?: boolean
-    onAddOnQuantityChange?: (activityId: number, quantity: number) => void
-    onRemoveAddOn?: (activityId: number) => void
-    showPaymentMethod?: boolean
-    paymentMethod?: string
-    onPaymentMethodChange?: (method: string) => void
-    paymentDetail?: string
-    showPrivacyPolicy?: boolean
-    privacyAccepted?: boolean
-    onPrivacyAcceptedChange?: (accepted: boolean) => void
-    primaryAction?: {
-        label: string
-        onClick?: () => void
-        submitForm?: string
-        disabled?: boolean
-    }
 }
 
 const BookingDetailsPanel = ({
@@ -47,88 +22,63 @@ const BookingDetailsPanel = ({
     checkIn,
     checkOut,
     paidDays,
-    roomTotal,
-    total,
+    addOns,
     onRemove,
-    onBackToRooms,
-    addOns = [],
-    showAddOns = false,
-    editableAddOns = false,
-    onAddOnQuantityChange,
-    onRemoveAddOn,
-    showPaymentMethod = false,
-    paymentMethod = 'GCash',
-    onPaymentMethodChange,
-    paymentDetail = 'No mobile number linked',
-    showPrivacyPolicy = false,
-    privacyAccepted = false,
-    onPrivacyAcceptedChange,
-    primaryAction,
 }: BookingDetailsPanelProps) => {
-    const addOnTotal = addOns.reduce(
-        (total, item) => total + item.price * item.quantity,
+    const pricedRooms = assignedRooms.map(({ room, stay, index }) => ({
+        room,
+        stay,
+        index,
+        pricing: getReservationPrice(
+            stay,
+            checkIn,
+            paidDays,
+            room.adults + room.kids,
+        ),
+    }))
+    const guestCount = pricedRooms.reduce(
+        (sum, { room }) => sum + room.adults + room.kids,
         0,
     )
-
-    const handlePrimaryAction = () => {
-        if (primaryAction?.submitForm) {
-            document
-                .getElementById(primaryAction.submitForm)
-                ?.dispatchEvent(
-                    new Event('submit', { bubbles: true, cancelable: true }),
-                )
-            return
-        }
-
-        primaryAction?.onClick?.()
-    }
+    const additionalGuestCount = pricedRooms.reduce(
+        (sum, { pricing }) => sum + pricing.extraHeads,
+        0,
+    )
+    const roomsTotal = pricedRooms.reduce(
+        (sum, { pricing }) => sum + pricing.total,
+        0,
+    )
+    const addOnsTotal = addOns.reduce(
+        (sum, addOn) => sum + addOn.price * addOn.quantity,
+        0,
+    )
+    const total = roomsTotal + addOnsTotal
 
     return (
-        <aside className="min-w-0 self-start lg:sticky lg:top-5">
+        <aside className="min-w-0 self-start">
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] sm:p-5">
-                <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-jakarta text-base font-bold tracking-[-0.01em] text-slate-950 sm:text-lg">
-                        Booking Details
-                    </h2>
-                    {onBackToRooms && (
-                        <button
-                            type="button"
-                            onClick={onBackToRooms}
-                            className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-poppins text-[11px] font-semibold text-slate-600 transition hover:border-[#006dfc]/40 hover:text-[#006dfc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:text-xs"
-                        >
-                            Back to rooms
-                        </button>
-                    )}
-                </div>
+                <h2 className="font-jakarta text-base font-bold tracking-[-0.01em] text-slate-950 sm:text-lg">
+                    Booking Details
+                </h2>
 
                 <div className="mt-3 divide-y divide-gray-200">
-                    {assignedRooms.map(({ room, stay, index }) => {
+                    {pricedRooms.map(({ room, stay, index, pricing }) => {
                         const guests = room.adults + room.kids
-                        const pricing = getReservationPrice(
-                            stay,
-                            checkIn,
-                            paidDays,
-                            guests,
-                        )
+                        const roomRateTotal =
+                            pricing.total - pricing.additionalHeadTotal
 
                         return (
                             <div key={`${stay.id}-${index}`} className="py-3 first:pt-0">
                                 <div className="flex min-w-0 items-start gap-2">
-                                    <img
-                                        src={stay.image || wholeVilla}
-                                        alt=""
-                                        loading="lazy"
-                                        className="size-12 shrink-0 rounded-lg object-cover ring-1 ring-inset ring-black/5"
-                                    />
                                     <div className="min-w-0 flex-1">
                                         <p className="break-words font-jakarta text-[13px] font-bold text-slate-950 sm:text-sm">
                                             {stay.title}
                                         </p>
-                                        <p className="mt-0.5 font-poppins text-[11px] text-slate-500">
-                                            Room {index + 1} ·{' '}
+                                        <p className="mt-0.5 font-jakarta text-xs leading-5 text-slate-600">
                                             {stay.category === 'exclusive'
                                                 ? 'Whole villa'
-                                                : 'Private room'}
+                                                : 'Private room'}{' '}
+                                            · {guests} guest{guests === 1 ? '' : 's'}
                                         </p>
                                     </div>
                                     <button
@@ -159,9 +109,7 @@ const BookingDetailsPanel = ({
 
                                         <div
                                             className="flex items-center justify-center gap-1.5 sm:order-2"
-                                            aria-label={`${getPaxRange(stay)} pax capacity, ${guests} guest${
-                                                guests === 1 ? '' : 's'
-                                            } selected`}
+                                            aria-label={`${getPaxRange(stay)} pax capacity`}
                                         >
                                             <strong className="font-jakarta text-xs font-bold tabular-nums text-slate-950">
                                                 {getPaxRange(stay)}
@@ -184,294 +132,96 @@ const BookingDetailsPanel = ({
                                                     minute: '2-digit',
                                                 })}
                                             </strong>
-                                            <p className="mt-1 font-poppins text-[10px] text-slate-400">
-                                                {pricing.paidDays} day
-                                                {pricing.paidDays === 1 ? '' : 's'} ·{' '}
-                                                {guests} guest{guests === 1 ? '' : 's'}
-                                            </p>
-                                            <strong className="mt-0.5 block font-jakarta text-sm font-bold tabular-nums text-[#006dfc]">
-                                                {money(pricing.total)}
-                                            </strong>
                                         </div>
                                     </div>
+                                    <dl className="mt-3 space-y-2 border-t border-slate-200 pt-3 font-jakarta text-xs leading-5 sm:text-[13px]">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="text-slate-600">
+                                                Room rate · {paidDays} paid day{paidDays === 1 ? '' : 's'}
+                                            </dt>
+                                            <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                                {money(roomRateTotal)}
+                                            </dd>
+                                        </div>
+                                        {pricing.extraHeads > 0 && (
+                                            <div className="flex items-start justify-between gap-3">
+                                                <dt className="text-slate-600">
+                                                    Additional guest fee · {pricing.extraHeads} guest{pricing.extraHeads === 1 ? '' : 's'}
+                                                </dt>
+                                                <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                                    {money(pricing.additionalHeadTotal)}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2">
+                                            <dt className="font-semibold text-slate-800">
+                                                Room subtotal
+                                            </dt>
+                                            <dd className="shrink-0 font-bold tabular-nums text-slate-950">
+                                                {money(pricing.total)}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                 </div>
                             </div>
                         )
                     })}
                 </div>
 
-                {showAddOns && (
-                    <div className="mt-4 border-t border-gray-200 pt-3">
-                        <div className="flex items-center justify-between gap-3">
-                            <p className="font-jakarta text-sm font-bold text-slate-950">
-                                Add-ons &amp; Activities
-                            </p>
-                            {editableAddOns && (
-                                <span className="rounded-full bg-[#eff6ff] px-2 py-0.5 font-poppins text-[10px] font-semibold text-[#006dfc]">
-                                    Editable
-                                </span>
-                            )}
-                        </div>
-
-                        {addOns.length === 0 ? (
-                            <p className="mt-2 font-poppins text-xs text-slate-500">
-                                No activities added yet. You can add them in the
-                                Add-ons step.
-                            </p>
-                        ) : (
-                            <div className="mt-2 divide-y divide-gray-200">
-                                {addOns.map((item) => (
-                                    <div
-                                        key={item.activity_id}
-                                        className="flex items-start gap-3 py-2.5"
-                                    >
-                                        <img
-                                            src={item.image_url || wholeVilla}
-                                            alt={item.name}
-                                            loading="lazy"
-                                            className="size-10 shrink-0 rounded-lg object-cover"
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate font-poppins text-[13px] font-semibold text-slate-900">
-                                                {item.name}
-                                            </p>
-                                            <p className="font-poppins text-[11px] text-slate-500">
-                                                {money(item.price)} × {item.quantity}
-                                            </p>
-
-                                            {editableAddOns && onAddOnQuantityChange && (
-                                                <div className="mt-2 flex items-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            onAddOnQuantityChange(
-                                                                item.activity_id,
-                                                                item.quantity - 1,
-                                                            )
-                                                        }
-                                                        disabled={item.quantity <= 1}
-                                                        aria-label={`Decrease quantity of ${item.name}`}
-                                                        className="grid size-7 place-items-center rounded-full border border-[#006dfc] text-[#006dfc] transition hover:bg-[#eff6ff] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-300"
-                                                    >
-                                                        <Minus className="size-3" aria-hidden="true" />
-                                                    </button>
-                                                    <span className="w-5 text-center font-jakarta text-xs font-semibold tabular-nums text-slate-900">
-                                                        {item.quantity}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            onAddOnQuantityChange(
-                                                                item.activity_id,
-                                                                item.quantity + 1,
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            item.quantity >= MAX_ADD_ON_QUANTITY
-                                                        }
-                                                        aria-label={`Increase quantity of ${item.name}`}
-                                                        className="grid size-7 place-items-center rounded-full border border-[#006dfc] text-[#006dfc] transition hover:bg-[#eff6ff] disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-300"
-                                                    >
-                                                        <Plus className="size-3" aria-hidden="true" />
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="flex shrink-0 flex-col items-end gap-1">
-                                            <strong className="font-jakarta text-sm font-bold tabular-nums text-slate-950">
-                                                {money(item.price * item.quantity)}
-                                            </strong>
-                                            {editableAddOns && onRemoveAddOn && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        onRemoveAddOn(item.activity_id)
-                                                    }
-                                                    aria-label={`Remove ${item.name} from your booking`}
-                                                    className="inline-flex items-center gap-1 font-poppins text-[10px] font-semibold text-slate-500 transition hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]"
-                                                >
-                                                    <X className="size-3" aria-hidden="true" />
-                                                    Remove
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        <div className="mt-2 flex items-center justify-between gap-3">
-                            <span className="font-poppins text-xs text-slate-600">
-                                Activities total
-                            </span>
-                            <strong className="font-jakarta text-sm font-bold tabular-nums text-[#006dfc]">
-                                {money(addOnTotal)}
-                            </strong>
-                        </div>
-                    </div>
-                )}
-
-                <div className="mt-3 rounded-lg border border-gray-200 bg-slate-50/60 p-3" aria-live="polite">
-                    <p className="font-jakarta text-sm font-bold text-slate-950">
-                        Price Summary
+                <section
+                    aria-labelledby="booking-price-breakdown-heading"
+                    className="mt-3 rounded-lg border border-blue-100 bg-blue-50/60 p-3"
+                    aria-live="polite"
+                >
+                    <h3
+                        id="booking-price-breakdown-heading"
+                        className="font-jakarta text-sm font-bold tracking-[-0.01em] text-slate-950"
+                    >
+                        Price breakdown
+                    </h3>
+                    <p className="mt-1 font-jakarta text-xs leading-5 text-slate-600">
+                        {guestCount} guest{guestCount === 1 ? '' : 's'} total
+                        {additionalGuestCount > 0
+                            ? ` · ${additionalGuestCount} additional guest${additionalGuestCount === 1 ? '' : 's'} charged`
+                            : ' · no additional guest fees'}
                     </p>
-
-                    <div className="mt-2 space-y-2">
+                    <dl className="mt-3 space-y-2 font-jakarta text-xs leading-5 sm:text-[13px]">
                         <div className="flex items-center justify-between gap-3">
-                            <span className="font-poppins text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                                Rooms
-                            </span>
-                            <span className="font-poppins text-[10px] text-slate-400">
-                                {assignedRooms.length} selected
-                            </span>
+                            <dt className="text-slate-600">
+                                Room charges ({pricedRooms.length})
+                            </dt>
+                            <dd className="font-semibold tabular-nums text-slate-900">
+                                {money(roomsTotal)}
+                            </dd>
                         </div>
-
-                        {assignedRooms.map(({ room, stay, index }) => {
-                            const guests = room.adults + room.kids
-                            const pricing = getReservationPrice(
-                                stay,
-                                checkIn,
-                                paidDays,
-                                guests,
-                            )
-
-                            return (
+                        {addOns.length === 0 ? (
+                            <p className="text-slate-500">No activities added.</p>
+                        ) : (
+                            addOns.map((addOn) => (
                                 <div
-                                    key={`price-${stay.id}-${index}`}
+                                    key={addOn.activity_id}
                                     className="flex items-start justify-between gap-3"
                                 >
-                                    <div className="min-w-0">
-                                        <p className="truncate font-poppins text-xs font-semibold text-slate-800">
-                                            {stay.title}
-                                        </p>
-                                        <p className="font-poppins text-[10px] text-slate-500">
-                                            {pricing.paidDays} day
-                                            {pricing.paidDays === 1 ? '' : 's'} ·{' '}
-                                            {guests} guest{guests === 1 ? '' : 's'}
-                                        </p>
-                                    </div>
-                                    <strong className="shrink-0 font-jakarta text-xs font-semibold tabular-nums text-slate-900">
-                                        {money(pricing.total)}
-                                    </strong>
+                                    <dt className="min-w-0 text-slate-600">
+                                        <span className="block font-medium text-slate-800">
+                                            {addOn.name}
+                                        </span>
+                                        {addOn.quantity} participant{addOn.quantity === 1 ? '' : 's'} × {money(addOn.price)}
+                                    </dt>
+                                    <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                        {money(addOn.price * addOn.quantity)}
+                                    </dd>
                                 </div>
-                            )
-                        })}
-
-                        <div className="flex items-center justify-between gap-3">
-                            <span className="font-poppins text-xs text-slate-600">
-                                Rooms subtotal
-                            </span>
-                            <strong className="font-jakarta text-xs font-semibold tabular-nums text-slate-900">
-                                {money(roomTotal)}
-                            </strong>
-                        </div>
-
-                        {showAddOns && addOns.length > 0 && (
-                            <div className="border-t border-gray-200 pt-2">
-                                <div className="flex items-center justify-between gap-3">
-                                    <span className="font-poppins text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                                        Add-ons
-                                    </span>
-                                    <span className="font-poppins text-[10px] text-slate-400">
-                                        {addOns.length} selected
-                                    </span>
-                                </div>
-                                <div className="mt-2 space-y-2">
-                                    {addOns.map((item) => (
-                                        <div
-                                            key={`price-${item.activity_id}`}
-                                            className="flex items-start justify-between gap-3"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-poppins text-xs font-semibold text-slate-800">
-                                                    {item.name}
-                                                </p>
-                                                <p className="font-poppins text-[10px] text-slate-500">
-                                                    {money(item.price)} × {item.quantity}
-                                                </p>
-                                            </div>
-                                            <strong className="shrink-0 font-jakarta text-xs font-semibold tabular-nums text-slate-900">
-                                                {money(item.price * item.quantity)}
-                                            </strong>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div className="mt-2 flex items-center justify-between gap-3">
-                                    <span className="font-poppins text-xs text-slate-600">
-                                        Add-ons subtotal
-                                    </span>
-                                    <strong className="font-jakarta text-xs font-semibold tabular-nums text-slate-900">
-                                        {money(addOnTotal)}
-                                    </strong>
-                                </div>
-                            </div>
+                            ))
                         )}
-
-                        <div className="flex items-center justify-between gap-3 border-t border-gray-200 pt-2">
-                            <span className="font-poppins text-xs text-slate-600">
-                                Subtotal
-                            </span>
-                            <strong className="font-jakarta text-sm font-semibold tabular-nums text-slate-900">
+                        <div className="flex items-center justify-between gap-3 border-t border-blue-100 pt-3">
+                            <dt className="font-bold text-slate-950">Total</dt>
+                            <dd className="font-jakarta text-lg font-bold tabular-nums text-[#006dfc]">
                                 {money(total)}
-                            </strong>
+                            </dd>
                         </div>
-
-                        <div className="flex items-end justify-between gap-3 rounded-md bg-[#eff6ff] px-2.5 py-2">
-                            <span className="font-jakarta text-sm font-bold text-slate-950">
-                                Total amount to pay
-                            </span>
-                            <strong className="font-jakarta text-lg font-bold tabular-nums text-[#006dfc]">
-                                {money(total)}
-                            </strong>
-                        </div>
-                    </div>
-                </div>
-
-                {showPaymentMethod && (
-                    <div className="mt-4 border-t border-gray-200 pt-3">
-                        <PaymentMethodPicker
-                            value={paymentMethod}
-                            onChange={(method) => onPaymentMethodChange?.(method)}
-                            paymentDetail={paymentDetail}
-                        />
-                    </div>
-                )}
-
-                {showPrivacyPolicy && (
-                    <label className="mt-4 flex items-start gap-3 border-t border-gray-200 pt-3 font-poppins text-[13px] leading-relaxed text-slate-600 sm:text-sm">
-                        <input
-                            required
-                            type="checkbox"
-                            checked={privacyAccepted}
-                            onChange={(event) =>
-                                onPrivacyAcceptedChange?.(event.target.checked)
-                            }
-                            className="mt-0.5 size-5 shrink-0 accent-[#006dfc]"
-                        />
-                        <span>
-                            I have read the information regarding the handling of my
-                            personal data and I agree.{' '}
-                            <a
-                                href="/privacy"
-                                className="font-semibold text-[#006dfc] underline underline-offset-2"
-                            >
-                                Privacy Policy
-                            </a>
-                        </span>
-                    </label>
-                )}
-
-                {primaryAction && (
-                    <button
-                        type="button"
-                        onClick={handlePrimaryAction}
-                        disabled={primaryAction.disabled}
-                        className="mt-4 min-h-11 w-full rounded-lg bg-[#006dfc] px-4 font-poppins text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(8,117,249,0.25)] transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none sm:text-sm"
-                    >
-                        {primaryAction.label}
-                    </button>
-                )}
+                    </dl>
+                </section>
             </div>
         </aside>
     )

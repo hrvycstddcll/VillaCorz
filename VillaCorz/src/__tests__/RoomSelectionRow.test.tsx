@@ -29,11 +29,11 @@ const baseProps = {
     checkIn: '',
     paidDays: 1,
     selected: false,
+    datesValid: false,
     unavailable: false,
     reservationBlocked: false,
     onSelectStay: vi.fn(),
     onToggleReservation: vi.fn(),
-    onOpenGuestDetails: vi.fn(),
 }
 
 describe('RoomSelectionRow', () => {
@@ -44,12 +44,14 @@ describe('RoomSelectionRow', () => {
 
         expect(screen.getByText('20% off')).toBeInTheDocument()
         expect(screen.getByText('Best Value')).toBeInTheDocument()
+        expect(screen.getAllByText('Airconditioned')).toHaveLength(1)
         expect(
             screen.getByRole('button', { name: 'More Info' }),
         ).toBeInTheDocument()
 
         const pax = screen.getByLabelText('2-4 pax capacity, 2 guests selected')
         expect(pax.textContent).toContain('2-4')
+        expect(pax).toHaveTextContent('2-4 pax')
 
         const rating = screen.getByLabelText('No ratings yet')
         expect(pax.nextElementSibling).toBe(rating)
@@ -86,6 +88,7 @@ describe('RoomSelectionRow', () => {
         render(
             <RoomSelectionRow
                 {...baseProps}
+                datesValid
                 onToggleReservation={onToggleReservation}
             />,
         )
@@ -94,45 +97,35 @@ describe('RoomSelectionRow', () => {
         expect(onToggleReservation).toHaveBeenCalledWith(stay)
     })
 
-    it('disables adding a room until dates are selected', () => {
-        const onToggleReservation = vi.fn()
+    it('requires valid dates before booking an unselected room', () => {
+        render(<RoomSelectionRow {...baseProps} />)
 
-        render(
-            <RoomSelectionRow
-                {...baseProps}
-                datesSelected={false}
-                onToggleReservation={onToggleReservation}
-            />,
-        )
-
-        const addRoom = screen.getByRole('button', {
-            name: 'Ocean Room: choose dates first',
-        })
-        expect(addRoom).toBeDisabled()
-        expect(addRoom).toHaveTextContent('Choose dates')
-
-        fireEvent.click(addRoom)
-        expect(onToggleReservation).not.toHaveBeenCalled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Choose dates to book Ocean Room',
+            }),
+        ).toBeDisabled()
+        expect(screen.getByText('Choose dates')).toBeInTheDocument()
     })
 
-    it('keeps the selected room number and opens guest details from Booked', () => {
-        const onOpenGuestDetails = vi.fn()
+    it('keeps the selected room number and removes it when Booked is clicked', () => {
+        const onToggleReservation = vi.fn()
 
         render(
             <RoomSelectionRow
                 {...baseProps}
                 selected
                 roomNumber={2}
-                onOpenGuestDetails={onOpenGuestDetails}
+                onToggleReservation={onToggleReservation}
             />,
         )
 
         expect(screen.getByText('Room 2')).toBeInTheDocument()
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Ocean Room booked. Continue to guest details',
-            }),
-        )
-        expect(onOpenGuestDetails).toHaveBeenCalled()
+        const bookedButton = screen.getByRole('button', {
+            name: 'Remove Ocean Room from your booking',
+        })
+        expect(bookedButton).toHaveClass('bg-emerald-600')
+        fireEvent.click(bookedButton)
+        expect(onToggleReservation).toHaveBeenCalledWith(stay)
     })
 })

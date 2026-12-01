@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Services from '../assets/components/pages/Services'
 import { getAvailabilityForRange, getBlockedDates } from '../services/availabilityService'
 import { getServices } from '../services/serviceService'
-import { money } from '../lib/format'
 
 vi.mock('../services/serviceService', () => ({
     getServices: vi.fn(),
@@ -25,6 +24,24 @@ vi.mock('../services/availabilityService', async () => {
 vi.mock('../assets/components/ui/InteractiveComponents/ServiceReviews', () => ({
     default: () => null,
 }))
+
+vi.mock(
+    '../assets/components/ui/ModalComponents/CancellationPolicyModal',
+    () => ({
+        default: ({
+            open,
+            onContinue,
+        }: {
+            open: boolean
+            onContinue: () => void
+        }) =>
+            open ? (
+                <button type="button" onClick={onContinue}>
+                    Accept cancellation policy
+                </button>
+            ) : null,
+    }),
+)
 
 const service = {
     id: 1,
@@ -56,6 +73,13 @@ const exclusiveService = {
     name: 'Whole Villa',
 }
 
+const prefilledBooking = {
+    checkIn: '2027-01-10T14:00:00+08:00',
+    checkOut: '2027-01-11T12:00:00+08:00',
+    paidDays: 1,
+    rooms: [{ stayId: '1', adults: 2, kids: 0 }],
+}
+
 
 describe('Services availability flows', () => {
     beforeEach(() => {
@@ -73,6 +97,551 @@ describe('Services availability flows', () => {
         vi.mocked(getBlockedDates).mockResolvedValue({
             data: { data: { unavailable_dates: [] } },
         } as never)
+    })
+
+    it('preserves a prefilled stay when navigating back from Add-ons', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, current',
+            }),
+        ).toHaveAttribute('aria-current', 'step')
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Booking Details' }),
+        ).not.toBeInTheDocument()
+
+        const footer = screen.getByRole('region', {
+            name: 'Booking summary and navigation',
+        })
+        expect(footer).toHaveClass('sticky', 'top-20')
+        expect(
+            screen.getByRole('navigation', { name: 'Booking progress' }),
+        ).not.toHaveClass('sticky')
+        expect(
+            within(footer).getByRole('button', { name: 'Guest Details' }),
+        ).toBeEnabled()
+        expect(
+            screen.queryByRole('button', { name: 'Skip and continue' }),
+        ).not.toBeInTheDocument()
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        )
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        )
+        expect(
+            screen.getByLabelText('Check-in date'),
+        ).toHaveValue('2027-01-10')
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+        expect(
+            within(footer).getByRole('button', {
+                name: 'Choose guests',
+            }),
+        ).toHaveTextContent('2 adults')
+        expect(
+            screen.getAllByRole('button', {
+                name: 'Remove Ocean Room from your booking',
+            }),
+        ).toHaveLength(1)
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, available',
+            }),
+        )
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+    })
+
+    it('uses one booking-wide guest count instead of per-room guest selectors', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        const footer = screen.getByRole('region', {
+            name: 'Stay dates and guests',
+        })
+        fireEvent.click(
+            await within(footer).findByRole('button', { name: 'Choose guests' }),
+        )
+
+        const guestPicker = screen.getByRole('dialog', { name: 'Choose guests' })
+        expect(within(guestPicker).getByText('Adults')).toBeInTheDocument()
+        expect(within(guestPicker).getByText('Children 7+')).toBeInTheDocument()
+        expect(
+            within(guestPicker).queryByRole('combobox'),
+        ).not.toBeInTheDocument()
+        expect(within(guestPicker).queryByText('Room 1')).not.toBeInTheDocument()
+
+        fireEvent.click(
+            within(guestPicker).getByRole('button', { name: 'Add one adult' }),
+        )
+        fireEvent.click(
+            within(guestPicker).getByRole('button', {
+                name: 'Add one child aged 7 or older',
+            }),
+        )
+
+        expect(
+            within(footer).getByRole('button', { name: 'Choose guests' }),
+        ).toHaveTextContent('3 adults · 1 child 7+')
+        expect(guestPicker).toHaveTextContent('Children under 7 stay free.')
+        expect(guestPicker).toHaveTextContent('combined included capacity')
+    })
+
+    it('continues from Dates & Rooms to Add-ons only after dates and rooms are valid', async () => {
+        render(
+            <MemoryRouter>
+                <Services />
+            </MemoryRouter>,
+        )
+
+        const nextToAddOns = screen.getByRole('button', {
+            name: 'Continue to Add-ons',
+        })
+        expect(nextToAddOns).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, locked',
+            }),
+        ).toBeDisabled()
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        )
+        fireEvent.change(screen.getByLabelText('Check-in date'), {
+            target: { value: '2027-01-10' },
+        })
+
+        await waitFor(() => {
+            expect(getAvailabilityForRange).toHaveBeenCalled()
+        })
+        expect(nextToAddOns).toBeDisabled()
+        const addRoom = await screen.findByRole('button', {
+            name: 'Book Ocean Room',
+        })
+        await waitFor(() => expect(addRoom).toBeEnabled())
+        fireEvent.click(addRoom)
+        await waitFor(() => expect(nextToAddOns).toBeEnabled())
+        fireEvent.click(nextToAddOns)
+
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, current',
+            }),
+        ).toHaveAttribute('aria-current', 'step')
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, available',
+            }),
+        ).toBeEnabled()
+        expect(
+            screen.queryByRole('heading', { name: 'Review your rooms' }),
+        ).not.toBeInTheDocument()
+    })
+
+    it('invalidates later steps when the selected room is removed', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        )
+        fireEvent.click(
+            screen.getAllByRole('button', {
+                name: 'Remove Ocean Room from your booking',
+            })[0],
+        )
+
+        expect(
+            await screen.findByRole('heading', { name: 'Choose your rooms' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, current',
+            }),
+        ).toHaveAttribute('aria-current', 'step')
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.queryByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Review your rooms' }),
+        ).not.toBeInTheDocument()
+    })
+
+    it('invalidates every later step when booking dates are cleared', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        )
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        )
+        fireEvent.change(screen.getByLabelText('Check-in date'), {
+            target: { value: '' },
+        })
+
+        expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 4 Confirmation, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', { name: 'Continue to Add-ons' }),
+        ).toBeDisabled()
+    })
+
+    it('locks confirmation again when validated guest details change', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        await screen.findByRole('heading', { name: 'Make your stay yours' })
+        const footer = screen.getByRole('region', {
+            name: 'Booking summary and navigation',
+        })
+        expect(
+            within(footer).queryByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        ).not.toBeInTheDocument()
+        expect(
+            within(footer).queryByRole('button', { name: 'Choose guests' }),
+        ).not.toBeInTheDocument()
+        expect(
+            within(footer).getByRole('button', {
+                name: 'Back to Dates & Rooms',
+            }),
+        ).toBeInTheDocument()
+        fireEvent.click(
+            await within(footer).findByRole('button', {
+                name: 'Guest Details',
+            }),
+        )
+        expect(
+            within(footer).queryByRole('button', { name: 'Confirmation' }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Continue to confirmation' }),
+        ).toBeEnabled()
+        expect(
+            screen.getByRole('heading', { name: 'Booking Details' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('region', { name: 'Payment method' }),
+        ).toBeInTheDocument()
+
+        fireEvent.change(screen.getByLabelText(/First name/), {
+            target: { value: 'Demo' },
+        })
+        fireEvent.change(screen.getByLabelText(/Last name/), {
+            target: { value: 'Guest' },
+        })
+        fireEvent.change(screen.getByLabelText(/Email/), {
+            target: { value: 'demo@example.test' },
+        })
+        fireEvent.change(screen.getByLabelText('Phone number'), {
+            target: { value: '9123456789' },
+        })
+        fireEvent.click(screen.getByRole('checkbox'))
+
+        const guestForm = screen.getByLabelText(/Email/).closest('form')
+        if (!guestForm) throw new Error('Guest details form was not rendered.')
+        fireEvent.submit(guestForm)
+
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: 'Accept cancellation policy',
+            }),
+        )
+        expect(
+            await screen.findByRole('button', {
+                name: 'Step 4 Confirmation, current',
+            }),
+        ).toHaveAttribute('aria-current', 'step')
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, complete',
+            }),
+        )
+        fireEvent.change(screen.getByLabelText(/First name/), {
+            target: { value: 'Updated' },
+        })
+
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, current',
+            }),
+        ).toHaveAttribute('aria-current', 'step')
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 4 Confirmation, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            within(footer).queryByRole('button', { name: 'Confirmation' }),
+        ).not.toBeInTheDocument()
+    })
+
+    it('returns to Dates & Rooms to edit stay dates and guest counts', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        await screen.findByRole('heading', { name: 'Make your stay yours' })
+        const footer = screen.getByRole('region', {
+            name: 'Booking summary and navigation',
+        })
+        fireEvent.click(
+            within(footer).getByRole('button', {
+                name: 'Back to Dates & Rooms',
+            }),
+        )
+
+        await screen.findByRole('heading', { name: 'Choose your rooms' })
+        const stayControls = screen.getByRole('region', {
+            name: 'Stay dates and guests',
+        })
+        fireEvent.click(
+            within(stayControls).getByRole('button', {
+                name: 'Expand booking form',
+            }),
+        )
+        expect(
+            within(stayControls).getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        ).toBeInTheDocument()
+        expect(
+            within(stayControls).getByRole('button', { name: 'Choose guests' }),
+        ).toBeInTheDocument()
+    })
+
+    it('uses the success color when a room is removed', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        await screen.findByRole('heading', { name: 'Make your stay yours' })
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Step 1 Dates & Rooms, complete',
+            }),
+        )
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: /Remove .* from your booking/,
+            }),
+        )
+
+        const status = await screen.findByText(/removed from your booking/)
+        expect(status).toHaveTextContent('removed from your booking')
+        expect(status).toHaveAttribute('role', 'status')
+        expect(status).toHaveClass('border-emerald-200', 'text-emerald-800')
+    })
+
+    it('redirects an invalid direct step request to the first step', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { step: 5 },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 2 Add-ons & Activities, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, locked',
+            }),
+        ).toBeDisabled()
+        expect(
+            screen.queryByRole('heading', { name: 'Review your rooms' }),
+        ).not.toBeInTheDocument()
+    })
+
+    it('opens a focused room overview and restores the list when returning', async () => {
+        render(
+            <MemoryRouter>
+                <Services />
+            </MemoryRouter>,
+        )
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        )
+        fireEvent.change(screen.getByLabelText('Check-in date'), {
+            target: { value: '2027-01-10' },
+        })
+        await waitFor(() => {
+            expect(getAvailabilityForRange).toHaveBeenCalled()
+        })
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'Book Ocean Room' }),
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'More Info' }))
+
+        expect(
+            await screen.findByRole('region', { name: 'Ocean Room' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Choose your rooms' }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Booking Details' }),
+        ).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back to rooms' }))
+
+        expect(
+            await screen.findByRole('heading', { name: 'Choose your rooms' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.queryByRole('heading', { name: 'Booking Details' }),
+        ).not.toBeInTheDocument()
     })
 
     it('lets a guest add dates first and choose an available room inline on the homepage', async () => {
@@ -102,89 +671,6 @@ describe('Services availability flows', () => {
         expect(
             screen.getByRole('button', { name: 'Remove Ocean Room' }),
         ).toBeInTheDocument()
-    })
-
-    it('blocks a room that is already booked for the same date and time', async () => {
-        vi.mocked(getAvailabilityForRange).mockResolvedValue({
-            data: {
-                data: {
-                    rooms: [
-                        {
-                            id: 1,
-                            available: false,
-                            blocked_intervals: [
-                                {
-                                    service_id: 1,
-                                    check_in: '2027-01-10T02:00:00.000Z',
-                                    check_out: '2027-01-11T00:00:00.000Z',
-                                    blocking_end: '2027-01-11T02:00:00.000Z',
-                                    status: 'confirmed',
-                                },
-                            ],
-                        },
-                    ],
-                },
-            },
-        } as never)
-
-        render(
-            <MemoryRouter>
-                <Services bookingOnly />
-            </MemoryRouter>,
-        )
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Choose check-in date, time, and paid days',
-            }),
-        )
-        fireEvent.change(screen.getByLabelText('Check-in date'), {
-            target: { value: '2027-01-10' },
-        })
-
-        expect(
-            await screen.findByText('No room available for this date'),
-        ).toBeInTheDocument()
-        expect(
-            screen.queryByRole('button', { name: 'Add Ocean Room' }),
-        ).toBeNull()
-    })
-
-    it('re-queries availability when the check-in time changes', async () => {
-        render(
-            <MemoryRouter>
-                <Services bookingOnly />
-            </MemoryRouter>,
-        )
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Choose check-in date, time, and paid days',
-            }),
-        )
-        fireEvent.change(screen.getByLabelText('Check-in date'), {
-            target: { value: '2027-01-10' },
-        })
-
-        await waitFor(() => {
-            expect(getAvailabilityForRange).toHaveBeenCalledWith(
-                '2027-01-10T02:00:00.000Z',
-                1,
-                expect.anything(),
-            )
-        })
-
-        fireEvent.change(screen.getByLabelText('Check-in time'), {
-            target: { value: '12:00' },
-        })
-
-        await waitFor(() => {
-            expect(getAvailabilityForRange).toHaveBeenLastCalledWith(
-                '2027-01-10T04:00:00.000Z',
-                1,
-                expect.anything(),
-            )
-        })
     })
 
     it('prevents the whole villa and private rooms from being added together', async () => {
@@ -217,13 +703,7 @@ describe('Services availability flows', () => {
             target: { value: '2027-01-10' },
         })
 
-        await waitFor(() => {
-            expect(getAvailabilityForRange).toHaveBeenCalled()
-        })
         const addRoom = await screen.findByRole('button', { name: 'Add Ocean Room' })
-        await waitFor(() => {
-            expect(addRoom).toBeEnabled()
-        })
         const addVilla = screen.getByRole('button', { name: /Add Whole Villa/ })
         expect(addVilla).toBeEnabled()
 
@@ -252,160 +732,19 @@ describe('Services availability flows', () => {
         ).toBeDisabled()
     })
 
-    it('prevents adding a room on the service page until dates are chosen', async () => {
-        render(
-            <MemoryRouter
-                initialEntries={[
-                    { pathname: '/services', state: { step: 1 } },
-                ]}
-            >
-                <Services />
-            </MemoryRouter>,
-        )
-
-        const addRoom = await screen.findByRole('button', {
-            name: 'Ocean Room: choose dates first',
-        })
-        expect(addRoom).toBeDisabled()
-
-        fireEvent.click(addRoom)
-        expect(
-            screen.queryByRole('button', {
-                name: 'Ocean Room booked. Continue to guest details',
-            }),
-        ).toBeNull()
-    })
-
-    it('shades step 2 only after Confirm room is clicked', async () => {
-        render(
-            <MemoryRouter
-                initialEntries={[
-                    { pathname: '/services', state: { step: 1 } },
-                ]}
-            >
-                <Services />
-            </MemoryRouter>,
-        )
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Choose check-in date, time, and paid days',
-            }),
-        )
-        fireEvent.change(screen.getByLabelText('Check-in date'), {
-            target: { value: '2027-01-10' },
-        })
-
-        fireEvent.click(
-            await screen.findByRole('button', { name: 'Book Ocean Room' }),
-        )
-
-        const roomsStep = () =>
-            screen.getByRole('button', { name: /Choose Rooms/ })
-        expect(roomsStep().querySelector('.lucide-check')).toBeNull()
-
-        fireEvent.click(screen.getByRole('button', { name: 'Confirm room' }))
-
-        expect(roomsStep().querySelector('.lucide-check')).not.toBeNull()
-        expect(
-            screen.getByRole('button', { name: 'Back to rooms' }),
-        ).toBeInTheDocument()
-
-        fireEvent.click(screen.getByRole('button', { name: 'Complete booking' }))
-
-        expect(
-            screen.getByRole('button', { name: 'Back to rooms' }),
-        ).toBeInTheDocument()
-        expect(screen.getByText('Payment method')).toBeInTheDocument()
-        expect(screen.queryByRole('radio', { name: 'PayPal' })).toBeNull()
-        const privacyLink = screen.getByRole('link', { name: 'Privacy Policy' })
-        expect(privacyLink).toHaveAttribute('href', '/privacy')
-        expect(screen.getAllByRole('checkbox')).toHaveLength(1)
-
-        const confirmPayment = screen
-            .getAllByRole('button', { name: 'Confirm payment' })
-            .find(
-                (button) =>
-                    privacyLink.compareDocumentPosition(button) &
-                    Node.DOCUMENT_POSITION_FOLLOWING,
-            )!
-        expect(confirmPayment).toHaveAttribute('type', 'button')
-        expect(
-            privacyLink.compareDocumentPosition(confirmPayment) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
-        expect(
-            screen.queryByRole('button', { name: 'Confirmation' }),
-        ).toBeNull()
-    })
-
-    it('edits selected add-ons and includes their cost in the step 4 total', async () => {
-        render(
-            <MemoryRouter
-                initialEntries={[
-                    {
-                        pathname: '/services',
-                        state: {
-                            step: 4,
-                            booking: {
-                                checkIn: '2027-01-10T10:00:00+08:00',
-                                checkOut: '2027-01-12T08:00:00+08:00',
-                                paidDays: 2,
-                                rooms: [{ stayId: '1', adults: 2, kids: 0 }],
-                            },
-                            addOns: [
-                                {
-                                    activity_id: 9,
-                                    name: 'Sunset Cruise',
-                                    price: 500,
-                                    image_url: null,
-                                    quantity: 2,
-                                },
-                            ],
-                        },
-                    },
-                ]}
-            >
-                <Services />
-            </MemoryRouter>,
-        )
-
-        expect(
-            await screen.findByText('Add-ons & Activities'),
-        ).toBeInTheDocument()
-        await waitFor(() => {
-            expect(getAvailabilityForRange).toHaveBeenCalled()
-        })
-        expect(screen.getByText('Editable')).toBeInTheDocument()
-        expect(screen.getAllByText(`${money(500)} × 2`)).toHaveLength(2)
-        expect(screen.getAllByText(money(11000))).toHaveLength(2)
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Increase quantity of Sunset Cruise',
-            }),
-        )
-
-        expect(screen.getAllByText(`${money(500)} × 3`)).toHaveLength(2)
-        expect(screen.getAllByText(money(1500))).toHaveLength(4)
-        expect(screen.getAllByText(money(11500))).toHaveLength(2)
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Remove Sunset Cruise from your booking',
-            }),
-        )
-
-        await waitFor(() => {
-            expect(screen.queryByText('Sunset Cruise')).toBeNull()
-        })
-        expect(screen.getAllByText(money(10000))).toHaveLength(5)
-        expect(screen.queryByText(money(11000))).toBeNull()
-    })
-
     it('disables room tiles when the whole villa is added from the service page', async () => {
         vi.mocked(getServices).mockResolvedValue({
             data: { success: true, data: [service, exclusiveService] },
+        } as never)
+        vi.mocked(getAvailabilityForRange).mockResolvedValue({
+            data: {
+                data: {
+                    rooms: [
+                        { id: 1, available: true, blocked_intervals: [] },
+                        { id: 2, available: true, blocked_intervals: [] },
+                    ],
+                },
+            },
         } as never)
 
         render(
@@ -426,6 +765,9 @@ describe('Services availability flows', () => {
         fireEvent.change(screen.getByLabelText('Check-in date'), {
             target: { value: '2027-01-10' },
         })
+        await waitFor(() => {
+            expect(getAvailabilityForRange).toHaveBeenCalled()
+        })
 
         const addVilla = await screen.findByRole('button', {
             name: 'Book Whole Villa',
@@ -437,10 +779,10 @@ describe('Services availability flows', () => {
 
         fireEvent.click(addVilla)
         expect(
-            screen.getByRole('button', {
-                name: 'Whole Villa booked. Continue to guest details',
+            screen.getAllByRole('button', {
+                name: 'Remove Whole Villa from your booking',
             }),
-        ).toBeInTheDocument()
+        ).toHaveLength(1)
         expect(
             screen.getByRole('button', {
                 name: /Ocean Room cannot be added/,
@@ -458,15 +800,69 @@ describe('Services availability flows', () => {
         )
 
         fireEvent.click(
-            screen.getByRole('button', {
+            screen.getAllByRole('button', {
                 name: 'Remove Whole Villa from your booking',
-            }),
+            })[0],
         )
         expect(
             screen.getByRole('button', {
                 name: 'Book Ocean Room',
             }),
         ).toBeEnabled()
+    })
+
+    it('requires dates before choosing a room and lets Booked deselect it', async () => {
+        render(
+            <MemoryRouter>
+                <Services />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('button', {
+                name: 'Choose dates to book Ocean Room',
+            }),
+        ).toBeDisabled()
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'More Info' })[0],
+        )
+        expect(
+            await screen.findByRole('button', { name: 'Choose dates first' }),
+        ).toBeDisabled()
+        fireEvent.click(screen.getByRole('button', { name: 'Back to rooms' }))
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'Choose check-in date, time, and paid days',
+            }),
+        )
+        fireEvent.change(screen.getByLabelText('Check-in date'), {
+            target: { value: '2027-01-10' },
+        })
+        await waitFor(() => {
+            expect(getAvailabilityForRange).toHaveBeenCalled()
+        })
+
+        const bookButton = await screen.findByRole('button', {
+            name: 'Book Ocean Room',
+        })
+        await waitFor(() => expect(bookButton).toBeEnabled())
+        fireEvent.click(bookButton)
+
+        const bookedButton = screen.getAllByRole('button', {
+            name: 'Remove Ocean Room from your booking',
+        })[0]
+        expect(bookedButton).toHaveClass('bg-emerald-600')
+        fireEvent.click(bookedButton)
+
+        expect(
+            await screen.findByRole('button', { name: 'Book Ocean Room' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Choose guests',
+            }),
+        ).toHaveTextContent('2 adults')
     })
 
     it('marks every room unavailable when the whole villa is booked', async () => {
@@ -511,12 +907,9 @@ describe('Services availability flows', () => {
             target: { value: '2027-01-10' },
         })
 
-        await waitFor(
-            () => {
-                expect(getAvailabilityForRange).toHaveBeenCalled()
-            },
-            { timeout: 5000 },
-        )
+        await waitFor(() => {
+            expect(getAvailabilityForRange).toHaveBeenCalled()
+        })
         expect(
             await screen.findByText('No room available for this date'),
         ).toBeInTheDocument()

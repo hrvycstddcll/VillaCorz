@@ -18,31 +18,27 @@ import {
 type RoomSelectionRowProps = {
     stay: Stay
     guests: number
-    roomNumber?: number
     checkIn: string
     paidDays: number
     selected: boolean
+    datesValid: boolean
     unavailable: boolean
     reservationBlocked: boolean
-    datesSelected?: boolean
     onSelectStay: (stay: Stay) => void
     onToggleReservation: (stay: Stay) => void
-    onOpenGuestDetails: () => void
 }
 
 const RoomSelectionRow = ({
     stay,
     guests,
-    roomNumber,
     checkIn,
     paidDays,
     selected,
+    datesValid,
     unavailable,
     reservationBlocked,
-    datesSelected = true,
     onSelectStay,
     onToggleReservation,
-    onOpenGuestDetails,
 }: RoomSelectionRowProps) => {
     const gallery = stay.gallery.length > 0 ? stay.gallery : [stay.image]
     const [photoIndex, setPhotoIndex] = useState(0)
@@ -51,11 +47,6 @@ const RoomSelectionRow = ({
     const pricing = getReservationPrice(stay, checkIn, paidDays, guests)
     const nights = pricing.paidDays || 1
     const rateLabel = `Rate for ${nights} Night${nights === 1 ? '' : 's'} / Tax Inclusive`
-
-    const specPills = [
-        stay.capacity.replace(/^Good for\s*/i, ''),
-        ...stay.amenities.slice(0, 2),
-    ].filter(Boolean)
 
     const amenityPills = stay.amenityItems?.length
         ? stay.amenityItems.slice(0, 3).map((item) => item.name)
@@ -81,9 +72,8 @@ const RoomSelectionRow = ({
         })
     }
 
-    const datesMissing = !datesSelected && !selected
     const actionDisabled =
-        !selected && (datesMissing || unavailable || reservationBlocked)
+        !selected && (!datesValid || unavailable || reservationBlocked)
 
     return (
         <article className="flex min-w-0 flex-col border-b border-gray-200 bg-white py-4 first:border-t first:border-gray-200 sm:flex-row sm:gap-4">
@@ -139,11 +129,6 @@ const RoomSelectionRow = ({
                     <Award className="size-3 shrink-0" aria-hidden="true" />
                     {stay.badge ?? 'Best Value'}
                 </span>
-                {selected && (
-                    <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded bg-slate-950/75 px-2 py-1 font-poppins text-[10px] font-semibold text-white sm:text-[11px]">
-                        Room {roomNumber ?? 1}
-                    </span>
-                )}
                 {unavailable && (
                     <span className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-slate-950/75 px-2 py-1 font-poppins text-[10px] font-semibold text-white">
                         Unavailable
@@ -167,32 +152,22 @@ const RoomSelectionRow = ({
                             aria-hidden="true"
                         />
                     </button>
-                    <div className="ml-auto flex flex-wrap justify-end gap-1.5">
-                        {specPills.map((pill) => (
-                            <span
-                                key={pill}
-                                className="rounded-full bg-slate-100 px-2 py-0.5 font-poppins text-[10px] font-medium text-slate-600 sm:text-[11px]"
-                            >
-                                {pill}
-                            </span>
-                        ))}
-                    </div>
                 </div>
 
-                <div className="mt-3 grid min-w-0 gap-3 border-t border-gray-200 pt-3 sm:grid-cols-[minmax(0,1fr)_88px_112px_auto] sm:items-center sm:gap-2">
+                <div className="mt-4 grid min-w-0 gap-4 border-t border-gray-200 pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.9fr)] sm:items-start sm:gap-5">
                     <div className="min-w-0">
-                        <p className="min-w-0 font-jakarta text-[13px] font-semibold text-slate-900 sm:text-sm">
+                        <p className="min-w-0 font-jakarta text-sm font-semibold leading-5 text-slate-900">
                             {stay.category === 'exclusive'
                                 ? 'Whole villa'
                                 : 'Private room'}{' '}
                             · {stay.title}
                         </p>
                         {amenityPills.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1.5">
+                            <div className="mt-2.5 flex flex-wrap gap-2">
                                 {amenityPills.map((amenity) => (
                                     <span
                                         key={amenity}
-                                        className="rounded border border-slate-200 px-1.5 py-0.5 font-poppins text-[10px] text-slate-600"
+                                        className="rounded border border-slate-200 px-2 py-1 font-poppins text-[11px] leading-4 text-slate-600"
                                     >
                                         {amenity}
                                     </span>
@@ -201,98 +176,100 @@ const RoomSelectionRow = ({
                         )}
                     </div>
 
-                    <div
-                        className="flex items-center justify-start gap-1.5 sm:justify-center"
-                        aria-label={`${paxRange} pax capacity, ${guests} guest${
-                            guests === 1 ? '' : 's'
-                        } selected`}
-                    >
-                        <strong className="font-jakarta text-sm font-bold tabular-nums text-slate-950">
-                            {paxRange}
-                        </strong>
-                        <UserRound
-                            className="size-5 fill-slate-950 text-slate-950"
-                            aria-hidden="true"
-                        />
-                    </div>
-
-                    <div
-                        className="flex items-center justify-start gap-1.5 sm:justify-center"
-                        aria-label={
-                            hasRating
-                                ? `Rated ${ratingScore} out of 5`
-                                : 'No ratings yet'
-                        }
-                    >
-                        <span className="inline-flex items-center" aria-hidden="true">
-                            {Array.from({ length: 5 }, (_, index) => (
-                                <Star
-                                    key={index}
-                                    className={`size-3.5 shrink-0 ${
-                                        index < filledStars
-                                            ? 'fill-amber-400 text-amber-400'
-                                            : 'fill-none text-slate-300'
-                                    }`}
-                                    strokeWidth={1.5}
-                                />
-                            ))}
-                        </span>
-                        {hasRating && (
-                            <strong className="font-jakarta text-xs font-bold tabular-nums text-slate-950">
-                                {ratingScore}
-                            </strong>
-                        )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-                        <div className="text-left sm:text-right">
-                            <strong className="block font-jakarta text-sm font-bold tabular-nums text-slate-950 sm:text-base">
-                                {money(pricing.total)}
-                            </strong>
-                            <span className="block font-poppins text-[10px] leading-tight text-slate-500 sm:text-[11px]">
-                                {rateLabel}
-                            </span>
-                        </div>
-                        <ChevronRight
-                            className="size-4 shrink-0 text-slate-400"
-                            aria-hidden="true"
-                        />
-                        <button
-                            type="button"
-                            onClick={() =>
-                                selected ? onOpenGuestDetails() : onToggleReservation(stay)
-                            }
-                            disabled={actionDisabled}
-                            title={
-                                datesMissing
-                                    ? 'Choose your dates before adding a room'
-                                    : reservationBlocked && !selected
-                                      ? stayCategoryConflictMessage(stay)
-                                      : undefined
-                            }
-                            aria-label={
-                                selected
-                                    ? `${stay.title} booked. Continue to guest details`
-                                    : datesMissing
-                                      ? `${stay.title}: choose dates first`
-                                      : unavailable
-                                        ? `${stay.title} is unavailable for these dates`
-                                        : reservationBlocked
-                                          ? `${stay.title} cannot be added. ${stayCategoryConflictMessage(stay)}`
-                                          : `Book ${stay.title}`
-                            }
-                            className="inline-flex min-h-11 min-w-[88px] items-center justify-center rounded-md bg-[#006dfc] px-3 font-poppins text-xs font-bold text-white transition hover:bg-[#005bd4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-[13px]"
+                    <div className="grid min-w-0 grid-cols-2 items-center gap-x-4 gap-y-3">
+                        <div
+                            className="flex items-center gap-2"
+                            aria-label={`${paxRange} pax capacity`}
                         >
-                            {selected
-                                ? 'Booked'
-                                : datesMissing
-                                  ? 'Choose dates'
-                                  : unavailable
-                                    ? 'Unavailable'
-                                    : reservationBlocked
-                                      ? 'Blocked'
-                                      : 'Book'}
-                        </button>
+                            <UserRound
+                                className="size-4 shrink-0 fill-slate-950 text-slate-950"
+                                aria-hidden="true"
+                            />
+                            <strong className="font-jakarta text-sm font-bold tabular-nums text-slate-950">
+                                {paxRange} pax
+                            </strong>
+                        </div>
+
+                        <div
+                            className="flex min-w-0 items-center gap-1.5"
+                            aria-label={
+                                hasRating
+                                    ? `Rated ${ratingScore} out of 5`
+                                    : 'No ratings yet'
+                            }
+                        >
+                            <span className="inline-flex min-w-0 items-center" aria-hidden="true">
+                                {Array.from({ length: 5 }, (_, index) => (
+                                    <Star
+                                        key={index}
+                                        className={`size-3.5 shrink-0 ${
+                                            index < filledStars
+                                                ? 'fill-amber-400 text-amber-400'
+                                                : 'fill-none text-slate-300'
+                                        }`}
+                                        strokeWidth={1.5}
+                                    />
+                                ))}
+                            </span>
+                            {hasRating && (
+                                <strong className="font-jakarta text-xs font-bold tabular-nums text-slate-950">
+                                    {ratingScore}
+                                </strong>
+                            )}
+                        </div>
+
+                        <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                            <div className="min-w-0 flex-1">
+                                <strong className="block font-jakarta text-sm font-bold tabular-nums text-slate-950 sm:text-base">
+                                    {money(pricing.total)}
+                                </strong>
+                                <span className="block font-poppins text-[11px] leading-4 text-slate-500 sm:text-xs">
+                                    {rateLabel}
+                                </span>
+                            </div>
+                            <ChevronRight
+                                className="size-4 shrink-0 text-slate-400"
+                                aria-hidden="true"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => onToggleReservation(stay)}
+                                disabled={actionDisabled}
+                                title={
+                                    !selected && !datesValid
+                                        ? 'Choose valid dates before selecting a room.'
+                                        : reservationBlocked && !selected
+                                        ? stayCategoryConflictMessage(stay)
+                                        : undefined
+                                }
+                                aria-label={
+                                    selected
+                                        ? `Remove ${stay.title} from your booking`
+                                        : unavailable
+                                          ? `${stay.title} is unavailable for these dates`
+                                          : reservationBlocked
+                                            ? `${stay.title} cannot be added. ${stayCategoryConflictMessage(stay)}`
+                                            : datesValid
+                                              ? `Book ${stay.title}`
+                                              : `Choose dates to book ${stay.title}`
+                                }
+                                className={`inline-flex min-h-11 min-w-[88px] items-center justify-center rounded-md px-3 font-poppins text-xs font-bold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-[13px] ${
+                                    selected
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-emerald-700'
+                                        : 'bg-[#006dfc] hover:bg-[#005bd4] focus-visible:outline-[#006dfc]'
+                                }`}
+                            >
+                                {selected
+                                    ? 'Booked'
+                                    : !datesValid
+                                      ? 'Choose dates'
+                                      : unavailable
+                                      ? 'Unavailable'
+                                      : reservationBlocked
+                                        ? 'Blocked'
+                                        : 'Book'}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

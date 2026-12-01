@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import PhoneNumberInput from '../ui/FormComponents/PhoneNumberInput'
 import SavePhoneModal from '../ui/ModalComponents/SavePhoneModal'
@@ -17,10 +16,6 @@ const wholeVilla = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364279
 const gcashLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364193/villacorz/ui/src/assets/images/gcash.png'
 const mayaLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364197/villacorz/ui/src/assets/images/maya.png'
 const paypalLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364201/villacorz/ui/src/assets/images/paypal.png'
-const bdoLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364146/villacorz/ui/src/assets/images/bdo.png'
-const bpiLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364154/villacorz/ui/src/assets/images/bpi.png'
-const ewalletLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364175/villacorz/ui/src/assets/images/ewallet.png'
-const onlineBankLogo = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364198/villacorz/ui/src/assets/images/onlinebank.png'
 import { type ServicesRouteState, type Stay } from './shared'
 import {
     fieldsFromStay,
@@ -46,8 +41,6 @@ export function ReservationView({
     const navigate = useNavigate()
     const [paymentMethod, setPaymentMethod] = useState('GCash')
     const [showPaymentMethods, setShowPaymentMethods] = useState(false)
-    const [isEWalletOpen, setIsEWalletOpen] = useState(true)
-    const [isBankOpen, setIsBankOpen] = useState(true)
     const [firstName, setFirstName] = useState(user?.firstname ?? '')
     const [lastName, setLastName] = useState(user?.lastname ?? '')
     const [email, setEmail] = useState(user?.email ?? '')
@@ -89,9 +82,6 @@ export function ReservationView({
         { name: 'GCash', detail: paymentDetail, logo: gcashLogo },
         { name: 'Maya', detail: paymentDetail, logo: mayaLogo },
         { name: 'PayPal', detail: paymentDetail, logo: paypalLogo },
-        { name: 'BDO', detail: paymentDetail, logo: bdoLogo },
-        { name: 'Unionbank Internet Banking', detail: paymentDetail, logo: onlineBankLogo },
-        { name: 'BPI', detail: paymentDetail, logo: bpiLogo },
     ]
     const selectedPaymentOption = paymentOptions.find(
         (option) => option.name === paymentMethod,
@@ -437,7 +427,7 @@ export function ReservationView({
                     >
                         <div className="flex items-center gap-2">
                             <img
-                                src={selectedPaymentOption?.logo ?? ewalletLogo}
+                                src={selectedPaymentOption?.logo ?? gcashLogo}
                                 alt=""
                                 className="size-8 object-contain"
                             />
@@ -506,113 +496,35 @@ export function ReservationView({
                                         to use e-wallet payments.
                                     </p>
                                 )}
-                                <div className="overflow-hidden rounded-lg border border-slate-200 shadow-sm">
-                                    <button
-                                        type="button"
-                                        aria-expanded={isEWalletOpen}
-                                        onClick={() => setIsEWalletOpen((open) => !open)}
-                                        className="flex min-h-11 w-full items-center justify-between bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-700 sm:text-sm lg:text-base"
-                                    >
-                                        <span className="flex items-center gap-2">
+                                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                    {paymentOptions.map((option) => (
+                                        <label
+                                            key={option.name}
+                                            className="flex min-h-14 cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0"
+                                        >
                                             <img
-                                                src={ewalletLogo}
+                                                src={option.logo}
                                                 alt=""
-                                                className="size-5 object-contain"
+                                                className="h-6 w-8 shrink-0 object-contain"
                                             />
-                                            Payment Center / E-Wallet
-                                        </span>
-                                        {isEWalletOpen ? (
-                                            <ChevronUp aria-hidden="true" className="size-4" />
-                                        ) : (
-                                            <ChevronDown aria-hidden="true" className="size-4" />
-                                        )}
-                                    </button>
-                                    {isEWalletOpen && (
-                                        <div className="px-3">
-                                            {paymentOptions.slice(0, 3).map((option) => (
-                                                <label
-                                                    key={option.name}
-                                                    className="flex min-h-12 cursor-pointer items-center gap-2 border-t border-slate-100 py-3"
-                                                >
-                                                    <img
-                                                        src={option.logo}
-                                                        alt=""
-                                                        className="h-5 w-7 shrink-0 object-contain"
-                                                    />
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className="block text-xs font-semibold leading-tight text-slate-700 sm:text-sm lg:text-base">
-                                                            {option.name}
-                                                        </span>
-                                                        <span className="block text-[13px] leading-relaxed text-slate-500 sm:text-sm lg:text-base">
-                                                            {option.detail}
-                                                        </span>
-                                                    </span>
-                                                    <input
-                                                        type="radio"
-                                                        name="reservation-payment-method"
-                                                        value={option.name}
-                                                        checked={paymentMethod === option.name}
-                                                        onChange={() => setPaymentMethod(option.name)}
-                                                        className="size-5 accent-[#006dfc]"
-                                                    />
-                                                </label>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 shadow-sm">
-                                    <button
-                                        type="button"
-                                        aria-expanded={isBankOpen}
-                                        onClick={() => setIsBankOpen((open) => !open)}
-                                        className="flex min-h-11 w-full items-center justify-between bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-700 sm:text-sm lg:text-base"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <img
-                                                src={onlineBankLogo}
-                                                alt=""
-                                                className="size-5 object-contain"
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-jakarta text-sm font-semibold text-slate-800">
+                                                    {option.name}
+                                                </span>
+                                                <span className="block font-jakarta text-xs leading-5 text-slate-500">
+                                                    {option.detail}
+                                                </span>
+                                            </span>
+                                            <input
+                                                type="radio"
+                                                name="reservation-payment-method"
+                                                value={option.name}
+                                                checked={paymentMethod === option.name}
+                                                onChange={() => setPaymentMethod(option.name)}
+                                                className="size-5 accent-[#006dfc]"
                                             />
-                                            Online Banking
-                                        </span>
-                                        {isBankOpen ? (
-                                            <ChevronUp aria-hidden="true" className="size-4" />
-                                        ) : (
-                                            <ChevronDown aria-hidden="true" className="size-4" />
-                                        )}
-                                    </button>
-                                    {isBankOpen && (
-                                        <div className="px-3">
-                                            {paymentOptions.slice(3).map((option) => (
-                                                <label
-                                                    key={option.name}
-                                                    className="flex min-h-12 cursor-pointer items-center gap-2 border-t border-slate-100 py-3"
-                                                >
-                                                    <img
-                                                        src={option.logo}
-                                                        alt=""
-                                                        className="h-5 w-7 shrink-0 object-contain"
-                                                    />
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className="block text-xs font-semibold leading-tight text-slate-700 sm:text-sm lg:text-base">
-                                                            {option.name}
-                                                        </span>
-                                                        <span className="block text-[13px] leading-relaxed text-slate-500 sm:text-sm lg:text-base">
-                                                            {option.detail}
-                                                        </span>
-                                                    </span>
-                                                    <input
-                                                        type="radio"
-                                                        name="reservation-payment-method"
-                                                        value={option.name}
-                                                        checked={paymentMethod === option.name}
-                                                        onChange={() => setPaymentMethod(option.name)}
-                                                        className="size-5 accent-[#006dfc]"
-                                                    />
-                                                </label>
-                                            ))}
-                                        </div>
-                                    )}
+                                        </label>
+                                    ))}
                                 </div>
                                 <button
                                     type="button"

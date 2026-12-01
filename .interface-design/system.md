@@ -40,6 +40,25 @@ spacing, and restrained structure.
   communicated without colored card fills.
 - `AdminTable`: semantic, keyboard-operable ledger with tabular numeric columns,
   quiet hover rows, status dots, and a mobile card alternative where needed.
+- Dashboard refresh headers reserve fixed control and timestamp slots; keep the
+  prior update time visible during refresh so asynchronous state changes do not
+  move the action or reflow the page title.
+- Room selection rows show amenities once alongside descriptive details, then
+  group capacity, rating, and price/actions in a flexible secondary column;
+  stack that information below on narrow screens, require valid dates before
+  enabling unselected room actions, and let the emerald `Booked` action remove
+  a selected room when clicked again.
+- Keep each booking step's primary next action in the stepper footer; remove
+  duplicate in-card next buttons.
+- The compact mobile booking progress indicator is informational, so retain
+  direct back navigation there while using the interactive stepper on wider
+  screens.
+- Room overview is a focused full-width state: temporarily hide the room list
+  and booking summary, then restore both when returning to room selection.
+- The four-step booking flow is Dates & Rooms, Add-ons, Guest Details, then
+  Confirmation. Locks and completion indicators derive from current validated
+  dates, selected available rooms, and guest details; invalidate downstream
+  completion as soon as a prerequisite changes. Add-ons remain optional.
 
 ## Domain signature
 

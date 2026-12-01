@@ -1,6 +1,7 @@
 import type { Amenity, SelectedAddOn, Service } from '../../../services/types'
 import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import { getOfferBadgeLabel, getOfferPricing } from '../../../lib/pricing'
+import { getReservationPrice } from '../../../lib/reservation'
 
 export type StayCategory = 'public' | 'exclusive'
 export type BookingRequest = {
@@ -37,7 +38,6 @@ export type ServicesRouteState = {
     booking?: BookingRequest
     reservation?: ReservationRequest
     reviewServiceId?: number
-    step?: number
     addOns?: SelectedAddOn[]
 }
 
@@ -56,6 +56,103 @@ export const getPaxRange = (stay: Stay) => {
     const match = stay.capacity.match(/\d+(?:\s*-\s*\d+)?/)
     if (match) return match[0].replace(/\s*-\s*/g, '-')
     return stay.pax != null ? String(stay.pax) : '—'
+}
+
+export const allocateBookingGuests = (
+    rooms: RoomGuests[],
+    guestCounts: Pick<RoomGuests, 'adults' | 'kids'>,
+    stays: Pick<
+        Stay,
+        | 'id'
+        | 'pax'
+        | 'price'
+        | 'weekendPrice'
+        | 'additionalHeadWeekdayPrice'
+        | 'additionalHeadWeekendPrice'
+    >[],
+    checkIn: string,
+    paidDays: number,
+): RoomGuests[] => {
+    const selectedRooms = rooms.filter(
+        (room): room is RoomGuests & { stayId: string } => room.stayId !== null,
+    )
+
+    if (selectedRooms.length === 0) {
+        return [
+            {
+                stayId: null,
+                adults: guestCounts.adults,
+                kids: guestCounts.kids,
+            },
+        ]
+    }
+
+    if (guestCounts.adults < selectedRooms.length) {
+        throw new RangeError('Each selected room requires at least one adult.')
+    }
+
+    const allocatedRooms = selectedRooms.map((room) => ({
+        ...room,
+        adults: 1,
+        kids: 0,
+    }))
+    const includedPaxFor = (room: RoomGuests) => {
+        const pax = stays.find((stay) => stay.id === room.stayId)?.pax
+        return pax == null || !Number.isFinite(Number(pax))
+            ? 0
+            : Math.max(0, Math.floor(Number(pax)))
+    }
+    const additionalHeadTotalFor = (room: RoomGuests) => {
+        const stay = stays.find((choice) => choice.id === room.stayId)
+        if (!stay) return 0
+
+        return getReservationPrice(
+            stay,
+            checkIn,
+            paidDays,
+            includedPaxFor(room) + 1,
+        ).additionalHeadTotal
+    }
+    // Keep included guests in selection order and assign paid overflow to the
+    // room with the highest surcharge over the actual stay dates.
+    let overflowRoomIndex = 0
+    for (let index = 1; index < allocatedRooms.length; index += 1) {
+        if (
+            additionalHeadTotalFor(allocatedRooms[index]) >
+            additionalHeadTotalFor(allocatedRooms[overflowRoomIndex])
+        ) {
+            overflowRoomIndex = index
+        }
+    }
+
+    let remainingAdults = guestCounts.adults - allocatedRooms.length
+    allocatedRooms.forEach((room) => {
+        const additionalAdults = Math.min(
+            remainingAdults,
+            Math.max(0, includedPaxFor(room) - room.adults),
+        )
+        room.adults += additionalAdults
+        remainingAdults -= additionalAdults
+    })
+    if (remainingAdults > 0) {
+        allocatedRooms[overflowRoomIndex].adults += remainingAdults
+    }
+
+    let remainingKids = guestCounts.kids
+    allocatedRooms.forEach((room) => {
+        const availableIncludedPax = Math.max(
+            0,
+            includedPaxFor(room) - room.adults - room.kids,
+        )
+        const includedKids = Math.min(remainingKids, availableIncludedPax)
+        room.kids += includedKids
+        remainingKids -= includedKids
+    })
+    if (remainingKids > 0) {
+        allocatedRooms[overflowRoomIndex].kids += remainingKids
+    }
+
+    return allocatedRooms
 }
 
 export const exclusiveDefaults = {
