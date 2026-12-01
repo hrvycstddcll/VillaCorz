@@ -11,36 +11,68 @@ const statusLabels = {
     ready: 'Ollama insight',
     unavailable: 'Data summary · AI unavailable',
 } as const
+const reportLabels = new Set([
+    'What happened',
+    'Assessment',
+    'Possible cause',
+    'Impact',
+])
 
 const DashboardGraphInsight = ({
     insight,
     status,
-}: DashboardGraphInsightProps) => (
-    <section
-        aria-label="Graph insight"
-        aria-live={status === 'data' ? 'off' : 'polite'}
-        aria-busy={status === 'loading'}
-        className="mt-3 rounded-xl border border-[rgba(0,0,0,0.08)] bg-slate-50/80 p-3"
-    >
-        <div className="flex items-center gap-2">
-            <Sparkles
-                className="size-4 shrink-0 text-blue-600"
-                aria-hidden="true"
-            />
-            <p className="text-xs font-semibold text-slate-800">
-                Graph insight
-            </p>
-            <span className="ml-auto text-[10px] text-slate-500">
-                {statusLabels[status]}
-            </span>
-        </div>
-        <p className="mt-1.5 text-xs leading-5 text-slate-700">{insight}</p>
-        {status === 'unavailable' && (
-            <p className="mt-1 text-[10px] text-slate-500">
-                Ollama could not generate a response; this summary uses chart data only.
-            </p>
-        )}
-    </section>
-)
+}: DashboardGraphInsightProps) => {
+    const lines = insight.split('\n').filter(Boolean)
+
+    return (
+        <section
+            aria-label="Performance report"
+            aria-live={status === 'data' ? 'off' : 'polite'}
+            aria-busy={status === 'loading'}
+            className="mt-3 rounded-xl border border-[rgba(0,0,0,0.08)] bg-slate-50/80 p-3"
+        >
+            <div className="flex items-center gap-2">
+                <Sparkles
+                    className="size-4 shrink-0 text-blue-600"
+                    aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-slate-800">
+                    Performance report
+                </p>
+                <span className="ml-auto text-[10px] text-slate-500">
+                    {statusLabels[status]}
+                </span>
+            </div>
+            <div className="mt-1.5 space-y-1.5 text-xs leading-5 text-slate-700">
+                {lines.map((line, index) => {
+                    const separator = line.indexOf(':')
+                    const label = separator === -1
+                        ? ''
+                        : line.slice(0, separator)
+
+                    return (
+                        <p key={`${index}-${line}`}>
+                            {reportLabels.has(label) ? (
+                                <>
+                                    <span className="font-semibold text-slate-800">
+                                        {label}:
+                                    </span>{' '}
+                                    {line.slice(separator + 1).trim()}
+                                </>
+                            ) : (
+                                line
+                            )}
+                        </p>
+                    )
+                })}
+            </div>
+            {status === 'unavailable' && (
+                <p className="mt-1 text-[10px] text-slate-500">
+                    Ollama could not generate a response; this summary uses chart data only.
+                </p>
+            )}
+        </section>
+    )
+}
 
 export default DashboardGraphInsight

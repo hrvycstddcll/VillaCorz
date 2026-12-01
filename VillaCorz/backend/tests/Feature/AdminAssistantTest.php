@@ -236,6 +236,8 @@ class AdminAssistantTest extends TestCase
             return str_ends_with($request->url(), '/api/chat')
                 && ($data['model'] ?? null) === config('assistant.model')
                 && ($messages[0]['role'] ?? null) === 'system'
+                && str_contains((string) ($messages[0]['content'] ?? ''), 'Possible cause:')
+                && str_contains((string) ($messages[0]['content'] ?? ''), 'four concise plain-text lines')
                 && ($messages[1]['role'] ?? null) === 'user'
                 && str_contains((string) ($messages[1]['content'] ?? ''), '"chart":"revenue"');
         });

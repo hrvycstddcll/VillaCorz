@@ -19,9 +19,12 @@ import { money } from '../../../lib/format'
 import { getApiErrorMessage } from '../../../lib/apiError'
 import {
     createBacktestGraphInsights,
+    createOccupancyYieldReport,
     createOccupancyGraphInsights,
+    createRevenueMixReport,
     createRevenueGraphInsights,
     resolveDashboardGraphInsight,
+    type DashboardReportSection,
 } from '../../../lib/dashboardGraphInsights'
 import {
     getDashboard,
@@ -157,6 +160,35 @@ const monthEndDate = (monthKey: string) => {
     const day = new Date(Date.UTC(year, month, 0)).getUTCDate()
     return `${monthKey}-${String(day).padStart(2, '0')}`
 }
+
+const DashboardReport = ({
+    label,
+    sections,
+}: {
+    label: string
+    sections: DashboardReportSection[]
+}) => (
+    <section
+        aria-label={label}
+        className="mt-4 rounded-xl border border-[rgba(0,0,0,0.08)] bg-slate-50/80 p-3"
+    >
+        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+            Performance report
+        </h3>
+        <dl className="mt-2 space-y-2">
+            {sections.map((section) => (
+                <div key={section.label}>
+                    <dt className="text-[10px] font-semibold text-slate-700">
+                        {section.label}
+                    </dt>
+                    <dd className="mt-0.5 text-xs leading-5 text-slate-600">
+                        {section.text}
+                    </dd>
+                </div>
+            ))}
+        </dl>
+    </section>
+)
 
 const aggregateYearPoints = (
     series: DashboardSeriesPoint[],
@@ -937,13 +969,20 @@ const Dashboard = () => {
     const analysisChartSeries = isAccuracy
         ? accuracyChartSeries
         : occupancyChartSeries
+    const revenueMixReport = data
+        ? createRevenueMixReport(data.top_services)
+        : null
+    const occupancyYieldReport = data
+        ? createOccupancyYieldReport(data.operational)
+        : null
     const revenueInsightData = useMemo(
         () =>
             createRevenueGraphInsights(
                 revenueChartPoints,
                 isYearRange ? 'month' : 'day',
+                comparison?.revenue,
             ),
-        [revenueChartPoints, isYearRange],
+        [revenueChartPoints, isYearRange, comparison?.revenue],
     )
     const backtestInsightData = useMemo(
         () => createBacktestGraphInsights(demandForecast?.accuracy),
@@ -1267,10 +1306,10 @@ const Dashboard = () => {
                                     side="bottom"
                                     size="sm"
                                 >
-                                    <span className="inline-flex max-w-full items-center gap-3 align-middle">
+                                    <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-3 align-middle">
                                         <Link
                                             to={reportHref('revenue')}
-                                            className="rounded-sm font-jakarta-serif text-5xl font-bold leading-none tracking-tight text-white tabular-nums hover:text-white/90 sm:text-6xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                            className="max-w-full rounded-sm font-jakarta-serif text-[clamp(1.75rem,10vw,3.75rem)] font-bold leading-none tracking-tight text-white tabular-nums whitespace-nowrap hover:text-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                         >
                                             {money(metrics?.revenue ?? 0)}
                                         </Link>
@@ -1282,8 +1321,8 @@ const Dashboard = () => {
                             ) : (
 
 
-                                <span className="inline-flex max-w-full items-center gap-3 align-middle">
-                                    <span className="font-jakarta-serif text-5xl font-bold leading-none tracking-tight text-white tabular-nums sm:text-6xl">
+                                <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-3 align-middle">
+                                    <span className="max-w-full font-jakarta-serif text-[clamp(1.75rem,10vw,3.75rem)] font-bold leading-none tracking-tight text-white tabular-nums whitespace-nowrap">
                                         —
                                     </span>
                                     <RevenueWalletIcon />
@@ -1661,8 +1700,8 @@ const Dashboard = () => {
                                     {...adminSegmentTheme}
                                     aria-label="Analysis view"
                                     items={[
-                                        { value: 'accuracy', label: 'Backtest accuracy' },
-                                        { value: 'forecast', label: 'Occupancy outlook' },
+                                        { value: 'accuracy', label: 'Accuracy' },
+                                        { value: 'forecast', label: 'Outlook' },
                                     ]}
                                     value={analysisView}
                                     onChange={(value) =>
@@ -2175,31 +2214,41 @@ const Dashboard = () => {
                                     Retry
                                 </button>
                             </div>
-                        ) : data?.top_services.length ? (
-                            <ol className="mt-4 divide-y divide-[rgba(0,0,0,0.06)]">
-                                {data.top_services.map((service) => (
-                                    <li key={service.service_id}>
-                                        <Link
-                                            to={`/manageOffers?search=${encodeURIComponent(service.name)}`}
-                                            className={`flex min-h-12 items-center gap-3 py-2 ${focusRing}`}
-                                        >
-                                            <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                                                {service.name}
-                                            </span>
-                                            <span className="font-jakarta-serif text-xs tabular-nums text-slate-500">
-                                                {service.bookings} bookings
-                                            </span>
-                                            <span className="font-jakarta-serif text-xs tabular-nums">
-                                                {money(service.revenue)}
-                                            </span>
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ol>
                         ) : (
-                            <p className="mt-4 py-4 text-sm text-slate-500">
-                                No service revenue in this period.
-                            </p>
+                            <>
+                                {data?.top_services.length ? (
+                                    <ol className="mt-4 divide-y divide-[rgba(0,0,0,0.06)]">
+                                        {data.top_services.map((service) => (
+                                            <li key={service.service_id}>
+                                                <Link
+                                                    to={`/manageOffers?search=${encodeURIComponent(service.name)}`}
+                                                    className={`flex min-h-12 items-center gap-3 py-2 ${focusRing}`}
+                                                >
+                                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                                                        {service.name}
+                                                    </span>
+                                                    <span className="font-jakarta-serif text-xs tabular-nums text-slate-500">
+                                                        {service.bookings} bookings
+                                                    </span>
+                                                    <span className="font-jakarta-serif text-xs tabular-nums">
+                                                        {money(service.revenue)}
+                                                    </span>
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                ) : (
+                                    <p className="mt-4 py-4 text-sm text-slate-500">
+                                        No service revenue in this period.
+                                    </p>
+                                )}
+                                {revenueMixReport && (
+                                    <DashboardReport
+                                        label="Revenue mix report"
+                                        sections={revenueMixReport}
+                                    />
+                                )}
+                            </>
                         )}
                     </AdminCard>
 
@@ -2298,6 +2347,12 @@ const Dashboard = () => {
                                         Confirmed reservations already on the books; not a predictive estimate.
                                     </p>
                                 </div>
+                                {occupancyYieldReport && (
+                                    <DashboardReport
+                                        label="Occupancy and yield report"
+                                        sections={occupancyYieldReport}
+                                    />
+                                )}
                             </>
                         )}
                     </AdminCard>

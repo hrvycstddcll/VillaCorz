@@ -519,7 +519,7 @@ describe('Dashboard', () => {
         ).toEqual(['1.5', '1.5', '2.75'])
         expect(accuracyLines[2]).toHaveAttribute('stroke', '#334155')
 
-        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Outlook' }))
 
         const occupancyChart = await screen.findByRole('group', {
             name: /Daily forecast occupancy/,
@@ -644,7 +644,7 @@ describe('Dashboard', () => {
             </MemoryRouter>,
         )
 
-        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Outlook' }))
         const horizon = screen.getByRole('combobox', { name: 'Forecast window' })
         fireEvent.pointerDown(horizon, { button: 0 })
         for (let step = 0; step < 2; step += 1) {
@@ -693,7 +693,7 @@ describe('Dashboard', () => {
             </MemoryRouter>,
         )
 
-        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Outlook' }))
         const horizon = screen.getByRole('combobox', { name: 'Forecast window' })
         fireEvent.pointerDown(horizon, { button: 0 })
         for (let step = 0; step < 4; step += 1) {
@@ -736,7 +736,7 @@ describe('Dashboard', () => {
         ).toBeNull()
         expect(accuracyChart.querySelectorAll('path[fill="none"]')).toHaveLength(3)
 
-        press(screen.getByRole('radio', { name: 'Occupancy outlook' }))
+        press(screen.getByRole('radio', { name: 'Outlook' }))
 
         const occupancyChart = await screen.findByRole('group', {
             name: /Daily forecast occupancy/,
@@ -793,7 +793,7 @@ describe('Dashboard', () => {
         const point = within(revenueChart).getByRole('button', {
             name: /November 17, 2026, Revenue:/,
         })
-        const insight = screen.getAllByLabelText('Graph insight')[0]
+        const insight = screen.getAllByLabelText('Performance report')[0]
 
         fireEvent.focus(point)
 
@@ -840,9 +840,9 @@ describe('Dashboard', () => {
             }),
         )
 
-        const insight = screen.getAllByLabelText('Graph insight')[0]
+        const insight = screen.getAllByLabelText('Performance report')[0]
         await within(insight).findByText('Data summary · AI unavailable')
-        expect(insight).toHaveTextContent('₱7,500 revenue')
+        expect(insight).toHaveTextContent('₱7,500 in revenue')
         expect(insight).toHaveTextContent('25 visits')
     })
 

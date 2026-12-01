@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
     createBacktestGraphInsights,
     createOccupancyGraphInsights,
+    createOccupancyYieldReport,
+    createRevenueMixReport,
     createRevenueGraphInsights,
     resolveDashboardGraphInsight,
 } from '../lib/dashboardGraphInsights'
@@ -25,6 +27,7 @@ describe('dashboard graph insight data', () => {
                 },
             ],
             'day',
+            { current: 1500, previous: 1000, delta: 500, percent: 50 },
         )
 
         expect(descriptors[1].request).toMatchObject({
@@ -36,7 +39,9 @@ describe('dashboard graph insight data', () => {
             },
         })
         expect(descriptors[1].fallback).toContain('up 50.0%')
+        expect(descriptors[1].fallback).toContain('Possible cause:')
         expect(overview).toContain('The highest period was November 17, 2026')
+        expect(overview).toContain('Assessment: Positive')
     })
 
     it('explains backtest errors against actual paid stay-days', () => {
@@ -60,11 +65,11 @@ describe('dashboard graph insight data', () => {
             ],
         })
 
-        expect(descriptors[0].fallback).toContain('actual demand was 4')
+        expect(descriptors[0].fallback).toContain('recorded 4 paid stay-days')
         expect(descriptors[0].fallback).toContain('overestimated by 2')
         expect(descriptors[0].fallback).toContain('underestimated by 1')
         expect(overview).toContain('Across 3 rolling windows')
-        expect(overview).toContain('SARIMAX')
+        expect(overview).toContain('Positive for SARIMAX')
     })
 
     it('includes daily holiday factors and weights monthly occupancy by days', () => {
@@ -125,6 +130,31 @@ describe('dashboard graph insight data', () => {
             period: '2026-12-01',
             grain: 'month',
         })
+    })
+
+    it('turns service mix and occupancy metrics into cautious business reports', () => {
+        const revenueMix = createRevenueMixReport([
+            { service_id: 1, name: 'Room 1', bookings: 150, revenue: 357000 },
+            { service_id: 3, name: 'Room 3', bookings: 128, revenue: 327000 },
+            { service_id: 2, name: 'Room 2', bookings: 121, revenue: 330000 },
+            { service_id: 5, name: 'Room 5', bookings: 118, revenue: 431500 },
+            { service_id: 4, name: 'Room 4', bookings: 113, revenue: 419000 },
+        ])
+        const occupancyYield = createOccupancyYieldReport({
+            occupancy: 28.6,
+            adr: 3875,
+            revpar: 1108,
+            booked_forward_revenue: 6500,
+        })
+
+        expect(revenueMix[0].text).toContain('Room 5')
+        expect(revenueMix[1].text).toContain('Positive for diversification')
+        expect(revenueMix[2].text).toContain('despite fewer bookings')
+        expect(revenueMix[2].text).toContain('do not confirm why')
+        expect(occupancyYield[0].text).toContain('71.4% remained unsold')
+        expect(occupancyYield[1].text).toContain('fill opportunity')
+        expect(occupancyYield[2].text).toContain('cannot identify which one')
+        expect(occupancyYield[3].text).toContain('discounting can lower ADR')
     })
 
     it('shows the overall summary until a point is explicitly selected', () => {
