@@ -647,7 +647,8 @@ const OfferFormModal = ({
 
     return (
         <div
-            className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/45 p-3 pt-20 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[4px] sm:p-4 sm:pt-24"
+            className="fixed inset-x-0 bottom-0 z-[100] flex items-start justify-center overflow-hidden overscroll-contain bg-slate-950/45 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[4px] sm:px-4 sm:pb-4 sm:pt-4"
+            style={{ top: 'var(--navbar-height, 4rem)' }}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !submitting) {
                     onClose()
@@ -658,7 +659,7 @@ const OfferFormModal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="offer-form-title"
-                className="max-h-[min(92dvh,64rem)] w-full min-w-0 max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.18)]"
+                className="max-h-full min-h-0 w-full min-w-0 max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.18)]"
             >
                 <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] bg-white/95 px-5 py-5 backdrop-blur sm:px-6">
                     <div className="min-w-0">

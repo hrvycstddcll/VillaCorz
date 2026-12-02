@@ -150,7 +150,8 @@ describe('Navbar dropdowns', () => {
 
         expect(within(desktopPanel()).getByText('Admin')).toBeInTheDocument()
         expect(within(desktopPanel()).getByText('Dashboard')).toBeInTheDocument()
-        expect(within(desktopPanel()).getByText('Manage offers')).toBeInTheDocument()
+        expect(within(desktopPanel()).getByText('Website manager')).toBeInTheDocument()
+        expect(within(desktopPanel()).queryByText('Manage activities')).not.toBeInTheDocument()
         expect(within(desktopPanel()).queryByText('About us')).not.toBeInTheDocument()
     })
 

@@ -78,13 +78,8 @@ const adminLinks: GooeyNavChild[] = [
         icon: navArrowIcon,
     },
     {
-        label: 'Manage offers',
-        href: '/manageOffers',
-        icon: navArrowIcon,
-    },
-    {
-        label: 'Manage activities',
-        href: '/manageActivities',
+        label: 'Website manager',
+        href: '/websiteManager',
         icon: navArrowIcon,
     },
     {
@@ -101,7 +96,11 @@ const adminItem: GooeyNavItem = {
 }
 
 const getActiveIndex = (pathname: string, hash: string, isAdmin: boolean) => {
-    if (isAdmin && adminLinks.some((link) => link.href === pathname)) {
+    if (
+        isAdmin &&
+        (adminLinks.some((link) => link.href === pathname) ||
+            pathname.startsWith('/manageActivities'))
+    ) {
         return 4
     }
     if (pathname === '/services' || pathname === '/bookings') return 1
@@ -275,7 +274,9 @@ const Navbar = () => {
 
     const currentHash = activeSection
 
-    const activeHref = `${location.pathname}${currentHash}`
+    const activeHref = location.pathname.startsWith('/manageActivities')
+        ? '/websiteManager'
+        : `${location.pathname}${currentHash}`
 
     const serviceChildren = useMemo(
         () => (user ? [...servicesLinks, myBookingsLink] : servicesLinks),

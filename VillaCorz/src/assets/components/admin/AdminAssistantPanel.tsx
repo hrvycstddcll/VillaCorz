@@ -74,7 +74,7 @@ const AdminAssistantPanel = () => {
         let page: AssistantPage = 'other'
         if (location.pathname.startsWith('/dashboard')) page = 'dashboard'
         else if (location.pathname.startsWith('/reports')) page = 'reports'
-        else if (location.pathname.startsWith('/manageOffers')) page = 'offers'
+        else if (location.pathname.startsWith('/websiteManager')) page = 'offers'
 
         const rawReport = searchParams.get('report')
         const report = rawReport && allowedReports.includes(rawReport as AdminReportKind | 'activity')

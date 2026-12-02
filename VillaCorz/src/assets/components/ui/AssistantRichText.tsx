@@ -12,7 +12,7 @@ type InternalLink = readonly [phrase: string, href: string]
 
 const adminLinks: InternalLink[] = [
     ['Manage Activities', '/manageActivities'],
-    ['Manage Offers', '/manageOffers'],
+    ['Website Manager', '/websiteManager'],
     ['Dashboard', '/dashboard'],
     ['Reports', '/reports'],
 ]

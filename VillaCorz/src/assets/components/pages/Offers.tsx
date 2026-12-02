@@ -1,20 +1,19 @@
 import {
     useCallback,
     useEffect,
-    useLayoutEffect,
     useMemo,
-    useRef,
     useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import axios from 'axios'
 import {
     Archive,
+    CalendarCheck,
     CalendarDays,
-    ChevronDown,
     CircleAlert,
+    ImageOff,
     ListChecks,
     MoreVertical,
+    Pencil,
     Plus,
     RefreshCw,
     RotateCcw,
@@ -40,8 +39,6 @@ import AdminSearchInput from '../admin/AdminSearchInput'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import RubberSegment from '../ui/ReactBits/RubberSegment'
 import { adminSegmentTheme } from '../ui/ReactBits/adminSegmentTheme'
-import AdminStatStrip, { type AdminStat } from '../admin/AdminStatStrip'
-import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
 import AmenityManager from '../offers/AmenityManager'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import OfferFormModal from '../offers/OfferFormModal'
@@ -85,32 +82,6 @@ const getErrorMessage = (
 const serviceMetrics = (summary: DashboardSummary | null, service: Service) =>
     summary?.offer_metrics.find((metric) => metric.service_id === service.id)
 
-const performanceStats = (
-    summary: DashboardSummary | null,
-    service: Service,
-): AdminStat[] => {
-    const metrics = serviceMetrics(summary, service)
-    return [
-        {
-            label: 'Bookings',
-            value: numberFormatter.format(metrics?.bookings ?? 0),
-        },
-        {
-            label: 'Revenue',
-            value: money(metrics?.revenue ?? 0),
-        },
-        {
-            label: 'Occupancy',
-            value: `${metrics?.occupancy ?? 0}%`,
-        },
-        {
-            label: 'Rating',
-            value: Number(metrics?.rating ?? service.rating_average ?? 0).toFixed(1),
-            suffix: '/5',
-        },
-    ]
-}
-
 const offerStatus = (service: Service) => {
     if (service.status === 'inactive') return 'Archived'
     if (
@@ -120,176 +91,6 @@ const offerStatus = (service: Service) => {
         return 'On promotion'
     }
     return 'Active'
-}
-
-const OfferPerformanceGrid = ({
-    summary,
-    service,
-}: {
-    summary: DashboardSummary | null
-    service: Service
-}) => (
-    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-[rgba(0,0,0,0.06)] bg-slate-50/60 p-3">
-        {performanceStats(summary, service).map((stat) => (
-            <div key={stat.label} className="min-w-0">
-                <dt className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                    {stat.label}
-                </dt>
-                <dd className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-slate-900">
-                    {stat.value}
-                    {stat.suffix}
-                </dd>
-            </div>
-        ))}
-    </dl>
-)
-
-type OfferActionsMenuProps = {
-    service: Service
-    onCalendar: (service: Service) => void
-    onArchive: (service: Service) => void
-    onDelete: (service: Service) => void
-}
-
-const menuItemClass = `flex min-h-11 w-full items-center gap-2 px-3 text-left text-xs font-medium text-slate-700 transition hover:bg-[#0066FF]/10 hover:text-[#0066FF] ${focusRing}`
-
-const OfferActionsMenu = ({
-    service,
-    onCalendar,
-    onArchive,
-    onDelete,
-}: OfferActionsMenuProps) => {
-    const [open, setOpen] = useState(false)
-    const triggerRef = useRef<HTMLButtonElement>(null)
-    const menuRef = useRef<HTMLDivElement>(null)
-    const archived = service.status === 'inactive'
-
-    const closeMenu = () => {
-        setOpen(false)
-    }
-
-    useLayoutEffect(() => {
-        if (!open) return
-
-        const positionMenu = () => {
-            const trigger = triggerRef.current
-            const menu = menuRef.current
-            if (!trigger || !menu) return
-
-            const rect = trigger.getBoundingClientRect()
-            const width = menu.offsetWidth
-            const height = menu.offsetHeight
-            const navBottom =
-                document.getElementById('primary-nav')?.getBoundingClientRect().bottom ?? 0
-            const safeTop = Math.max(8, navBottom + 8)
-            const left = Math.min(
-                Math.max(8, rect.left + rect.width / 2 - width / 2),
-                Math.max(8, window.innerWidth - width - 8),
-            )
-            const spaceBelow = window.innerHeight - rect.bottom - 8
-            const spaceAbove = rect.top - safeTop - 8
-            const opensAbove = spaceBelow < height && spaceAbove >= height
-            const preferredTop = opensAbove
-                ? rect.top - height - 8
-                : rect.bottom + 8
-            const top = Math.max(
-                safeTop,
-                Math.min(preferredTop, Math.max(safeTop, window.innerHeight - height - 8)),
-            )
-
-            menu.style.top = `${top}px`
-            menu.style.left = `${left}px`
-            menu.style.visibility = 'visible'
-        }
-
-        positionMenu()
-        window.addEventListener('resize', positionMenu)
-        window.addEventListener('scroll', positionMenu, { capture: true, passive: true })
-        return () => {
-            window.removeEventListener('resize', positionMenu)
-            window.removeEventListener('scroll', positionMenu, { capture: true })
-        }
-    }, [open])
-
-    useEffect(() => {
-        if (!open) return
-
-        const handleOutside = (event: MouseEvent) => {
-            const target = event.target as Node
-            if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return
-            closeMenu()
-        }
-        const handleEscape = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return
-            closeMenu()
-            triggerRef.current?.focus()
-        }
-
-        document.addEventListener('mousedown', handleOutside)
-        document.addEventListener('keydown', handleEscape)
-        return () => {
-            document.removeEventListener('mousedown', handleOutside)
-            document.removeEventListener('keydown', handleEscape)
-        }
-    }, [open])
-
-    const runAction = (action: () => void) => {
-        closeMenu()
-        action()
-    }
-
-    return (
-        <>
-            <button
-                ref={triggerRef}
-                type="button"
-                onClick={() => (open ? closeMenu() : setOpen(true))}
-                aria-label={`Actions for ${service.name}`}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                className={`inline-grid size-11 shrink-0 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${focusRing}`}
-            >
-                <MoreVertical className="size-5" />
-            </button>
-            {open &&
-                createPortal(
-                    <div
-                        ref={menuRef}
-                        role="menu"
-                        className="fixed z-[80] w-52 rounded-xl border border-[rgba(0,0,0,0.06)] bg-white py-1 shadow-[0_12px_36px_rgba(0,0,0,0.12)]"
-                    >
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runAction(() => onCalendar(service))}
-                            className={menuItemClass}
-                        >
-                            <CalendarDays className="size-4" />
-                            View calendar
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runAction(() => onArchive(service))}
-                            className={menuItemClass}
-                        >
-                            {archived ? <RotateCcw className="size-4" /> : <Archive className="size-4" />}
-                            {archived ? 'Restore offer' : 'Archive offer'}
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => runAction(() => onDelete(service))}
-                            className={`${menuItemClass} text-rose-700`}
-                        >
-                            <Trash2 className="size-4" />
-                            Delete
-                        </button>
-                    </div>,
-                    document.body,
-                )}
-        </>
-    )
 }
 
 const Offers = () => {
@@ -314,7 +115,7 @@ const Offers = () => {
     const [deleteError, setDeleteError] = useState('')
     const [deleting, setDeleting] = useState(false)
     const [selectedCalendar, setSelectedCalendar] = useState<Service | null>(null)
-    const [expandedOfferId, setExpandedOfferId] = useState<number | null>(null)
+    const [selectedOverview, setSelectedOverview] = useState<Service | null>(null)
 
     const loadData = useCallback(async () => {
         setLoading(true)
@@ -485,99 +286,18 @@ const Offers = () => {
         })
     }, [])
 
-    const renderOfferActions = (service: Service) => (
-        <OfferActionsMenu
-            service={service}
-            onCalendar={setSelectedCalendar}
-            onArchive={(item) => {
-                void archiveService(item, item.status === 'active' ? 'inactive' : 'active')
-            }}
-            onDelete={setDeletingService}
-        />
-    )
-
-    const columns: AdminTableColumn<Service>[] = [
-        {
-            key: 'offer',
-            label: 'Offer',
-            render: (service) => (
-                <button
-                    type="button"
-                    onClick={(event) => {
-                        event.stopPropagation()
-                        openEditForm(service)
-                    }}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    className={`flex min-h-11 flex-col items-start justify-center rounded-sm text-left ${focusRing}`}
-                >
-                    <span className="font-medium text-slate-950">{service.name}</span>
-                    <span className="text-[10px] capitalize text-slate-500">{service.kind}</span>
-                </button>
-            ),
-        },
-        {
-            key: 'price',
-            label: 'Base price',
-            align: 'right',
-            className: 'hidden lg:table-cell',
-            render: (service) => (
-                <span className="font-mono text-xs tabular-nums">{money(Number(service.price))}</span>
-            ),
-        },
-        {
-            key: 'additional-head',
-            label: 'Extra head / paid day',
-            align: 'right',
-            className: 'hidden xl:table-cell',
-            render: (service) =>
-                service.pax != null ? (
-                    <span className="font-mono text-xs tabular-nums">
-                        {money(Number(service.additional_head_weekday_price ?? 0))} /{' '}
-                        {money(Number(service.additional_head_weekend_price ?? 0))}
-                    </span>
-                ) : (
-                    <span className="text-xs text-slate-400">—</span>
-                ),
-        },
-        {
-            key: 'performance',
-            label: '30-day performance',
-            render: (service) => (
-                <AdminStatStrip
-                    stats={performanceStats(summary, service)}
-                    className="gap-x-3 gap-y-0"
-                />
-            ),
-        },
-        {
-            key: 'actions',
-            label: '',
-            align: 'right',
-            className: 'w-14 min-w-[3.5rem]',
-            render: (service) => (
-                <div
-                    className="flex justify-end"
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                >
-                    {renderOfferActions(service)}
-                </div>
-            ),
-        },
-    ]
-
     return (
         <main className="min-h-screen bg-white pb-12 text-slate-900">
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-                <section className="flex min-w-0 flex-col justify-center rounded-[20px] bg-[#0066FF] p-6 text-white shadow-[0_12px_32px_rgba(0,102,255,0.22)] sm:p-8">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-3 py-5 sm:gap-6 sm:px-6 sm:py-8 lg:px-8">
+                <section className="flex min-w-0 flex-col justify-center rounded-[20px] bg-[#0066FF] p-5 text-white shadow-[0_12px_32px_rgba(0,102,255,0.22)] sm:p-8">
                     <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                             <h1 className="text-left font-jakarta-serif text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">
-                                <span className="block">Manage</span>
-                                <span className="block">offers</span>
+                                <span className="block">Website</span>
+                                <span className="block">manager</span>
                             </h1>
                             <p className="mt-2 max-w-xs text-pretty text-xs leading-5 text-white/85 sm:max-w-sm sm:text-sm sm:leading-6">
-                                Keep prices, performance, and booking availability in one working list.
+                                Manage offers, activities, and pricing in one place.
                             </p>
                         </div>
                         <div className="shrink-0 text-center sm:min-w-44">
@@ -590,7 +310,7 @@ const Offers = () => {
                                 </p>
                             ) : (
                                 <Link
-                                    to="/manageOffers?status=active"
+                                    to="/websiteManager?status=active"
                                     className="mt-2 inline-block rounded-md font-jakarta-serif text-[60px] font-extrabold leading-none tracking-tight tabular-nums transition-colors hover:text-white/80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                                 >
                                     {numberFormatter.format(activeCount)}
@@ -600,11 +320,18 @@ const Offers = () => {
                     </div>
                 </section>
 
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:justify-end">
+                    <Link
+                        to="/manageActivities"
+                        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0066FF]/35 bg-[#0066FF]/5 px-4 py-2.5 text-sm font-semibold text-[#0058df] shadow-sm transition hover:border-[#0066FF]/60 hover:bg-[#0066FF]/10 active:scale-[0.98] sm:w-auto ${focusRing}`}
+                    >
+                        <CalendarCheck className="size-4" aria-hidden="true" />
+                        Manage activities
+                    </Link>
                     <button
                         type="button"
                         onClick={() => setAmenityManagerOpen(true)}
-                        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white px-4 text-xs font-semibold text-slate-600 transition hover:border-[#0066FF]/25 hover:bg-[#0066FF]/5 hover:text-[#0066FF] ${focusRing}`}
+                        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0066FF]/35 bg-[#0066FF]/5 px-4 py-2.5 text-sm font-semibold text-[#0058df] shadow-sm transition hover:border-[#0066FF]/60 hover:bg-[#0066FF]/10 active:scale-[0.98] sm:w-auto ${focusRing}`}
                     >
                         <ListChecks className="size-4" aria-hidden="true" />
                         Manage amenities
@@ -612,7 +339,7 @@ const Offers = () => {
                     <button
                         type="button"
                         onClick={openAddForm}
-                        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#0066FF]/30 bg-white px-4 text-xs font-semibold text-[#0066FF] hover:bg-[#0066FF]/5 ${focusRing}`}
+                        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0058df] active:scale-[0.98] sm:w-auto ${focusRing}`}
                     >
                         <Plus className="size-4" aria-hidden="true" />
                         Add offer
@@ -656,20 +383,20 @@ const Offers = () => {
                 )}
 
                 <AdminCard padding={false}>
-                    <div className="flex flex-col gap-4 p-5">
+                    <div className="flex flex-col gap-4 p-4 sm:p-5">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                             <div>
                                 <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                     Offer catalogue
                                 </p>
                                 <h2 className="mt-1 font-jakarta-serif text-xl font-bold tracking-tight">
-                                    Performance by offer
+                                    Manage offers
                                 </h2>
                             </div>
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                                 <AdminSearchInput
                                     id="offer-search"
-                                    className="min-w-52"
+                                    className="w-full sm:min-w-52"
                                     label="Search offers"
                                     placeholder="Name or type"
                                     value={search}
@@ -757,156 +484,144 @@ const Offers = () => {
                             }
                         />
                     ) : (
-                        <div className="px-5 pb-5">
+                        <div className="px-4 pb-4 sm:px-5 sm:pb-5">
                             <div
                                 role="list"
-                                aria-label="Offer catalogue performance mobile"
-                                className="space-y-3 md:hidden"
+                                aria-label="Offer catalogue"
+                                className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-3"
                             >
                                 {visibleServices.map((service) => {
-                                    const expanded = expandedOfferId === service.id
+                                    const image =
+                                        service.images.find((item) => item.is_primary) ??
+                                        service.images[0]
+                                    const archived = service.status === 'inactive'
+                                    const status = offerStatus(service)
 
                                     return (
                                         <article
                                             key={service.id}
                                             role="listitem"
                                             aria-label={`${service.name} summary`}
-                                            className="min-w-0 rounded-xl border border-[rgba(0,0,0,0.06)] bg-white p-4 sm:p-5"
+                                            className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-[#0066FF]/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
                                         >
-                                            <div className="flex items-start justify-between gap-3">
+                                            <div className="relative h-40 bg-slate-100 sm:h-44">
                                                 <button
-                                                    id={`offer-summary-${service.id}`}
                                                     type="button"
-                                                    aria-label={`Toggle details for ${service.name}`}
-                                                    aria-expanded={expanded}
-                                                    aria-controls={`offer-details-${service.id}`}
-                                                    onClick={() =>
-                                                        setExpandedOfferId(
-                                                            expanded ? null : service.id,
-                                                        )
-                                                    }
-                                                    className={`flex min-h-11 min-w-0 flex-1 items-start justify-between gap-2 rounded-sm text-left ${focusRing}`}
+                                                    onClick={() => setSelectedOverview(service)}
+                                                    aria-label={`View ${service.name} overview`}
+                                                    className={`size-full cursor-pointer transition-opacity hover:opacity-90 ${focusRing}`}
                                                 >
-                                                    <span className="min-w-0">
-                                                        <span className="block break-words font-medium text-slate-950">
-                                                            {service.name}
-                                                        </span>
-                                                        <span className="mt-0.5 block text-[10px] capitalize text-slate-500">
-                                                            {service.kind}
-                                                        </span>
-                                                    </span>
-                                                    <ChevronDown
-                                                        aria-hidden="true"
-                                                        className={`mt-1 size-4 shrink-0 text-slate-400 transition-transform duration-150 motion-reduce:transition-none ${
-                                                            expanded ? 'rotate-180' : ''
-                                                        }`}
-                                                    />
-                                                </button>
-                                                <div>
-                                                    {renderOfferActions(service)}
-                                                </div>
-                                            </div>
-                                            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-[rgba(0,0,0,0.06)] bg-slate-50/60 p-3">
-                                                <div className="min-w-0">
-                                                    <dt className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                                                        Base price
-                                                    </dt>
-                                                    <dd className="mt-1 truncate font-mono text-sm font-semibold tabular-nums text-slate-900">
-                                                        {money(Number(service.price))}
-                                                    </dd>
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <dt className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                                                        Status
-                                                    </dt>
-                                                    <dd className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-slate-800">
-                                                        <span
-                                                            aria-hidden="true"
-                                                            className={`size-1.5 shrink-0 rounded-full ${
-                                                                service.status === 'inactive'
-                                                                    ? 'bg-slate-400'
-                                                                    : offerStatus(service) === 'On promotion'
-                                                                      ? 'bg-[#006dfc]'
-                                                                      : 'bg-emerald-500'
-                                                            }`}
+                                                    {image ? (
+                                                        <img
+                                                            src={image.image_url}
+                                                            alt=""
+                                                            className="size-full object-cover"
+                                                            loading="lazy"
                                                         />
-                                                        {offerStatus(service)}
-                                                    </dd>
-                                                </div>
-                                            </dl>
-                                            <div
-                                                id={`offer-details-${service.id}`}
-                                                role="region"
-                                                aria-labelledby={`offer-summary-${service.id}`}
-                                                hidden={!expanded}
-                                                className="mt-3 border-t border-[rgba(0,0,0,0.06)] pt-3"
-                                            >
-                                                <div className="flex items-center justify-between gap-3">
-                                                    <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                                        30-day performance
+                                                    ) : (
+                                                        <span className="flex size-full items-center justify-center text-slate-400">
+                                                            <ImageOff className="size-8" aria-hidden="true" />
+                                                        </span>
+                                                    )}
+                                                </button>
+                                                <span
+                                                    className={`absolute right-2 top-2 rounded-full px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm ${
+                                                        archived
+                                                            ? 'bg-slate-700'
+                                                            : status === 'On promotion'
+                                                              ? 'bg-[#006dfc]'
+                                                              : 'bg-emerald-600'
+                                                    }`}
+                                                >
+                                                    {status}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-1 flex-col gap-3 p-4">
+                                                <div className="min-w-0">
+                                                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                                        {service.kind}
                                                     </p>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openEditForm(service)}
-                                                        className={`min-h-11 text-[11px] font-semibold text-[#006dfc] ${focusRing}`}
-                                                    >
-                                                        Edit offer
-                                                    </button>
+                                                    <h2 className="mt-1 break-words font-jakarta-serif text-lg font-bold leading-tight tracking-tight text-slate-950">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedOverview(service)}
+                                                            className={`cursor-pointer rounded-sm text-left transition-colors hover:text-[#0066FF] ${focusRing}`}
+                                                        >
+                                                            {service.name}
+                                                        </button>
+                                                    </h2>
+                                                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600">
+                                                        {service.description || 'No description yet.'}
+                                                    </p>
                                                 </div>
-                                                {service.pax != null && (
-                                                    <dl className="mt-2 rounded-lg border border-[rgba(0,0,0,0.06)] p-3">
-                                                        <dt className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                                                            Extra head / paid day
-                                                        </dt>
-                                                        <dd className="mt-1 break-words font-mono text-[11px] tabular-nums text-slate-700">
-                                                            {money(
-                                                                Number(
-                                                                    service.additional_head_weekday_price ?? 0,
-                                                                ),
-                                                            )}{' '}
-                                                            weekday ·{' '}
-                                                            {money(
-                                                                Number(
-                                                                    service.additional_head_weekend_price ?? 0,
-                                                                ),
-                                                            )}{' '}
-                                                            weekend
-                                                        </dd>
-                                                    </dl>
-                                                )}
-                                                <OfferPerformanceGrid
-                                                    summary={summary}
-                                                    service={service}
-                                                />
+                                                <div className="flex items-center justify-between gap-3 border-t border-[rgba(0,0,0,0.06)] pt-3">
+                                                    <div>
+                                                        <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                                            Base price
+                                                        </p>
+                                                        <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-slate-950">
+                                                            {money(Number(service.price))}
+                                                        </p>
+                                                    </div>
+                                                    <details className="relative shrink-0">
+                                                        <summary
+                                                            aria-label={`${service.name} actions`}
+                                                            className={`grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-slate-700 transition hover:border-[#0066FF]/40 hover:bg-[#0066FF]/5 hover:text-[#0058df] [&::-webkit-details-marker]:hidden ${focusRing}`}
+                                                        >
+                                                            <MoreVertical className="size-5" aria-hidden="true" />
+                                                            <span className="sr-only">
+                                                                {service.name} actions
+                                                            </span>
+                                                        </summary>
+                                                        <div className="absolute right-0 top-full z-30 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                                                            <button
+                                                                type="button"
+                                                                onClick={(event) => {
+                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                                                    setSelectedCalendar(service)
+                                                                }}
+                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
+                                                            >
+                                                                <CalendarDays className="size-4" aria-hidden="true" />
+                                                                Check availability
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(event) => {
+                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                                                    void archiveService(
+                                                                        service,
+                                                                        archived ? 'active' : 'inactive',
+                                                                    )
+                                                                }}
+                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
+                                                            >
+                                                                {archived ? (
+                                                                    <RotateCcw className="size-4" aria-hidden="true" />
+                                                                ) : (
+                                                                    <Archive className="size-4" aria-hidden="true" />
+                                                                )}
+                                                                {archived ? 'Restore offer' : 'Archive offer'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(event) => {
+                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
+                                                                    setDeletingService(service)
+                                                                }}
+                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 ${focusRing}`}
+                                                            >
+                                                                <Trash2 className="size-4" aria-hidden="true" />
+                                                                Delete offer
+                                                            </button>
+                                                        </div>
+                                                    </details>
+                                                </div>
                                             </div>
                                         </article>
                                     )
                                 })}
                             </div>
-                            <div className="hidden md:block">
-                                <AdminTable
-                                    label="Offer catalogue performance"
-                                    columns={columns}
-                                    rows={visibleServices}
-                                    rowKey={(service) => service.id}
-                                    empty={null}
-                                    cellClassName="px-4 py-3 first:pl-2 last:pr-2"
-                                    rowProps={(service) => ({
-                                        tabIndex: 0,
-                                        'aria-label': `Edit ${service.name}`,
-                                        onClick: () => openEditForm(service),
-                                        onKeyDown: (event) => {
-                                            if (event.key !== 'Enter' && event.key !== ' ') return
-                                            event.preventDefault()
-                                            openEditForm(service)
-                                        },
-                                    })}
-                                    rowClassName={() => 'cursor-pointer'}
-                                />
-                            </div>
-                            <p className="mt-3 text-[10px] leading-5 text-slate-500">
-                                30-day performance reflects paid bookings and paid days in the selected window. Archive keeps offer history; delete permanently removes the offer.
-                            </p>
                         </div>
                     )}
                 </AdminCard>
@@ -951,6 +666,137 @@ const Offers = () => {
                     }}
                     onConfirm={() => void confirmDelete()}
                 />
+            )}
+
+            {selectedOverview && (
+                <div
+                    className="fixed inset-0 z-[2147483647] flex items-start justify-center overflow-y-auto bg-slate-950/40 p-3 sm:items-center sm:p-5"
+                    style={{
+                        paddingTop: 'calc(var(--navbar-height, 4rem) + 0.75rem)',
+                    }}
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setSelectedOverview(null)
+                    }}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="offer-overview-title"
+                        className="my-auto max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_12px_36px_rgba(0,0,0,0.12)]"
+                    >
+                        <div className="relative h-48 bg-slate-100 sm:h-64">
+                            {(() => {
+                                const overviewImage =
+                                    selectedOverview.images.find((item) => item.is_primary) ??
+                                    selectedOverview.images[0]
+                                return overviewImage ? (
+                                    <img
+                                        src={overviewImage.image_url}
+                                        alt={selectedOverview.name}
+                                        className="size-full object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex size-full items-center justify-center text-slate-400">
+                                        <ImageOff className="size-10" aria-hidden="true" />
+                                    </div>
+                                )
+                            })()}
+                            <button
+                                type="button"
+                                onClick={() => setSelectedOverview(null)}
+                                aria-label="Close offer overview"
+                                className={`absolute right-3 top-3 inline-grid size-11 place-items-center rounded-full bg-white/95 text-slate-700 shadow-sm hover:bg-white ${focusRing}`}
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="p-4 sm:p-6">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                        {selectedOverview.kind}
+                                    </p>
+                                    <h2
+                                        id="offer-overview-title"
+                                        className="mt-1 break-words font-jakarta-serif text-2xl font-bold tracking-tight text-slate-950"
+                                    >
+                                        {selectedOverview.name}
+                                    </h2>
+                                </div>
+                                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                                    {offerStatus(selectedOverview)}
+                                </span>
+                            </div>
+                            <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                                {selectedOverview.description || 'No description yet.'}
+                            </p>
+                            <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4">
+                                <div>
+                                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                        Base price
+                                    </p>
+                                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-slate-950">
+                                        {money(Number(selectedOverview.price))}
+                                    </p>
+                                </div>
+                                {selectedOverview.pax !== null && (
+                                    <div>
+                                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                            Capacity
+                                        </p>
+                                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                                            Up to {selectedOverview.pax} guests
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                            {((selectedOverview.amenities?.length ?? 0) > 0 ||
+                                (selectedOverview.features?.length ?? 0) > 0) && (
+                                <div className="mt-5">
+                                    <h3 className="text-sm font-semibold text-slate-900">
+                                        Room features
+                                    </h3>
+                                    <ul className="mt-2 flex flex-wrap gap-2">
+                                        {[
+                                            ...new Set([
+                                                ...(selectedOverview.amenities ?? []),
+                                                ...(selectedOverview.features ?? []),
+                                            ]),
+                                        ].map((feature) => (
+                                            <li
+                                                key={feature}
+                                                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-700"
+                                            >
+                                                {feature}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedOverview(null)}
+                                    className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${focusRing}`}
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const service = selectedOverview
+                                        setSelectedOverview(null)
+                                        openEditForm(service)
+                                    }}
+                                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-4 text-sm font-semibold text-white transition hover:bg-[#0058df] ${focusRing}`}
+                                >
+                                    <Pencil className="size-4" aria-hidden="true" />
+                                    Edit offer
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
             )}
 
             {selectedCalendar && (

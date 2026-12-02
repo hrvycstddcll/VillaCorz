@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import Offers from '../assets/components/pages/Offers'
 import { getAmenities } from '../services/amenityService'
 import { getDashboard } from '../services/dashboardService'
-import { getServices } from '../services/serviceService'
+import { deleteService, getServices, updateServiceStatus } from '../services/serviceService'
 import type { DashboardSummary, Service } from '../services/types'
 
 vi.mock('../services/amenityService', () => ({
@@ -30,6 +30,9 @@ const services = [
         kind: 'exclusive',
         status: 'active',
         price: '12000',
+        description: 'A private villa with a pool.',
+        images: [],
+        pax: null,
         rating_average: '4.8',
         weekday_discount_type: null,
         weekend_discount_type: null,
@@ -40,6 +43,9 @@ const services = [
         kind: 'room',
         status: 'active',
         price: '4500',
+        description: 'A cosy room for two.',
+        images: [],
+        pax: null,
         rating_average: '4.6',
         weekday_discount_type: null,
         weekend_discount_type: null,
@@ -50,6 +56,9 @@ const services = [
         kind: 'exclusive',
         status: 'active',
         price: '15000',
+        description: 'A hillside villa with a view.',
+        images: [],
+        pax: null,
         rating_average: '4.9',
         weekday_discount_type: null,
         weekend_discount_type: null,
@@ -70,7 +79,7 @@ const renderOffers = async () => {
             <Offers />
         </MemoryRouter>,
     )
-    return screen.findByRole('table', { name: /offer catalogue performance/i })
+    return screen.findByRole('list', { name: /offer catalogue/i })
 }
 
 beforeEach(() => {
@@ -92,44 +101,66 @@ const press = (element: HTMLElement) => {
     })
 }
 
-it('opens the edit form when an offer row is clicked', async () => {
-    const table = await renderOffers()
-    const villaRow = within(table).getByText('Villa A').closest('tr')
+it('opens an offer overview from its card and keeps editing inside the overview', async () => {
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Villa A summary' })
 
-    expect(villaRow).not.toBeNull()
-    fireEvent.click(villaRow as HTMLTableRowElement)
+    expect(within(card).queryByRole('button', { name: 'Edit Villa A' })).not.toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: 'View Villa A overview' }))
+
+    const overview = await screen.findByRole('dialog', { name: 'Villa A' })
+    expect(within(overview).getByText('A private villa with a pool.')).toBeInTheDocument()
+    fireEvent.click(within(overview).getByRole('button', { name: 'Edit offer' }))
 
     const dialog = await screen.findByRole('dialog', { name: /edit offer/i })
     expect(within(dialog).getByLabelText(/offer name/i)).toHaveValue('Villa A')
 })
 
-it('does not open the edit form when opening the action menu', async () => {
-    const table = await renderOffers()
-    const actionButton = within(table).getByRole('button', {
-        name: /Actions for Room B/i,
-    })
+it('archives an offer from its card', async () => {
+    vi.mocked(updateServiceStatus).mockResolvedValue({ data: { data: {} } } as never)
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Room B summary' })
 
-    fireEvent.click(actionButton)
+    fireEvent.click(within(card).getByText('Room B actions', { selector: 'span' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Archive offer' }))
 
-    const menu = screen.getByRole('menu')
-    expect(within(menu).queryByRole('menuitem', { name: /edit offer/i })).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() =>
+        expect(updateServiceStatus).toHaveBeenCalledWith(services[1], 'inactive'),
+    )
 })
 
-it('keeps the action menu open when the page scrolls', async () => {
-    const table = await renderOffers()
-    const actionButton = within(table).getByRole('button', {
-        name: /Actions for Room B/i,
-    })
+it('confirms deletion from an offer card', async () => {
+    vi.mocked(deleteService).mockResolvedValue({ data: { data: {} } } as never)
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Room B summary' })
 
-    fireEvent.click(actionButton)
-    const menu = screen.getByRole('menu')
-    expect(menu).toBeInTheDocument()
-    expect(menu.style.visibility).toBe('visible')
+    fireEvent.click(within(card).getByText('Room B actions', { selector: 'span' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Delete offer' }))
 
-    fireEvent.scroll(window)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: /delete permanently/i }))
 
-    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await waitFor(() => expect(deleteService).toHaveBeenCalledWith(2))
+})
+
+it('shows offer essentials without the performance panel', async () => {
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Villa A summary' })
+
+    expect(within(card).getByText('Active')).toBeInTheDocument()
+    expect(within(card).getByText('Base price')).toBeInTheDocument()
+    expect(within(card).queryByText('30-day performance')).not.toBeInTheDocument()
+    expect(within(card).queryByText('Bookings')).not.toBeInTheDocument()
+})
+
+it('opens availability from the room actions menu', async () => {
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Room B summary' })
+
+    fireEvent.click(within(card).getByText('Room B actions', { selector: 'span' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Check availability' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Room B availability' })).toBeInTheDocument()
 })
 
 it('filters performance by status with a RubberSegment', async () => {
@@ -139,31 +170,4 @@ it('filters performance by status with a RubberSegment', async () => {
     press(promotion)
 
     await waitFor(() => expect(promotion).toHaveAttribute('aria-checked', 'true'))
-})
-
-it('expands mobile offer cards to reveal 30-day metrics', async () => {
-    await renderOffers()
-
-    const list = await screen.findByRole('list', {
-        name: /offer catalogue performance mobile/i,
-    })
-    const card = within(list).getByRole('listitem', { name: 'Villa A summary' })
-    const toggle = within(card).getByRole('button', {
-        name: 'Toggle details for Villa A',
-    })
-    const details = card.querySelector('#offer-details-1') as HTMLElement
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(within(card).getByText('Base price')).toBeInTheDocument()
-    expect(within(card).getByText('Active')).toBeInTheDocument()
-    expect(details).not.toBeVisible()
-
-    fireEvent.click(toggle)
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(details).toBeVisible()
-    expect(within(details).getByText('Bookings')).toBeInTheDocument()
-    expect(within(details).getByText('Revenue')).toBeInTheDocument()
-    expect(within(details).getByText('Occupancy')).toBeInTheDocument()
-    expect(within(details).getByText('Rating')).toBeInTheDocument()
 })

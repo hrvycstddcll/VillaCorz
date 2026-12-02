@@ -74,8 +74,8 @@ const adminLinks: GooeyNavChild[] = [
         icon: <LayoutDashboard className="size-4" aria-hidden="true" />,
     },
     {
-        label: 'Manage offers',
-        href: '/manageOffers',
+        label: 'Website manager',
+        href: '/websiteManager',
         description: 'Rooms, rates, and availability',
         icon: <Tags className="size-4" aria-hidden="true" />,
     },

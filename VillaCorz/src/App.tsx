@@ -24,7 +24,7 @@ import Payment from './assets/components/pages/Payment'
 import AccountSettings from './assets/components/pages/AccountSettings'
 import SettingsHub from './assets/components/pages/SettingsHub'
 import PasswordRecovery from './assets/components/pages/PasswordRecovery'
-import ManageOffers from './assets/components/pages/Offers'
+import WebsiteManager from './assets/components/pages/Offers'
 import ManageActivities from './assets/components/pages/ManageActivities'
 import Contact from './assets/components/pages/Contact'
 import Navbar from './assets/components/ui/InteractiveComponents/Navbar'
@@ -239,6 +239,12 @@ function AuthRoute() {
     return <Auth />
 }
 
+function LegacyManageOffersRedirect() {
+    const { search } = useLocation()
+
+    return <Navigate to={`/websiteManager${search}`} replace />
+}
+
 function AppRoutes() {
     return (
         <Routes>
@@ -247,8 +253,12 @@ function AppRoutes() {
                     <Route element={<AdminLayout />}>
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route
+                            path="/websiteManager"
+                            element={<WebsiteManager />}
+                        />
+                        <Route
                             path="/manageOffers"
-                            element={<ManageOffers />}
+                            element={<LegacyManageOffersRedirect />}
                         />
                         <Route
                             path="/manageActivities"

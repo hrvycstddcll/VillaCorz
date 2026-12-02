@@ -20,7 +20,7 @@ export const getPostAuthDestination = (
     const requested = (state as PostAuthLocationState | null)?.from
     const path = requested?.pathname
     const customerPrefixes = ['/reservation', '/payment', '/bookings', '/settings']
-    const adminPrefixes = [...customerPrefixes, '/dashboard', '/manageOffers', '/reports']
+    const adminPrefixes = [...customerPrefixes, '/dashboard', '/websiteManager', '/manageOffers', '/reports']
     const prefixes = isAdminUser(user) ? adminPrefixes : customerPrefixes
     const canRestore = path
         ? prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))

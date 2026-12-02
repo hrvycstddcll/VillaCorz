@@ -55,9 +55,9 @@ describe('HomeFooter', () => {
 
         const footer = screen.getByRole('contentinfo')
         expect(within(footer).getByText('Admin')).toBeInTheDocument()
-        expect(within(footer).getByRole('link', { name: /manage offers/i })).toHaveAttribute(
+        expect(within(footer).getByRole('link', { name: /website manager/i })).toHaveAttribute(
             'href',
-            '/manageOffers',
+            '/websiteManager',
         )
     })
 

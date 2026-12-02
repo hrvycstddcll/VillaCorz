@@ -20,7 +20,7 @@ const bookingLinks = [
 
 const adminLinks = [
     { label: 'Dashboard', href: '/dashboard' },
-    { label: 'Manage offers', href: '/manageOffers' },
+    { label: 'Website manager', href: '/websiteManager' },
     { label: 'Reports', href: '/reports' },
 ]
 

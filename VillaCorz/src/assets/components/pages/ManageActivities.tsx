@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     CircleAlert,
     Pencil,
@@ -17,6 +17,7 @@ import {
     updateActivityStatus,
 } from '../../../services/activityService'
 import type { Activity, ActivityPayload } from '../../../services/types'
+import BackButton from '../ui/InteractiveComponents/BackButton'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const focusRing =
@@ -46,9 +47,11 @@ export const ActivityModal = ({
     )
     const [isActive, setIsActive] = useState(activity?.is_active ?? true)
     const [image, setImage] = useState<File | null>(null)
-    const [preview, setPreview] = useState<string | null>(
-        activity?.image_url ?? null,
+    const objectUrl = useMemo(
+        () => (image ? URL.createObjectURL(image) : null),
+        [image],
     )
+    const preview = objectUrl ?? activity?.image_url ?? null
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
     const inputRef = useRef<HTMLInputElement>(null)
@@ -61,15 +64,12 @@ export const ActivityModal = ({
         return () => document.removeEventListener('keydown', onKeyDown)
     }, [onClose, saving])
 
-    useEffect(() => {
-        if (!image) {
-            setPreview(activity?.image_url ?? null)
-            return
-        }
-        const url = URL.createObjectURL(image)
-        setPreview(url)
-        return () => URL.revokeObjectURL(url)
-    }, [activity?.image_url, image])
+    useEffect(
+        () => () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl)
+        },
+        [objectUrl],
+    )
 
     const save = async () => {
         if (!name.trim()) {
@@ -272,27 +272,48 @@ const ManageActivities = () => {
     const [modalOpen, setModalOpen] = useState(false)
     const [busyId, setBusyId] = useState<number | null>(null)
 
-    const load = async () => {
-        setLoading(true)
-        setError('')
-        try {
-            const response = await getAdminActivities()
-            setActivities(response.data.data ?? [])
-        } catch (loadError) {
-            setError(
-                getApiErrorMessage(
-                    loadError,
-                    'Unable to load activities. Please try again.',
-                ),
-            )
-        } finally {
-            setLoading(false)
-        }
-    }
+    const load = useCallback(
+        async ({ silent = false }: { silent?: boolean } = {}) => {
+            if (!silent) setLoading(true)
+            setError('')
+            try {
+                const response = await getAdminActivities()
+                setActivities(response.data.data ?? [])
+            } catch (loadError) {
+                setError(
+                    getApiErrorMessage(
+                        loadError,
+                        'Unable to load activities. Please try again.',
+                    ),
+                )
+            } finally {
+                if (!silent) setLoading(false)
+            }
+        },
+        [],
+    )
 
     useEffect(() => {
-        void load()
-    }, [])
+        void Promise.resolve().then(() => load())
+    }, [load])
+
+    useEffect(() => {
+        const refresh = () => {
+            if (document.visibilityState === 'hidden') return
+            void load({ silent: true })
+        }
+
+        const interval = window.setInterval(refresh, 30000)
+
+        window.addEventListener('focus', refresh)
+        document.addEventListener('visibilitychange', refresh)
+
+        return () => {
+            window.clearInterval(interval)
+            window.removeEventListener('focus', refresh)
+            document.removeEventListener('visibilitychange', refresh)
+        }
+    }, [load])
 
     useEffect(() => {
         if (!notice) return
@@ -377,6 +398,11 @@ const ManageActivities = () => {
     return (
         <main className="min-h-screen bg-white pb-12 text-slate-900">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+                <BackButton
+                    fallback="/websiteManager"
+                    label="Back to Website manager"
+                    className="self-start"
+                />
                 <section className="flex flex-col gap-5 rounded-[20px] bg-[#0066FF] p-6 text-white shadow-[0_12px_32px_rgba(0,102,255,0.22)] sm:p-8 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                         <h1 className="font-jakarta-serif text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">
@@ -590,9 +616,10 @@ const ManageActivities = () => {
                 <ActivityModal
                     activity={editing}
                     onClose={() => setModalOpen(false)}
-                    onSaved={(message) =>
+                    onSaved={(message) => {
                         setNotice({ tone: 'success', message })
-                    }
+                        void load({ silent: true })
+                    }}
                 />
             )}
         </main>

@@ -2243,7 +2243,7 @@ const Dashboard = () => {
                                         {data.top_services.map((service) => (
                                             <li key={service.service_id}>
                                                 <Link
-                                                    to={`/manageOffers?search=${encodeURIComponent(service.name)}`}
+                                                    to={`/websiteManager?search=${encodeURIComponent(service.name)}`}
                                                     className={`flex min-h-12 items-center gap-3 py-2 ${focusRing}`}
                                                 >
                                                     <span className="min-w-0 flex-1 truncate text-sm font-medium">
