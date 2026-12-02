@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
     CalendarClock,
     CalendarCheck,
+    ChevronDown,
     CircleAlert,
     CreditCard,
     Info,
@@ -167,28 +168,49 @@ const DashboardReport = ({
 }: {
     label: string
     sections: DashboardReportSection[]
-}) => (
-    <section
-        aria-label={label}
-        className="mt-4 rounded-xl border border-[rgba(0,0,0,0.08)] bg-slate-50/80 p-3"
-    >
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">
-            Performance report
-        </h3>
-        <dl className="mt-2 space-y-2">
-            {sections.map((section) => (
-                <div key={section.label}>
-                    <dt className="text-[10px] font-semibold text-slate-700">
-                        {section.label}
-                    </dt>
-                    <dd className="mt-0.5 text-xs leading-5 text-slate-600">
-                        {section.text}
-                    </dd>
-                </div>
-            ))}
-        </dl>
-    </section>
-)
+}) => {
+    const [open, setOpen] = useState(false)
+    const bodyId = useId()
+
+    return (
+        <section
+            aria-label={label}
+            className="mt-4 rounded-xl border border-[rgba(0,0,0,0.08)] bg-slate-50/80 p-3"
+        >
+            <button
+                type="button"
+                onClick={() => setOpen((current) => !current)}
+                aria-expanded={open}
+                aria-controls={bodyId}
+                className="flex w-full items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]"
+            >
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">
+                    Performance report
+                </span>
+                <ChevronDown
+                    className={`ml-auto size-3.5 shrink-0 text-slate-500 transition-transform ${
+                        open ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                />
+            </button>
+            {open && (
+                <dl id={bodyId} className="mt-2 space-y-2">
+                    {sections.map((section) => (
+                        <div key={section.label}>
+                            <dt className="text-[10px] font-semibold text-slate-700">
+                                {section.label}
+                            </dt>
+                            <dd className="mt-0.5 text-xs leading-5 text-slate-600">
+                                {section.text}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </section>
+    )
+}
 
 const aggregateYearPoints = (
     series: DashboardSeriesPoint[],

@@ -246,6 +246,15 @@ const Payment = () => {
         }
     }, [accessToken, applyPublicStatus, reference, status, view])
 
+    const handleRefresh = async () => {
+        try {
+            setError('')
+            await load()
+        } catch (requestError) {
+            setError(getApiErrorMessage(requestError, 'Unable to refresh the payment status.'))
+        }
+    }
+
     if (!reference) {
         return (
             <StateModal
@@ -285,11 +294,13 @@ const Payment = () => {
     if (!view) {
         return (
             <StateModal
-                state="empty"
-                title="Nothing to confirm"
+                state={error ? 'error' : 'empty'}
+                title={error ? 'Unable to load this booking' : 'Nothing to confirm'}
                 description={error || 'This booking could not be found.'}
                 primaryLabel="Return to services"
                 onPrimary={() => navigate('/services')}
+                secondaryLabel={error ? 'Try again' : undefined}
+                onSecondary={error ? () => { void handleRefresh() } : undefined}
             />
         )
     }
@@ -308,15 +319,6 @@ const Payment = () => {
             setError(getApiErrorMessage(requestError, 'Unable to cancel this booking.'))
         } finally {
             setCancelling(false)
-        }
-    }
-
-    const handleRefresh = async () => {
-        try {
-            setError('')
-            await load()
-        } catch (requestError) {
-            setError(getApiErrorMessage(requestError, 'Unable to refresh the payment status.'))
         }
     }
 

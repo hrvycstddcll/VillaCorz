@@ -4,6 +4,7 @@ import { cancelBooking, getBooking } from '../../../services/bookingService'
 import { getPaymentStatus } from '../../../services/paymentService'
 import type { Booking } from '../../../services/types'
 import PaymentSuccessView from '../pages/PaymentSuccessView'
+import StateModal from '../ui/ModalComponents/StateModal'
 
 const POLL_INTERVAL_MS = 2500
 
@@ -254,19 +255,17 @@ export default function BookingPaymentStep({
         )
     } else if (!view) {
         content = (
-            <div
-                role="alert"
-                className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-6 font-poppins text-sm text-rose-800"
-            >
-                <p>{error || 'This booking could not be found.'}</p>
-                <button
-                    type="button"
-                    onClick={onDone}
-                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl border border-rose-200 bg-white px-4 font-semibold text-rose-700 transition hover:bg-rose-100"
-                >
-                    Return to services
-                </button>
-            </div>
+            <StateModal
+                state="error"
+                title="Unable to load this booking"
+                description={error || 'This booking could not be found.'}
+                primaryLabel="Return to services"
+                onPrimary={onDone}
+                secondaryLabel="Try again"
+                onSecondary={() => {
+                    void handleRefresh()
+                }}
+            />
         )
     } else {
         content = (

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Star, X } from 'lucide-react'
 import DriftWall from '../ui/CssComponents/DriftWall'
 import { loadGalleryImages } from '../../../services/galleryService'
 import type { GalleryItem } from '../../../services/types'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const formatDate = (value: string) => {
     const timestamp = Date.parse(value)
@@ -178,6 +179,14 @@ const Gallery = () => {
             {status === 'ready' && items.length === 0 && (
                 <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
                     <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-white/15 bg-white/5 px-6 text-center">
+                        <img
+                            src={stateMascots.empty}
+                            alt=""
+                            aria-hidden="true"
+                            className="size-20 object-contain"
+                            loading="lazy"
+                            decoding="async"
+                        />
                         <p className="font-instrument text-2xl text-white">Guest photos will appear here</p>
                         <p className="max-w-lg font-poppins text-sm leading-relaxed text-slate-400">
                             Once guests share photos with their reviews, they will drift across this

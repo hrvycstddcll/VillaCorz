@@ -49,7 +49,7 @@ const CancelRequestModal = ({
     if (success) {
         return (
             <StateModal
-                state="cancelled"
+                state="success"
                 title="Cancellation requested"
                 description="Your request has been sent. We will review it and contact you by email."
                 primaryLabel="Close"

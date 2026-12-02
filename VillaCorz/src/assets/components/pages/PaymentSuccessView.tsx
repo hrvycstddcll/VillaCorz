@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Clock3, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Clock3, RefreshCw } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { money } from '../../../lib/format'
 import { formatPaidDays, formatStayDateTime } from '../../../lib/stayDateTime'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 type PaymentViewStatus = 'pending' | 'success' | 'expired' | 'cancelled'
 
@@ -98,6 +99,13 @@ function PaymentSuccessView({
     const isSuccessful = status === 'success'
     const isExpired = status === 'expired'
     const isCancelled = status === 'cancelled'
+    const statusMascot = isSuccessful
+        ? stateMascots.success
+        : isExpired
+          ? stateMascots.interrupted
+          : isCancelled
+            ? stateMascots.cancelled
+            : null
 
     const heading = isSuccessful
         ? 'Reservation confirmed'
@@ -151,22 +159,23 @@ function PaymentSuccessView({
                               : 'border-l-amber-500'
                     }`}
                 >
-                    <div
-                        aria-hidden="true"
-                        className={`grid size-12 shrink-0 place-items-center rounded-full ${
-                            isSuccessful
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : isExpired || isCancelled
-                                  ? 'bg-rose-100 text-rose-700'
-                                  : 'bg-amber-100 text-amber-700'
-                        }`}
-                    >
-                        {isSuccessful ? (
-                            <Check className="size-6 stroke-[3]" />
-                        ) : (
+                    {statusMascot ? (
+                        <img
+                            src={statusMascot}
+                            alt=""
+                            aria-hidden="true"
+                            className="size-16 shrink-0 object-contain"
+                            loading="lazy"
+                            decoding="async"
+                        />
+                    ) : (
+                        <div
+                            aria-hidden="true"
+                            className="grid size-12 shrink-0 place-items-center rounded-full bg-amber-100 text-amber-700"
+                        >
                             <Clock3 className="size-6" />
-                        )}
-                    </div>
+                        </div>
+                    )}
                     <div className="min-w-0">
                         <p className="font-jakarta text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
                             Villa Corz · Booking update

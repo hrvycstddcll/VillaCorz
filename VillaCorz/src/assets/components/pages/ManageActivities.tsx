@@ -4,7 +4,6 @@ import {
     Pencil,
     Plus,
     RefreshCw,
-    Sparkles,
     Trash2,
     X,
 } from 'lucide-react'
@@ -18,6 +17,7 @@ import {
     updateActivityStatus,
 } from '../../../services/activityService'
 import type { Activity, ActivityPayload } from '../../../services/types'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]'
@@ -484,9 +484,13 @@ const ManageActivities = () => {
                     </div>
                 ) : activities.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center">
-                        <Sparkles
-                            className="mx-auto size-8 text-[#0066FF]"
+                        <img
+                            src={stateMascots.empty}
+                            alt=""
                             aria-hidden="true"
+                            className="mx-auto size-16 object-contain sm:size-20"
+                            loading="lazy"
+                            decoding="async"
                         />
                         <p className="mt-3 font-jakarta text-base font-semibold text-slate-900">
                             No activities yet

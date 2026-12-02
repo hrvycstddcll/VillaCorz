@@ -1,6 +1,7 @@
 import { Minus, Plus, Sparkles } from 'lucide-react'
 import { money } from '../../../lib/format'
 import type { Activity, SelectedAddOn } from '../../../services/types'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const fallbackImage =
     'https://res.cloudinary.com/ql4hruc3/image/upload/v1795364279/villacorz/ui/src/assets/images/wholevilla.png'
@@ -92,7 +93,15 @@ const AddOnsStep = ({
                 </div>
             ) : activities.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
-                    <p className="font-jakarta text-sm font-semibold text-slate-800">
+                    <img
+                        src={stateMascots.empty}
+                        alt=""
+                        aria-hidden="true"
+                        className="mx-auto size-16 object-contain sm:size-20"
+                        loading="lazy"
+                        decoding="async"
+                    />
+                    <p className="mt-3 font-jakarta text-sm font-semibold text-slate-800">
                         No activities available right now
                     </p>
                     <p className="mt-1 font-poppins text-[13px] text-slate-500">

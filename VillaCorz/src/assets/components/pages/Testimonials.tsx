@@ -4,6 +4,7 @@ import FlexCarousel from '../ui/CssComponents/FlexCarousel'
 import { loadFeaturedTestimonials } from '../../../services/testimonialsService'
 import type { FeaturedTestimonial } from '../../../services/types'
 import type { FlexCarouselHandle, FlexCarouselItem } from '../ui/CssComponents/FlexCarousel'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const escapeXml = (value: string) =>
     value.replace(/[<>&"']/g, (character) => {
@@ -237,6 +238,14 @@ const Testimonials = () => {
 
                     {status === 'ready' && items.length === 0 && (
                         <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-slate-200 bg-slate-50/60 px-6 text-center">
+                            <img
+                                src={stateMascots.empty}
+                                alt=""
+                                aria-hidden="true"
+                                className="size-20 object-contain"
+                                loading="lazy"
+                                decoding="async"
+                            />
                             <p className="font-instrument text-2xl text-black">Guest stories will appear here</p>
                             <p className="max-w-lg font-jakarta text-sm leading-relaxed text-slate-500">
                                 Once verified guests leave a five-star review, their words will be

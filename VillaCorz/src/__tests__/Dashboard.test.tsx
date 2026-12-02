@@ -795,6 +795,7 @@ describe('Dashboard', () => {
         })
         const insight = screen.getAllByLabelText('Performance report')[0]
 
+        fireEvent.click(within(insight).getByRole('button', { name: /Performance report/ }))
         fireEvent.focus(point)
 
         expect(insight).toHaveTextContent('Across 2 days')
@@ -841,6 +842,7 @@ describe('Dashboard', () => {
         )
 
         const insight = screen.getAllByLabelText('Performance report')[0]
+        fireEvent.click(within(insight).getByRole('button', { name: /Performance report/ }))
         await within(insight).findByText('Data summary · AI unavailable')
         expect(insight).toHaveTextContent('₱7,500 in revenue')
         expect(insight).toHaveTextContent('25 visits')

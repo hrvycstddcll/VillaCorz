@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ServiceTile from '../ui/InteractiveComponents/ServiceTile'
+import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 import { stayCategoryConflictMessage, type Stay } from './shared'
 
 export function PublicAccommodationSection({
@@ -95,7 +96,15 @@ export function PublicAccommodationSection({
                 </div>
             ) : rooms.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
-                    <p className="text-sm font-medium text-slate-600">
+                    <img
+                        src={stateMascots.empty}
+                        alt=""
+                        aria-hidden="true"
+                        className="mx-auto size-16 object-contain"
+                        loading="lazy"
+                        decoding="async"
+                    />
+                    <p className="mt-3 text-sm font-medium text-slate-600">
                         No rooms are available right now. Please check back soon.
                     </p>
                 </div>
