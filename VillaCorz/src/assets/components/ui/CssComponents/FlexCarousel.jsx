@@ -493,7 +493,7 @@ const FlexCarousel = forwardRef(function FlexCarousel({
                 start()
             }
             image.onerror = () => {
-                if (!alive) return
+                if (!alive || !slots.includes(slot)) return
                 slot.failed = true
                 dirty = true
                 start()
@@ -509,6 +509,8 @@ const FlexCarousel = forwardRef(function FlexCarousel({
 
         const setItems = (next) => {
             slots.forEach((slot) => slot.dispose())
+            if (next.length) container.setAttribute('data-loading', '')
+            else container.removeAttribute('data-loading')
             slots = next.map(loadSlot)
             activeIndex = -1
             layout = null
@@ -730,6 +732,7 @@ const FlexCarousel = forwardRef(function FlexCarousel({
             if (!introState.running && !introState.done) {
                 const allSettled = slots.every((slot) => slot.loaded || slot.failed)
                 if (allSettled || now - introState.readyAt > 3500) {
+                    container.removeAttribute('data-loading')
                     goal = snapPoint(m, goal)
                     pos = goal
                     beginIntro(s, m)
@@ -981,6 +984,9 @@ const FlexCarousel = forwardRef(function FlexCarousel({
                 lensUniforms.uStrength.value = effects.strength * (1 - focusEase)
                 lensUniforms.uSceneAlpha.value = effects.sceneAlpha
                 renderer.render({ scene: lensMesh })
+                if (slots.some((slot) => slot.loaded)) {
+                    container.removeAttribute('data-loading')
+                }
             }
 
             let nextHover = ''
@@ -1389,6 +1395,7 @@ const FlexCarousel = forwardRef(function FlexCarousel({
                 ...style,
                 '--flex-carousel-half': `${Math.min(Math.max(cardHeight, 0.05), 1) * 50}%`
             }}
+            data-loading={list.length > 0 ? '' : undefined}
             role="region"
             aria-roledescription="carousel"
             aria-label={ariaLabel}
@@ -1407,6 +1414,22 @@ const FlexCarousel = forwardRef(function FlexCarousel({
                         <span className="flex-carousel__slash">/</span>
                         <span>{String(list.length).padStart(2, '0')}</span>
                     </span>
+                </div>
+            )}
+            {list.length > 0 && (
+                <div className="flex-carousel__skeleton" aria-hidden="true">
+                    {[0, 1, 2].map((card) => (
+                        <div
+                            key={card}
+                            className="flex-carousel__skeleton-card"
+                        >
+                            <span className="flex-carousel__skeleton-stars" />
+                            <span className="flex-carousel__skeleton-line flex-carousel__skeleton-line--title" />
+                            <span className="flex-carousel__skeleton-line" />
+                            <span className="flex-carousel__skeleton-line flex-carousel__skeleton-line--short" />
+                            <span className="flex-carousel__skeleton-line flex-carousel__skeleton-line--author" />
+                        </div>
+                    ))}
                 </div>
             )}
             <div className="flex-carousel__live" aria-live="polite" aria-atomic="true">

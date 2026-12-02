@@ -11,6 +11,13 @@ const formatDate = (value: string) => {
     return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(timestamp)
 }
 
+const gallerySkeletonColumns = [
+    ['h-[34%]', 'h-[27%]', 'flex-1'],
+    ['h-[26%]', 'h-[38%]', 'flex-1'],
+    ['h-[39%]', 'h-[25%]', 'flex-1'],
+    ['h-[29%]', 'h-[35%]', 'flex-1'],
+]
+
 const Gallery = () => {
     const [items, setItems] = useState<GalleryItem[]>([])
     const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -136,21 +143,36 @@ const Gallery = () => {
     return (
         <section
             id="gallery"
-            className="relative scroll-mt-24 overflow-hidden border-t border-white/5 bg-[#050814] py-14 sm:py-18 lg:py-20"
+            className="relative flex min-h-[36rem] scroll-mt-24 flex-col justify-center overflow-hidden border-t border-white/5 bg-[#050814] py-14 sm:min-h-[40rem] sm:py-18 lg:min-h-[44rem] lg:py-20"
         >
             {status !== 'ready' && (
                 <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
                     {status === 'loading' && (
                         <div
-                            className="flex h-64 gap-4 overflow-hidden sm:h-80"
+                            className="grid h-[360px] grid-cols-2 gap-3 overflow-hidden sm:h-[400px] sm:grid-cols-3 sm:gap-4 lg:h-[440px] lg:grid-cols-4"
                             role="status"
                             aria-label="Loading guest gallery"
                         >
-                            {[0, 1, 2].map((item) => (
+                            <span className="sr-only">Loading guest gallery</span>
+                            {gallerySkeletonColumns.map((column, columnIndex) => (
                                 <div
-                                    key={item}
-                                    className="h-full min-w-[72%] animate-pulse rounded-3xl border border-white/10 bg-white/5 sm:min-w-[46%] lg:min-w-[32%]"
-                                />
+                                    key={columnIndex}
+                                    aria-hidden="true"
+                                    className={`flex min-h-0 flex-col gap-3 ${
+                                        columnIndex === 2
+                                            ? 'hidden sm:flex'
+                                            : columnIndex === 3
+                                              ? 'hidden lg:flex'
+                                              : ''
+                                    }`}
+                                >
+                                    {column.map((height, tileIndex) => (
+                                        <div
+                                            key={`${columnIndex}-${tileIndex}`}
+                                            className={`${height} min-h-0 w-full animate-pulse rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] motion-reduce:animate-none`}
+                                        />
+                                    ))}
+                                </div>
                             ))}
                         </div>
                     )}
@@ -225,7 +247,7 @@ const Gallery = () => {
 
             {activeItem && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:p-6"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[3px] sm:p-4"
                     role="presentation"
                     onClick={(event) => {
                         if (event.target === event.currentTarget) closeLightbox()
@@ -237,7 +259,7 @@ const Gallery = () => {
                         aria-modal="true"
                         aria-labelledby="gallery-lightbox-title"
                         aria-describedby="gallery-lightbox-description"
-                        className="flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#cfe1f7] bg-white shadow-[0_18px_60px_rgba(15,23,42,0.14)]"
+                        className="flex max-h-[90dvh] min-h-0 w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-[#e2e8f0] px-5 py-4 sm:px-7">
                             <div className="min-w-0">

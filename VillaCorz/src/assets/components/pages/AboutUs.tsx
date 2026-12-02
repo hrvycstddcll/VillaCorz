@@ -423,9 +423,9 @@ const AboutUs = () => {
             >
                 <ScrollStackItem>
                     <div className="relative z-10 w-full bg-white py-16 sm:py-24">
-                        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-10 px-12 sm:gap-16 lg:grid-cols-2">
+                        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-10 px-4 sm:gap-12 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
                             <div className="flex flex-col justify-center">
-                                <h2 className="font-jakarta text-[50px] font-bold leading-tight tracking-[-0.04em] text-black">
+                                <h2 className="font-jakarta text-4xl font-bold leading-tight tracking-[-0.04em] text-black sm:text-5xl lg:text-6xl">
                                     Why{' '}
                                     <span className="italic text-[#006dfc]">Choose Us</span>?
                                 </h2>

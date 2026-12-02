@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     CircleAlert,
-    Pencil,
+    Eye,
+    EyeOff,
+    MoreVertical,
     Plus,
     RefreshCw,
+    Search,
     Trash2,
     X,
 } from 'lucide-react'
@@ -17,6 +20,7 @@ import {
     updateActivityStatus,
 } from '../../../services/activityService'
 import type { Activity, ActivityPayload } from '../../../services/types'
+import AdminSearchInput from '../admin/AdminSearchInput'
 import BackButton from '../ui/InteractiveComponents/BackButton'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
@@ -169,16 +173,16 @@ export const ActivityModal = ({
                         <textarea
                             value={description}
                             maxLength={2000}
-                            rows={3}
+                            rows={6}
                             onChange={(event) => setDescription(event.target.value)}
-                            className={`mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] lg:text-sm ${focusRing}`}
+                            className={`mt-1.5 min-h-40 w-full rounded-lg border border-slate-200 px-3 py-2 text-base outline-none focus:border-[#006dfc] focus:ring-1 focus:ring-[#006dfc] ${focusRing}`}
                         />
                     </label>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <label className="block">
                             <span className="block text-xs font-semibold text-slate-700 sm:text-sm">
-                                Price (PHP) <span aria-hidden="true">*</span>
+                                Price per head (PHP) <span aria-hidden="true">*</span>
                             </span>
                             <input
                                 type="number"
@@ -271,6 +275,7 @@ const ManageActivities = () => {
     const [editing, setEditing] = useState<Activity | null>(null)
     const [modalOpen, setModalOpen] = useState(false)
     const [busyId, setBusyId] = useState<number | null>(null)
+    const [search, setSearch] = useState('')
 
     const load = useCallback(
         async ({ silent = false }: { silent?: boolean } = {}) => {
@@ -329,6 +334,16 @@ const ManageActivities = () => {
         }),
         [activities],
     )
+
+    const visibleActivities = useMemo(() => {
+        const normalizedSearch = search.trim().toLocaleLowerCase()
+        if (!normalizedSearch) return activities
+        return activities.filter((activity) =>
+            `${activity.name} ${activity.description ?? ''}`
+                .toLocaleLowerCase()
+                .includes(normalizedSearch),
+        )
+    }, [activities, search])
 
     const toggleStatus = async (activity: Activity) => {
         setBusyId(activity.id)
@@ -423,38 +438,52 @@ const ManageActivities = () => {
                     </div>
                 </section>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
-                        <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                            All: {counts.all}
-                        </span>
-                        <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
-                            Enabled: {counts.active}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-3 py-1.5">
-                            Disabled: {counts.inactive}
-                        </span>
-                    </div>
-                    <div className="flex gap-2">
-                        <button
-                            type="button"
-                            onClick={() => void load()}
-                            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50 ${focusRing}`}
-                        >
-                            <RefreshCw className="size-4" aria-hidden="true" />
-                            Refresh
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEditing(null)
-                                setModalOpen(true)
-                            }}
-                            className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#0066FF]/30 bg-[#0066FF] px-4 text-xs font-semibold text-white hover:bg-[#005bd4] ${focusRing}`}
-                        >
-                            <Plus className="size-4" aria-hidden="true" />
-                            Add activity
-                        </button>
+                <div className="rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.025)]">
+                    <div className="flex flex-col gap-4 p-4 sm:p-5">
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                            <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
+                                <span className="rounded-full bg-slate-100 px-3 py-1.5">
+                                    All: {counts.all}
+                                </span>
+                                <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700">
+                                    Enabled: {counts.active}
+                                </span>
+                                <span className="rounded-full bg-slate-100 px-3 py-1.5">
+                                    Disabled: {counts.inactive}
+                                </span>
+                            </div>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                                <AdminSearchInput
+                                    id="activity-search"
+                                    className="w-full sm:min-w-52"
+                                    label="Search activities"
+                                    placeholder="Name or description"
+                                    value={search}
+                                    onChange={setSearch}
+                                />
+                                <div className="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => void load()}
+                                        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50 ${focusRing}`}
+                                    >
+                                        <RefreshCw className="size-4" aria-hidden="true" />
+                                        Refresh
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setEditing(null)
+                                            setModalOpen(true)
+                                        }}
+                                        className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#0066FF]/30 bg-[#0066FF] px-4 text-xs font-semibold text-white hover:bg-[#005bd4] ${focusRing}`}
+                                    >
+                                        <Plus className="size-4" aria-hidden="true" />
+                                        Add activity
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -501,11 +530,28 @@ const ManageActivities = () => {
 
                 {loading ? (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <p role="status" className="sr-only">
+                            Loading activities…
+                        </p>
                         {[1, 2, 3].map((item) => (
                             <div
                                 key={item}
-                                className="h-72 animate-pulse rounded-2xl bg-slate-100"
-                            />
+                                aria-hidden="true"
+                                className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                            >
+                                <div className="h-36 animate-pulse bg-slate-200 motion-reduce:animate-none" />
+                                <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                                    <div className="space-y-2">
+                                        <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                        <div className="h-2.5 w-full animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                        <div className="h-2.5 w-4/5 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                    </div>
+                                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-[rgba(0,0,0,0.06)] pt-3">
+                                        <div className="h-6 w-24 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                        <div className="size-11 animate-pulse rounded-lg bg-slate-200 motion-reduce:animate-none" />
+                                    </div>
+                                </div>
+                            </div>
                         ))}
                     </div>
                 ) : activities.length === 0 ? (
@@ -536,76 +582,118 @@ const ManageActivities = () => {
                             Add activity
                         </button>
                     </div>
+                ) : visibleActivities.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center">
+                        <Search className="mx-auto size-8 text-slate-400" aria-hidden="true" />
+                        <p className="mt-3 font-jakarta text-base font-semibold text-slate-900">
+                            No matching activities
+                        </p>
+                        <p className="mt-1 font-poppins text-sm text-slate-500">
+                            Try another name or description.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => setSearch('')}
+                            className={`mt-4 min-h-11 rounded-lg border border-slate-200 px-5 font-poppins text-sm font-semibold text-slate-600 hover:bg-slate-50 ${focusRing}`}
+                        >
+                            Clear search
+                        </button>
+                    </div>
                 ) : (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {activities.map((activity) => (
+                        {visibleActivities.map((activity) => (
                             <article
                                 key={activity.id}
-                                className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                                className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-[#0066FF]/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
                             >
-                                <div className="relative h-36 w-full overflow-hidden bg-slate-100">
-                                    <img
-                                        src={activity.image_url || fallbackImage}
-                                        alt={activity.name}
-                                        loading="lazy"
-                                        className="size-full object-cover"
-                                    />
-                                    <span
-                                        className={`absolute right-2 top-2 rounded-full px-2.5 py-1 font-poppins text-[10px] font-semibold uppercase tracking-wide ${
-                                            activity.is_active
-                                                ? 'bg-emerald-600 text-white'
-                                                : 'bg-slate-700 text-white'
-                                        }`}
-                                    >
-                                        {activity.is_active ? 'Enabled' : 'Disabled'}
-                                    </span>
-                                </div>
-                                <div className="flex flex-1 flex-col p-4">
-                                    <h2 className="font-jakarta text-sm font-semibold text-slate-950 sm:text-base">
-                                        {activity.name}
-                                    </h2>
-                                    <p className="mt-1 flex-1 font-poppins text-[13px] leading-relaxed text-slate-500">
-                                        {activity.description || 'No description added.'}
-                                    </p>
-                                    <p className="mt-3 font-jakarta text-lg font-semibold tabular-nums text-[#0066FF]">
-                                        {money(Number(activity.price))}
-                                    </p>
-                                    <div className="mt-4 flex flex-wrap gap-2">
-                                        <button
-                                            type="button"
-                                            disabled={busyId === activity.id}
-                                            onClick={() => {
-                                                setEditing(activity)
-                                                setModalOpen(true)
-                                            }}
-                                            className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-[#0066FF]/40 hover:text-[#0066FF] disabled:opacity-50 ${focusRing}`}
-                                        >
-                                            <Pencil className="size-3.5" aria-hidden="true" />
-                                            Edit
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={busyId === activity.id}
-                                            onClick={() => void toggleStatus(activity)}
-                                            className={`min-h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50 ${
+                                <button
+                                    type="button"
+                                    aria-label={`Edit ${activity.name}`}
+                                    disabled={busyId === activity.id}
+                                    onClick={() => {
+                                        setEditing(activity)
+                                        setModalOpen(true)
+                                    }}
+                                    className={`flex min-h-full w-full flex-1 flex-col text-left disabled:cursor-wait ${focusRing}`}
+                                >
+                                    <div className="relative h-36 w-full overflow-hidden bg-slate-100">
+                                        <img
+                                            src={activity.image_url || fallbackImage}
+                                            alt=""
+                                            loading="lazy"
+                                            className="size-full object-cover"
+                                        />
+                                        <span
+                                            className={`absolute right-2 top-2 rounded-full px-2.5 py-1 font-poppins text-[10px] font-semibold uppercase tracking-wide ${
                                                 activity.is_active
-                                                    ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                            } ${focusRing}`}
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-slate-700 text-white'
+                                            }`}
                                         >
-                                            {activity.is_active ? 'Disable' : 'Enable'}
+                                            {activity.is_active ? 'Enabled' : 'Disabled'}
+                                        </span>
+                                    </div>
+                                    <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                                        <div>
+                                            <h2 className="font-jakarta text-sm font-semibold text-slate-950 sm:text-base">
+                                                {activity.name}
+                                            </h2>
+                                            <p className="mt-1 font-poppins text-[13px] leading-relaxed text-slate-500">
+                                                {activity.description || 'No description added.'}
+                                            </p>
+                                        </div>
+                                        <div className="mt-auto border-t border-[rgba(0,0,0,0.06)] pt-3 pr-14">
+                                            <p className="font-jakarta text-lg font-semibold tabular-nums text-[#0066FF]">
+                                                {money(Number(activity.price))}
+                                                <span className="ml-1.5 text-sm font-medium text-slate-500">
+                                                    per head
+                                                </span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </button>
+                                <details className="absolute bottom-4 right-4 z-20">
+                                    <summary
+                                        aria-label={`${activity.name} actions`}
+                                        aria-disabled={busyId === activity.id}
+                                        className={`grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-[#0066FF]/40 hover:bg-[#0066FF]/5 hover:text-[#0058df] [&::-webkit-details-marker]:hidden ${focusRing}`}
+                                    >
+                                        <MoreVertical className="size-5" aria-hidden="true" />
+                                        <span className="sr-only">
+                                            {activity.name} actions
+                                        </span>
+                                    </summary>
+                                    <div className="absolute bottom-full right-0 z-30 mb-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                                        <button
+                                            type="button"
+                                            disabled={busyId === activity.id}
+                                            onClick={(event) => {
+                                                event.currentTarget.closest('details')?.removeAttribute('open')
+                                                void toggleStatus(activity)
+                                            }}
+                                            className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}
+                                        >
+                                            {activity.is_active ? (
+                                                <EyeOff className="size-4" aria-hidden="true" />
+                                            ) : (
+                                                <Eye className="size-4" aria-hidden="true" />
+                                            )}
+                                            {activity.is_active ? 'Disable activity' : 'Enable activity'}
                                         </button>
                                         <button
                                             type="button"
                                             disabled={busyId === activity.id}
-                                            onClick={() => void remove(activity)}
-                                            aria-label={`Delete ${activity.name}`}
-                                            className={`grid size-10 place-items-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-50 ${focusRing}`}
+                                            onClick={(event) => {
+                                                event.currentTarget.closest('details')?.removeAttribute('open')
+                                                void remove(activity)
+                                            }}
+                                            className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 ${focusRing}`}
                                         >
                                             <Trash2 className="size-4" aria-hidden="true" />
+                                            Delete activity
                                         </button>
                                     </div>
-                                </div>
+                                </details>
                             </article>
                         ))}
                     </div>

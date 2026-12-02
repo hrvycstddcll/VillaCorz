@@ -63,6 +63,34 @@ describe('Contact form', () => {
         apiPost.mockReset()
     })
 
+    it('links to VillaCorz Facebook and Messenger support', () => {
+        render(<Contact />)
+
+        expect(
+            screen.getByRole('link', { name: /follow villacorz on facebook/i }),
+        ).toHaveAttribute(
+            'href',
+            'https://www.facebook.com/profile.php?id=61587624550931',
+        )
+        expect(
+            screen.getByRole('link', {
+                name: /call villacorz at 0960 858 7601/i,
+            }),
+        ).toHaveAttribute('href', 'tel:+639608587601')
+        expect(
+            screen.getByRole('link', {
+                name: /message villacorz on messenger for fast support/i,
+            }),
+        )
+            .toHaveAttribute('href', 'https://m.me/61587624550931')
+        expect(
+            screen.getByRole('link', {
+                name: /message villacorz on messenger for fast support/i,
+            }),
+        ).toHaveAttribute('target', '_blank')
+        expect(screen.getByText('For fast support')).toBeInTheDocument()
+    })
+
     it('submits the message and shows success feedback', async () => {
         apiPost.mockResolvedValue({ data: { message: 'Message sent.' } })
         render(<Contact />)

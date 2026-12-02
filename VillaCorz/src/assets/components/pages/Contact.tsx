@@ -30,6 +30,8 @@ import {
     LoaderCircle,
     ArrowUpRight,
     Send,
+    MessageCircle,
+    Phone,
 } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import './Contact.css'
@@ -831,6 +833,43 @@ const Contact = () => {
                                 </PixelCard>
                             </div>
 
+                            <div data-animate="contact">
+                                <a
+                                    href="https://www.facebook.com/profile.php?id=61587624550931"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="Follow VillaCorz on Facebook"
+                                    className="contact-social-link"
+                                >
+                                    <span className="contact-social-link__mark" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="currentColor">
+                                            <path d="M13.5 21v-8.2h2.8l.4-3.2h-3.2v-2c0-.9.3-1.6 1.6-1.6H17V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.7v3.2h2.7V21h3.1Z" />
+                                        </svg>
+                                    </span>
+                                    <span className="contact-social-link__copy">
+                                        <span className="contact-social-link__label">Connect</span>
+                                        <span className="contact-social-link__value">Follow VillaCorz on Facebook</span>
+                                    </span>
+                                    <ArrowUpRight className="contact-social-link__arrow" aria-hidden="true" />
+                                </a>
+                            </div>
+
+                            <div data-animate="contact">
+                                <a
+                                    href="tel:+639608587601"
+                                    aria-label="Call VillaCorz at 0960 858 7601"
+                                    className="contact-social-link"
+                                >
+                                    <span className="contact-social-link__mark" aria-hidden="true">
+                                        <Phone className="contact-social-link__phone-icon" />
+                                    </span>
+                                    <span className="contact-social-link__copy">
+                                        <span className="contact-social-link__label">Call or text</span>
+                                        <span className="contact-social-link__value">0960 858 7601</span>
+                                    </span>
+                                </a>
+                            </div>
+
                             <blockquote
                                 data-animate="contact"
                                 className="contact-note"
@@ -983,6 +1022,22 @@ const Contact = () => {
                                         </>
                                     )}
                                 </button>
+                                <a
+                                    href="https://m.me/61587624550931"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label="Message VillaCorz on Messenger for fast support"
+                                    className="contact-form__messenger"
+                                >
+                                    <span className="contact-form__messenger-mark" aria-hidden="true">
+                                        <MessageCircle className="contact-form__messenger-icon" />
+                                    </span>
+                                    <span className="contact-form__messenger-copy">
+                                        <span>Message VillaCorz on Messenger</span>
+                                        <span className="contact-form__messenger-note">For fast support</span>
+                                    </span>
+                                    <ArrowUpRight className="contact-form__messenger-arrow" aria-hidden="true" />
+                                </a>
                             </form>
                         </div>
                     </div>

@@ -71,6 +71,20 @@ it('shows the server reason when an in-use amenity cannot be deleted', async () 
     expect(onUpdated).not.toHaveBeenCalled()
 })
 
+it('shows a loading skeleton instead of an empty message while amenities load', () => {
+    render(
+        <AmenityManager
+            amenities={[]}
+            loading
+            onClose={vi.fn()}
+            onUpdated={vi.fn()}
+        />,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(/loading amenities/i)
+    expect(screen.queryByText(/no amenities yet/i)).toBeNull()
+})
+
 it('keeps the amenity dialog responsive', () => {
     render(
         <AmenityManager

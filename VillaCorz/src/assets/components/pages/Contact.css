@@ -620,6 +620,81 @@
     line-height: 1.2;
 }
 
+.contact-social-link {
+    display: flex;
+    min-height: 3.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 0.625rem;
+    padding: 0.625rem 0.875rem;
+    color: #fff;
+    text-decoration: none;
+    transition:
+        border-color 200ms,
+        background-color 200ms;
+}
+
+.contact-social-link:hover {
+    border-color: rgb(255 255 255 / 32%);
+    background: rgb(255 255 255 / 5%);
+}
+
+.contact-social-link:focus-visible,
+.contact-form__messenger:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+.contact-social-link__mark {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    place-items: center;
+    border-radius: 9999px;
+    background: #1877f2;
+    color: #fff;
+}
+
+.contact-social-link__mark svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.contact-social-link__mark .contact-social-link__phone-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.contact-social-link__copy {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 0.125rem;
+}
+
+.contact-social-link__label {
+    color: rgb(255 255 255 / 58%);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.contact-social-link__value {
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.contact-social-link__arrow {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    color: rgb(255 255 255 / 65%);
+}
+
 /* ------------------------------------------------------------------ */
 /* Form                                                                */
 /* ------------------------------------------------------------------ */
@@ -768,6 +843,71 @@
 
 .contact-form__submit:hover .contact-form__arrow {
     transform: translate(0.25rem, -0.25rem);
+}
+
+.contact-form__messenger {
+    display: flex;
+    min-height: 3.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: -0.75rem;
+    border: 1px solid #c7ddfb;
+    border-radius: 0.625rem;
+    background: linear-gradient(110deg, #fff 0%, #f2f7ff 100%);
+    padding: 0.625rem 0.875rem;
+    color: #1e3a8a;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    text-decoration: none;
+    transition:
+        border-color 200ms,
+        background-color 200ms,
+        color 200ms;
+}
+
+.contact-form__messenger:hover {
+    border-color: #60a5fa;
+    background: linear-gradient(110deg, #f8fbff 0%, #e8f1ff 100%);
+    color: #1d4ed8;
+}
+
+.contact-form__messenger-mark {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    place-items: center;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #0084ff 0%, #a033ff 100%);
+    color: #fff;
+}
+
+.contact-form__messenger-mark .contact-form__messenger-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.contact-form__messenger-copy {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 0.125rem;
+    text-align: left;
+}
+
+.contact-form__messenger-note {
+    color: #475569;
+    font-size: 0.6875rem;
+    font-weight: 400;
+}
+
+.contact-form__messenger-arrow {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin-left: auto;
 }
 
 /* ------------------------------------------------------------------ */
@@ -941,9 +1081,11 @@
     .contact-location__button,
     .contact-directions__link,
     .contact-row,
+    .contact-social-link,
     .contact-form__input,
     .contact-form__textarea,
     .contact-form__submit,
+    .contact-form__messenger,
     .contact-form__arrow {
         transition-duration: 0.01ms;
     }

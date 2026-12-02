@@ -33,10 +33,44 @@ describe('HomeFooter', () => {
 
         const footer = screen.getByRole('contentinfo')
         expect(within(footer).getByText('VillaCorz')).toBeInTheDocument()
+        expect(within(footer).getByText('Villa owner')).toBeInTheDocument()
+        expect(within(footer).getByText('Jaime Castillo')).toBeInTheDocument()
+        expect(
+            within(footer).queryByText(
+                'A beachfront home for shared meals, group stays, and time by the sea.',
+            ),
+        ).not.toBeInTheDocument()
+        expect(
+            within(footer).queryByText(
+                'VillaCorz offers room to gather and settle into Matabungkay at your own pace.',
+            ),
+        ).not.toBeInTheDocument()
+        expect(
+            within(footer).getByRole('link', { name: /message jaime on facebook/i }),
+        ).toHaveAttribute(
+            'href',
+            'https://www.facebook.com/profile.php?id=61587624550931',
+        )
         expect(within(footer).getByRole('link', { name: /about us/i })).toHaveAttribute(
             'href',
             '/#about',
         )
+        expect(within(footer).getByRole('heading', { name: 'Developers' })).toBeInTheDocument()
+        expect(
+            within(footer).getByRole('link', { name: 'Yzabelle Mercado' }),
+        ).toHaveAttribute('href', 'https://github.com/24-79768-spec')
+        expect(
+            within(footer).getByRole('link', { name: 'Harvey Dacillo' }),
+        ).toHaveAttribute('href', 'https://github.com/hrvycstddcll')
+        expect(
+            within(footer).getByRole('link', { name: 'Precious Noreen Cedo' }),
+        ).toHaveAttribute('href', 'https://github.com/Preciousno')
+        expect(
+            within(footer).getByRole('link', { name: 'Gelyn Reyes' }),
+        ).toHaveAttribute('href', 'https://github.com/tine-ponkan')
+        expect(
+            within(footer).getByRole('link', { name: 'Vincent Firmante' }),
+        ).toHaveAttribute('href', 'https://github.com/Vincent-Firmante')
         expect(within(footer).getByRole('link', { name: /my bookings/i })).toHaveAttribute(
             'href',
             '/bookings',

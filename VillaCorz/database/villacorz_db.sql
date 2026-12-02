@@ -1859,7 +1859,7 @@ CREATE TABLE IF NOT EXISTS `page_views` (
   PRIMARY KEY (`id`),
   KEY `page_views_created_at_index` (`created_at`),
   KEY `page_views_created_at_path_index` (`created_at`,`path`)
-) ENGINE=InnoDB AUTO_INCREMENT=125115 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=125123 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table villacorz_db.page_views: ~12,557 rows (approximately)
 INSERT INTO `page_views` (`id`, `path`, `session_hash`, `referrer`, `created_at`) VALUES
@@ -15332,7 +15332,15 @@ INSERT INTO `page_views` (`id`, `path`, `session_hash`, `referrer`, `created_at`
 	(125111, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 07:50:59'),
 	(125112, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 07:50:59'),
 	(125113, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 07:51:29'),
-	(125114, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 07:51:29');
+	(125114, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 07:51:29'),
+	(125115, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:11:34'),
+	(125116, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:11:34'),
+	(125117, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:28:14'),
+	(125118, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:28:14'),
+	(125119, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:30:21'),
+	(125120, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:30:22'),
+	(125121, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:54:49'),
+	(125122, '/', 'f4a0e39c440db95a0d03d31d4413b81c08b898fc815020a7f2d7bd193929fabd', NULL, '2026-12-01 08:54:49');
 
 -- Dumping structure for table villacorz_db.password_reset_tokens
 CREATE TABLE IF NOT EXISTS `password_reset_tokens` (
@@ -16813,7 +16821,7 @@ INSERT INTO `personal_access_tokens` (`id`, `tokenable_type`, `tokenable_id`, `n
 	(35, 'App\\Models\\User', 1, 'debug3', '9336de0dc61a3726da928cfe7a33cd8ef2300aad2d5353afc88ad74f06ae17f4', '["*"]', '2026-11-30 08:51:58', NULL, '2026-11-30 08:49:46', '2026-11-30 08:51:58'),
 	(36, 'App\\Models\\User', 1, 'villacorz-spa', '180c57fbf6040e579d8185d35cd4c545045b6ed1d426006d31d1f4dd40b54a22', '["*"]', '2026-11-30 10:56:11', '2026-12-01 10:13:16', '2026-11-30 10:13:16', '2026-11-30 10:56:11'),
 	(37, 'App\\Models\\User', 2, 'villacorz-spa', 'ae99ad5ba9ae427fc52a98028b34dd3a7edbe9afec048087c7800e64077d9666', '["*"]', '2026-12-01 07:03:40', '2026-12-02 00:08:52', '2026-12-01 00:08:52', '2026-12-01 07:03:40'),
-	(39, 'App\\Models\\User', 2, 'villacorz-spa', 'f68dae888abe3d12d7af1413e1a5c4ce2ec9d8f4ed0d6dde52eb27cfb68fc7fb', '["*"]', '2026-12-01 07:51:29', '2026-12-31 07:31:19', '2026-12-01 07:31:19', '2026-12-01 07:51:29');
+	(39, 'App\\Models\\User', 2, 'villacorz-spa', 'f68dae888abe3d12d7af1413e1a5c4ce2ec9d8f4ed0d6dde52eb27cfb68fc7fb', '["*"]', '2026-12-01 08:54:49', '2026-12-31 07:31:19', '2026-12-01 07:31:19', '2026-12-01 08:54:49');
 
 -- Dumping structure for table villacorz_db.scheduled_report_exports
 CREATE TABLE IF NOT EXISTS `scheduled_report_exports` (

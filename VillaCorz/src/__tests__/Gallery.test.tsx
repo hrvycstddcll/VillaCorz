@@ -60,6 +60,22 @@ describe('Gallery', () => {
         vi.mocked(loadGalleryImages).mockResolvedValue(items)
     })
 
+    it('reserves a responsive gallery layout and shows a masonry loading state', () => {
+        vi.mocked(loadGalleryImages).mockImplementation(
+            () => new Promise<GalleryItem[]>(() => {}),
+        )
+        const { container } = render(<Gallery />)
+
+        expect(container.querySelector('#gallery')).toHaveClass(
+            'min-h-[36rem]',
+            'sm:min-h-[40rem]',
+            'lg:min-h-[44rem]',
+        )
+        expect(
+            screen.getByRole('status', { name: 'Loading guest gallery' }),
+        ).toBeInTheDocument()
+    })
+
     it('renders real review images and opens a full-screen lightbox', async () => {
         render(<Gallery />)
 

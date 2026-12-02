@@ -11,6 +11,7 @@ import { AmenityTag } from '../ui/AmenityTag'
 
 type AmenityManagerProps = {
     amenities: Amenity[]
+    loading?: boolean
     onClose: () => void
     onUpdated: (amenities: Amenity[]) => void
 }
@@ -33,6 +34,7 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 
 const AmenityManager = ({
     amenities,
+    loading = false,
     onClose,
     onUpdated,
 }: AmenityManagerProps) => {
@@ -240,7 +242,28 @@ const AmenityManager = ({
                         <h3 className="font-jakarta text-sm font-semibold text-slate-900">
                             Existing amenities
                         </h3>
-                        {amenities.length === 0 ? (
+                        {loading && amenities.length === 0 ? (
+                            <div className="mt-2 overflow-hidden rounded-xl border border-[rgba(0,0,0,0.08)] bg-white">
+                                <p role="status" className="sr-only">
+                                    Loading amenities…
+                                </p>
+                                <div
+                                    aria-hidden="true"
+                                    className="divide-y divide-[rgba(0,0,0,0.06)]"
+                                >
+                                    {[1, 2, 3].map((item) => (
+                                        <div
+                                            key={item}
+                                            className="flex items-center gap-3 px-3.5 py-3"
+                                        >
+                                            <div className="h-7 w-24 animate-pulse rounded-full bg-slate-200 motion-reduce:animate-none" />
+                                            <div className="ml-auto size-11 animate-pulse rounded-lg bg-slate-100 motion-reduce:animate-none" />
+                                            <div className="size-11 animate-pulse rounded-lg bg-slate-100 motion-reduce:animate-none" />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : amenities.length === 0 ? (
                             <p className="mt-2 text-sm text-slate-500">
                                 No amenities yet. Add one above.
                             </p>

@@ -456,9 +456,57 @@ const Offers = () => {
                     </div>
 
                     {loading ? (
-                        <p role="status" className="px-5 py-10 text-center text-sm text-slate-500">
-                            Loading offers…
-                        </p>
+                        <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+                            <p role="status" className="sr-only">
+                                Loading offers…
+                            </p>
+                            <div
+                                aria-hidden="true"
+                                className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2 lg:grid-cols-3"
+                            >
+                                {[1, 2, 3].map((item) => (
+                                    <div
+                                        key={item}
+                                        className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                                    >
+                                        <div className="h-40 animate-pulse bg-slate-200 motion-reduce:animate-none sm:h-44" />
+                                        <div className="flex flex-1 flex-col gap-3 p-4">
+                                            <div className="space-y-2">
+                                                <div className="h-2 w-16 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                <div className="h-2 w-full animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                <div className="h-2 w-2/3 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                            </div>
+                                            <div className="mt-auto flex items-center justify-between gap-3 border-t border-[rgba(0,0,0,0.06)] pt-3">
+                                                <div className="space-y-1.5">
+                                                    <div className="h-2 w-14 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                    <div className="h-5 w-20 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                </div>
+                                                <div className="flex gap-1">
+                                                    {[1, 2, 3, 4].map((action) => (
+                                                        <div
+                                                            key={action}
+                                                            className="size-10 animate-pulse rounded-lg bg-slate-200 motion-reduce:animate-none"
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div className="space-y-2">
+                                                <div className="h-2 w-24 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                <div className="grid grid-cols-2 gap-2 rounded-lg border border-[rgba(0,0,0,0.06)] bg-slate-50/60 p-3">
+                                                    {[1, 2, 3, 4].map((stat) => (
+                                                        <div key={stat} className="space-y-1">
+                                                            <div className="h-2 w-12 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                            <div className="h-3 w-10 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     ) : error && services.length === 0 ? (
                         <p role="status" className="px-5 py-10 text-center text-sm text-slate-500">
                             Offers could not be loaded. Use Retry to try again.
@@ -645,6 +693,7 @@ const Offers = () => {
             {amenityManagerOpen && (
                 <AmenityManager
                     amenities={amenities}
+                    loading={loading}
                     onClose={() => setAmenityManagerOpen(false)}
                     onUpdated={setAmenities}
                 />

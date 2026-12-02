@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, MapPin } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { useAuth } from '../../../services/useAuth'
 import { scrollToHash, scrollToTop } from '../../../lib/smoothScroll'
 
@@ -22,6 +22,14 @@ const adminLinks = [
     { label: 'Dashboard', href: '/dashboard' },
     { label: 'Website manager', href: '/websiteManager' },
     { label: 'Reports', href: '/reports' },
+]
+
+const githubCollaborators = [
+    { name: 'Yzabelle Mercado', username: '24-79768-spec' },
+    { name: 'Harvey Dacillo', username: 'hrvycstddcll' },
+    { name: 'Precious Noreen Cedo', username: 'Preciousno' },
+    { name: 'Gelyn Reyes', username: 'tine-ponkan' },
+    { name: 'Vincent Firmante', username: 'Vincent-Firmante' },
 ]
 
 const isPlainClick = (event: MouseEvent<HTMLAnchorElement>) =>
@@ -79,19 +87,10 @@ const HomeFooter = () => {
     )
 
     return (
-        <footer className="relative isolate overflow-hidden bg-[#050814] pb-[calc(var(--services-footer-height,0px)+7rem)] text-white">
-            <div
-                className="pointer-events-none absolute -right-24 -top-32 size-80 rounded-full bg-[#006dfc]/20 blur-3xl"
-                aria-hidden="true"
-            />
-            <div
-                className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-[#0b9ad9]/10 blur-3xl"
-                aria-hidden="true"
-            />
-
-            <div className="relative mx-auto max-w-7xl px-5 pt-14 sm:px-8 sm:pt-16 lg:px-12">
-                <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12">
-                    <div className="sm:col-span-2 lg:col-span-1">
+        <footer className="relative isolate overflow-hidden bg-[#050814] pb-[calc(var(--services-footer-height,0px)+1.5rem)] text-white">
+            <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+                <div className="grid gap-4 border-b border-white/10 pb-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8">
+                    <div>
                         <Link
                             to="/#home"
                             onClick={(event) => {
@@ -101,69 +100,107 @@ const HomeFooter = () => {
                             }}
                             className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050814]"
                         >
-                            <span className="font-brittany text-3xl tracking-[0.08em] text-white">
+                            <span className="font-brittany text-xl tracking-[0.08em] text-white">
                                 VillaCorz
                             </span>
                         </Link>
-                        <p className="mt-4 max-w-xs text-sm leading-7 text-white/65">
-                            A calm beachfront stay in Matabungkay, built for
-                            slow mornings, shared meals, and time by the sea.
-                        </p>
-                        <p className="mt-5 inline-flex items-start gap-2 text-sm text-white/60">
-                            <MapPin
-                                className="mt-0.5 size-4 shrink-0 text-[#5ea4ff]"
-                                aria-hidden="true"
-                            />
-                            Matabungkay, Lian, Batangas
+                        <p className="mt-1 font-poppins text-[0.65rem] font-medium uppercase tracking-[0.14em] text-[#8bbcff]">
+                            Matabungkay · Lian, Batangas
                         </p>
                     </div>
 
-                    <div>
-                        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                    <address className="flex flex-wrap items-center gap-x-4 gap-y-2 not-italic sm:justify-self-end">
+                        <div>
+                            <p className="font-poppins text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-white/55">
+                                Villa owner
+                            </p>
+                            <p className="font-jakarta text-lg font-semibold tracking-[-0.02em] text-white">
+                                Jaime Castillo
+                            </p>
+                        </div>
+                        <a
+                            href="https://www.facebook.com/profile.php?id=61587624550931"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Message Jaime on Facebook"
+                            className="inline-flex min-h-11 items-center gap-2 font-medium text-white underline decoration-[#5ea4ff]/70 underline-offset-4 transition-colors hover:text-[#b8d7ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/70 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050814]"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                className="size-4 shrink-0 text-[#8bbcff]"
+                                fill="currentColor"
+                                aria-hidden="true"
+                            >
+                                <path d="M13.5 21v-8.2h2.8l.4-3.2h-3.2v-2c0-.9.3-1.6 1.6-1.6H17V3.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.7v3.2h2.7V21h3.1Z" />
+                            </svg>
+                            Message Jaime on Facebook
+                            <ArrowUpRight className="size-4" aria-hidden="true" />
+                        </a>
+                    </address>
+                </div>
+
+                <div className="grid gap-4 border-b border-white/10 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-8">
+                    <nav aria-label="Explore VillaCorz">
+                        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
                             Explore
                         </h2>
-                        <ul className="mt-5 flex flex-col gap-3">
-                            {publicLinks.map((link) =>
-                                footerLink(link.href, link.label),
-                            )}
+                        <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5">
+                            {publicLinks.map((link) => footerLink(link.href, link.label))}
                         </ul>
-                    </div>
+                    </nav>
 
-                    <div>
-                        <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                            Book your stay
+                    <nav aria-label="Plan your stay">
+                        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
+                            Plan your stay
                         </h2>
-                        <ul className="mt-5 flex flex-col gap-3">
+                        <ul className="mt-2 flex flex-col gap-1.5">
                             {footerLink(bookingLinks[0].href, bookingLinks[0].label)}
-                            {user &&
-                                footerLink(
-                                    bookingLinks[1].href,
-                                    bookingLinks[1].label,
-                                )}
-                            {!user &&
-                                footerLink(
-                                    '/auth?mode=login',
-                                    'Guest login',
-                                )}
+                            {user
+                                ? footerLink(bookingLinks[1].href, bookingLinks[1].label)
+                                : footerLink('/auth?mode=login', 'Guest login')}
                             {user && footerLink('/settings', 'Settings')}
                         </ul>
-                    </div>
+                    </nav>
 
                     {isAdmin && (
-                        <div>
-                            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+                        <nav aria-label="Admin">
+                            <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
                                 Admin
                             </h2>
-                            <ul className="mt-5 flex flex-col gap-3">
-                                {adminLinks.map((link) =>
-                                    footerLink(link.href, link.label),
-                                )}
+                            <ul className="mt-2 flex flex-col gap-1.5">
+                                {adminLinks.map((link) => footerLink(link.href, link.label))}
                             </ul>
-                        </div>
+                        </nav>
                     )}
                 </div>
 
-                <div className="mt-12 flex flex-col gap-4 border-t border-white/10 py-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
+                <section
+                    aria-labelledby="footer-developers-heading"
+                    className="flex flex-col gap-2 border-b border-white/10 py-3 sm:flex-row sm:items-baseline sm:gap-6"
+                >
+                    <h2
+                        id="footer-developers-heading"
+                        className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-white/45"
+                    >
+                        Developers
+                    </h2>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+                        {githubCollaborators.map(({ name, username }) => (
+                            <li key={username}>
+                                <a
+                                    href={`https://github.com/${username}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs text-white/65 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050814]"
+                                >
+                                    {name}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
+                <div className="flex flex-col gap-3 py-4 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
                     <p>&copy; {new Date().getFullYear()} VillaCorz Beach House. All rights reserved.</p>
                     <button
                         type="button"
