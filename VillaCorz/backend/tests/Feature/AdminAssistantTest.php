@@ -199,6 +199,43 @@ class AdminAssistantTest extends TestCase
         });
     }
 
+    public function test_assistant_snapshot_includes_the_selected_comparison_window(): void
+    {
+        Carbon::setTestNow('2026-11-18 12:00:00');
+        CarbonImmutable::setTestNow('2026-11-18 12:00:00');
+        config()->set('assistant.enabled', true);
+        $admin = $this->makeUser('admin');
+        $this->seedData($admin);
+        Payment::query()->firstOrFail()->forceFill([
+            'paid_at' => '2026-10-15 12:00:00',
+        ])->saveQuietly();
+        $this->fakeChat();
+
+        $this->actingAs($admin)->postJson('/api/assistant/chat', [
+            'message' => 'Compare the selected revenue windows.',
+            'context' => [
+                'page' => 'reports',
+                'report' => 'revenue',
+                'from' => '2026-11-01',
+                'to' => '2026-11-30',
+                'comparison' => [
+                    'from' => '2026-10-01',
+                    'to' => '2026-10-31',
+                ],
+            ],
+            'history' => [],
+        ])->assertOk();
+
+        Http::assertSent(function (HttpRequest $request): bool {
+            $system = $request->data()['messages'][0]['content'] ?? '';
+
+            return str_contains($system, '"selected_comparison"')
+                && str_contains($system, '"start": "2026-10-01"')
+                && str_contains($system, '"end": "2026-10-31"')
+                && str_contains($system, '"revenue": 5000');
+        });
+    }
+
     public function test_admin_graph_insights_use_local_ollama_when_groq_is_configured(): void
     {
         config()->set('assistant.enabled', true);

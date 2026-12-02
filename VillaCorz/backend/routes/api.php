@@ -153,6 +153,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/dashboard/graph-insight', DashboardGraphInsightController::class)
         ->middleware('throttle:30,1');
     Route::get('/admin/offers', AdminOfferController::class);
+    Route::get('/reports/revenue-comparison', [AdminReportController::class, 'revenueComparison']);
     Route::get('/reports/export', [AdminReportController::class, 'export']);
     Route::get('/reports', [AdminReportController::class, 'index']);
     Route::get('/reports/schedules', [AdminReportController::class, 'schedules']);

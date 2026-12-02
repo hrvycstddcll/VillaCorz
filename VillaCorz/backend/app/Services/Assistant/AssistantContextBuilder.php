@@ -82,6 +82,28 @@ class AssistantContextBuilder
         $startDate = $windowStartDate ?? $start->toDateString();
         $endDate = $windowEndDate ?? $end->toDateString();
 
+        $selectedComparison = null;
+        $comparison = $context['comparison'] ?? null;
+        if (is_array($comparison) && ! empty($comparison['from']) && ! empty($comparison['to'])) {
+            $comparisonStart = Carbon::parse((string) $comparison['from'])->startOfDay();
+            $comparisonEnd = Carbon::parse((string) $comparison['to'])->endOfDay();
+            $comparisonPayments = Payment::query()
+                ->where('status', 'paid')
+                ->whereBetween('paid_at', [$comparisonStart, $comparisonEnd]);
+
+            $selectedComparison = [
+                'start' => $comparisonStart->toDateString(),
+                'end' => $comparisonEnd->toDateString(),
+                'days' => (int) $comparisonStart->copy()->startOfDay()->diffInDays(
+                    $comparisonEnd->copy()->startOfDay(),
+                ) + 1,
+                'metrics' => [
+                    'revenue' => (float) (clone $comparisonPayments)->sum('amount'),
+                    'paid_count' => $comparisonPayments->count(),
+                ],
+            ];
+        }
+
         $revenue = (float) Payment::query()
             ->where('status', 'paid')
             ->whereBetween('paid_at', [$start, $end])
@@ -247,6 +269,7 @@ class AssistantContextBuilder
                 'capped' => $startDate !== ($context['from'] ?? $startDate),
             ],
             'page' => $page,
+            'selected_comparison' => $selectedComparison,
             'metrics' => [
                 'revenue' => $revenue,
                 'paid_count' => $paidCount,

@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import Reports from '../assets/components/pages/Reports'
 import { getActivityLogSummary } from '../services/activityLogService'
-import { getAdminReport, getReportSchedules } from '../services/dashboardService'
+import {
+    getAdminReport,
+    getReportSchedules,
+    getRevenueComparison,
+} from '../services/dashboardService'
 
 vi.mock('../services/activityLogService', () => ({
     exportActivityLogs: vi.fn(),
@@ -18,6 +22,7 @@ vi.mock('../services/dashboardService', () => ({
     exportAdminReport: vi.fn(),
     getAdminReport: vi.fn(),
     getReportSchedules: vi.fn(),
+    getRevenueComparison: vi.fn(),
     markCancellationRefunded: vi.fn(),
     markContactMessageRead: vi.fn(),
     rejectCancellationRequest: vi.fn(),
@@ -40,6 +45,27 @@ beforeEach(() => {
     } as never)
     vi.mocked(getReportSchedules).mockResolvedValue({
         data: { data: [] },
+    } as never)
+    vi.mocked(getRevenueComparison).mockResolvedValue({
+        data: {
+            success: true,
+            data: {
+                current: {
+                    from: '2026-10-01',
+                    to: '2026-10-01',
+                    revenue: 0,
+                    paid_count: 0,
+                    series: [],
+                },
+                previous: {
+                    from: '2026-09-01',
+                    to: '2026-09-01',
+                    revenue: 0,
+                    paid_count: 0,
+                    series: [],
+                },
+            },
+        },
     } as never)
     vi.mocked(getAdminReport).mockResolvedValue({
         data: {

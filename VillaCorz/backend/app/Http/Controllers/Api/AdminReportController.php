@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
@@ -194,6 +195,87 @@ class AdminReportController extends Controller
             ],
             'summary' => $this->summaryFor($report, $validated),
         ]);
+    }
+
+    public function revenueComparison(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_from' => ['required', 'date_format:Y-m-d'],
+            'current_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:current_from'],
+            'previous_from' => ['required', 'date_format:Y-m-d'],
+            'previous_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:previous_from'],
+        ]);
+
+        $currentDays = Carbon::parse($validated['current_from'])
+            ->diffInDays(Carbon::parse($validated['current_to'])) + 1;
+        $previousDays = Carbon::parse($validated['previous_from'])
+            ->diffInDays(Carbon::parse($validated['previous_to'])) + 1;
+
+        if ($currentDays > 366 || $previousDays > 366 || $currentDays !== $previousDays) {
+            throw ValidationException::withMessages([
+                'current_to' => [
+                    'Comparison periods must have the same length and cannot exceed 366 days.',
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'current' => $this->revenuePeriod(
+                    $validated['current_from'],
+                    $validated['current_to'],
+                ),
+                'previous' => $this->revenuePeriod(
+                    $validated['previous_from'],
+                    $validated['previous_to'],
+                ),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array{
+     *     from: string,
+     *     to: string,
+     *     revenue: float,
+     *     paid_count: int,
+     *     series: array<int, array{date: string, revenue: float, paid_count: int}>
+     * }
+     */
+    private function revenuePeriod(string $from, string $to): array
+    {
+        $aggregates = Payment::query()
+            ->selectRaw('DATE(paid_at) as day, COUNT(*) as paid_count, COALESCE(SUM(amount), 0) as revenue')
+            ->where('status', 'paid')
+            ->whereDate('paid_at', '>=', $from)
+            ->whereDate('paid_at', '<=', $to)
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
+
+        $series = [];
+        $cursor = Carbon::parse($from)->startOfDay();
+        $end = Carbon::parse($to)->startOfDay();
+
+        while ($cursor->lte($end)) {
+            $day = $cursor->toDateString();
+            $aggregate = $aggregates->get($day);
+            $series[] = [
+                'date' => $day,
+                'revenue' => (float) ($aggregate?->revenue ?? 0),
+                'paid_count' => (int) ($aggregate?->paid_count ?? 0),
+            ];
+            $cursor->addDay();
+        }
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'revenue' => round(array_sum(array_column($series, 'revenue')), 2),
+            'paid_count' => array_sum(array_column($series, 'paid_count')),
+            'series' => $series,
+        ];
     }
 
     /**

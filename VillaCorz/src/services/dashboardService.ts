@@ -9,6 +9,7 @@ import type {
     DashboardGraphInsightResponse,
     DashboardForecastResult,
     DashboardSummary,
+    RevenueComparisonResponse,
 } from './types'
 
 export type DashboardForecastOptions = {
@@ -75,6 +76,20 @@ export const getAdminReport = (params: {
     page?: number
     per_page?: number
 }) => api.get<AdminReportResponse>('/reports', { params })
+
+export const getRevenueComparison = (
+    params: {
+        current_from: string
+        current_to: string
+        previous_from: string
+        previous_to: string
+    },
+    signal?: AbortSignal,
+) =>
+    api.get<ApiEnvelope<RevenueComparisonResponse>>(
+        '/reports/revenue-comparison',
+        { params, signal },
+    )
 
 export const exportAdminReport = (params: {
     report: AdminReportKind

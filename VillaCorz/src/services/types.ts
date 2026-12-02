@@ -568,6 +568,23 @@ export type AdminReportResponse = {
     }
 }
 
+export type RevenueComparisonPeriod = {
+    from: string
+    to: string
+    revenue: number
+    paid_count: number
+    series: Array<{
+        date: string
+        revenue: number
+        paid_count: number
+    }>
+}
+
+export type RevenueComparisonResponse = {
+    current: RevenueComparisonPeriod
+    previous: RevenueComparisonPeriod
+}
+
 export type AdminReportSchedule = {
     id: number
     email: string
@@ -584,6 +601,10 @@ export type AssistantChatContext = {
     from?: string
     to?: string
     range?: DashboardRange
+    comparison?: {
+        from: string
+        to: string
+    }
 }
 
 export type AssistantChatMessage = {

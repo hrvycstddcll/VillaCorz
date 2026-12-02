@@ -37,6 +37,7 @@ import AdminSearchInput from '../admin/AdminSearchInput'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
+import RevenueComparison from '../admin/RevenueComparison'
 
 const pageSize = 20
 const reportOptions: Array<{ value: AdminReportKind | 'activity'; label: string }> = [
@@ -962,6 +963,8 @@ const Reports = () => {
                             : []),
                     ]}
                 />
+
+                {report === 'revenue' && <RevenueComparison />}
 
                 {(error || activityError) && (
                     <p role="alert" className="text-sm text-rose-700">

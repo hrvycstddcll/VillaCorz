@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\BookingRoom;
 use App\Models\ContactSubmission;
 use App\Models\PageView;
+use App\Models\Payment;
 use App\Models\ScheduledReportExport;
 use App\Models\User;
 use Carbon\Carbon;
@@ -76,6 +77,26 @@ class AdminReportsTest extends TestCase
         return $booking;
     }
 
+    private function makePayment(string $reference, string $paidAt, float $amount, string $status = 'paid'): Payment
+    {
+        $booking = $this->makeBooking($reference, $paidAt);
+
+        return Payment::create([
+            'booking_id' => $booking->id,
+            'reference' => 'PAY-'.$reference,
+            'provider' => 'demo',
+            'method' => 'GCash',
+            'amount' => $amount,
+            'currency' => 'PHP',
+            'status' => $status,
+            'idempotency_key' => 'report-'.$reference,
+            'qr_token_hash' => hash('sha256', $reference),
+            'qr_url' => 'http://localhost/pay/'.$reference,
+            'qr_expires_at' => now()->addHour(),
+            'paid_at' => $paidAt,
+        ]);
+    }
+
     public function test_report_rows_and_contact_read_action_are_admin_only(): void
     {
         $admin = $this->makeUser('admin');
@@ -105,6 +126,57 @@ class AdminReportsTest extends TestCase
             ->getJson('/api/reports?report=contacts&status=unread')
             ->assertOk()
             ->assertJsonPath('meta.total', 0);
+    }
+
+    public function test_revenue_comparison_returns_complete_daily_paid_totals_and_is_admin_only(): void
+    {
+        $admin = $this->makeUser('admin');
+        $this->makePayment('VC-CURRENT-ONE', '2026-10-01 10:00:00', 25);
+        $this->makePayment('VC-CURRENT-TWO', '2026-10-02 10:00:00', 75);
+        $this->makePayment('VC-PREVIOUS-ONE', '2026-09-29 10:00:00', 15);
+        $this->makePayment('VC-PENDING', '2026-10-01 11:00:00', 900, 'pending');
+
+        $params = http_build_query([
+            'current_from' => '2026-10-01',
+            'current_to' => '2026-10-02',
+            'previous_from' => '2026-09-29',
+            'previous_to' => '2026-09-30',
+        ]);
+
+        $this->getJson("/api/reports/revenue-comparison?{$params}")
+            ->assertUnauthorized();
+
+        $response = $this->actingAs($admin)
+            ->getJson("/api/reports/revenue-comparison?{$params}")
+            ->assertOk()
+            ->assertJsonPath('data.current.revenue', 100)
+            ->assertJsonPath('data.current.paid_count', 2)
+            ->assertJsonPath('data.current.series.0.date', '2026-10-01')
+            ->assertJsonPath('data.current.series.0.revenue', 25)
+            ->assertJsonPath('data.current.series.1.revenue', 75)
+            ->assertJsonPath('data.previous.revenue', 15)
+            ->assertJsonPath('data.previous.paid_count', 1)
+            ->assertJsonPath('data.previous.series.1.revenue', 0);
+
+        $this->assertCount(2, $response->json('data.current.series'));
+        $this->assertDatabaseHas('payments', [
+            'reference' => 'PAY-VC-PENDING',
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_revenue_comparison_requires_matching_windows_of_at_most_366_days(): void
+    {
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/revenue-comparison?current_from=2026-10-01&current_to=2026-10-03&previous_from=2026-09-30&previous_to=2026-10-01')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_to']);
+
+        $this->getJson('/api/reports/revenue-comparison?current_from=2025-01-01&current_to=2026-01-02&previous_from=2024-01-01&previous_to=2025-01-02')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_to']);
     }
 
     public function test_admin_can_schedule_and_cancel_a_report_export(): void
