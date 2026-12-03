@@ -21,3 +21,17 @@ export const confirmPayment = (reference: string) =>
     api.post<ApiEnvelope<PaymentConfirmationResult>>(
         `/payments/${encodeURIComponent(reference)}/confirm`,
     )
+
+export const getPaymentRefunds = (reference: string) =>
+    api.get<ApiEnvelope<{ payment: PaymentStatus; refunds: Array<Record<string, unknown>> }>>(
+        `/payments/${encodeURIComponent(reference)}/refunds`,
+    )
+
+export const refundPayment = (
+    reference: string,
+    payload: { amount: number; method?: string; reason?: string; notes?: string },
+) =>
+    api.post<ApiEnvelope<{ refund: Record<string, unknown>; payment: PaymentStatus }>>(
+        `/payments/${encodeURIComponent(reference)}/refunds`,
+        payload,
+    )

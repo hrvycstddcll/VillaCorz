@@ -47,6 +47,20 @@ it('opens the editor when an activity card is clicked', async () => {
     expect(screen.getByLabelText(/Price per head/)).toBeInTheDocument()
 })
 
+it('places a plain back action in the search and actions box', async () => {
+    render(
+        <MemoryRouter>
+            <ManageActivities />
+        </MemoryRouter>,
+    )
+
+    const back = await screen.findByRole('button', { name: 'Back' })
+    const search = await screen.findByLabelText('Search activities')
+    expect(back).toHaveClass('bg-white')
+    expect(back.querySelector('svg')).toBeNull()
+    expect(back.closest('.rounded-2xl')?.contains(search)).toBe(true)
+})
+
 it('keeps status and delete actions in the three-dot menu', async () => {
     vi.mocked(updateActivityStatus).mockResolvedValue({
         data: { data: { ...activity, is_active: false } },

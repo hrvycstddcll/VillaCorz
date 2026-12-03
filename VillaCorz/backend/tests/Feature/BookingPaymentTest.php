@@ -1049,12 +1049,13 @@ class BookingPaymentTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_a_customer_can_cancel_their_confirmed_booking(): void
+    public function test_a_paid_confirmed_booking_requires_admin_refund_instead_of_direct_cancel(): void
     {
         Mail::fake();
 
         $owner = User::factory()->create();
         $stranger = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
         $service = $this->makeRoomService();
         $checkIn = now()->addDays(20)->startOfDay();
 
@@ -1078,59 +1079,44 @@ class BookingPaymentTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson("/api/bookings/{$booking->reference}/cancel")
-            ->assertOk()
-            ->assertJsonPath('data.status', 'cancelled');
+            ->assertStatus(422);
+
+        $this->actingAs($admin)
+            ->postJson("/api/payments/{$booking->payment->reference}/refunds", [
+                'amount' => (float) $booking->payment->amount,
+                'reason' => 'Customer requested cancellation',
+            ])
+            ->assertOk();
 
         $booking->refresh();
         $this->assertSame('cancelled', $booking->status);
-        $this->assertSame('cancelled', $booking->payment->fresh()->status);
+        $this->assertSame('refunded', $booking->payment->fresh()->status);
 
-        // Cancelling again is rejected.
         $this->actingAs($owner)
             ->postJson("/api/bookings/{$booking->reference}/cancel")
             ->assertStatus(422);
 
-        // The slot is released, so another guest can book the same dates.
         $this->actingAs($stranger)
             ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'cancel-b'])
             ->assertCreated();
 
-        // Cancel window: 6 days before check-in is rejected, exactly 7 is allowed.
-        $lateCheckIn = now()->addDays(6)->startOfDay();
-        $latePayload = $this->bookingPayload($service, [
-            'check_in' => StayTime::parseLocal($lateCheckIn->toDateString(), '10:00')->toIso8601String(),
+        $pendingCheckIn = now()->addDays(14)->startOfDay();
+        $pendingPayload = $this->bookingPayload($service, [
+            'check_in' => StayTime::parseLocal($pendingCheckIn->toDateString(), '10:00')->toIso8601String(),
             'paid_days' => 2,
         ]);
         $this->actingAs($owner)
-            ->postJson('/api/bookings', $latePayload, ['Idempotency-Key' => 'late-a'])
+            ->postJson('/api/bookings', $pendingPayload, ['Idempotency-Key' => 'edge-a'])
             ->assertCreated();
-        $lateBooking = Booking::query()->where('idempotency_key', 'late-a')->firstOrFail();
-        $this->confirmOnPhone($lateBooking->payment);
+        $pendingBooking = Booking::query()->where('idempotency_key', 'edge-a')->firstOrFail();
         $this->actingAs($owner)
-            ->postJson("/api/bookings/{$lateBooking->reference}/cancel")
-            ->assertStatus(422);
-
-        $edgeCheckIn = now()->addDays(14)->startOfDay();
-        $edgePayload = $this->bookingPayload($service, [
-            'check_in' => StayTime::parseLocal($edgeCheckIn->toDateString(), '10:00')->toIso8601String(),
-            'paid_days' => 2,
-        ]);
-        $this->actingAs($owner)
-            ->postJson('/api/bookings', $edgePayload, ['Idempotency-Key' => 'edge-a'])
-            ->assertCreated();
-        $edgeBooking = Booking::query()->where('idempotency_key', 'edge-a')->firstOrFail();
-        $this->confirmOnPhone($edgeBooking->payment);
-        $this->actingAs($owner)
-            ->postJson("/api/bookings/{$edgeBooking->reference}/cancel")
+            ->postJson("/api/bookings/{$pendingBooking->reference}/cancel")
             ->assertOk();
 
-        // The "Booked" view only returns confirmed, upcoming bookings, and
-        // excludes cancelled ones.
         $this->actingAs($owner)
             ->getJson('/api/bookings?status=booked')
             ->assertOk()
-            ->assertJsonFragment(['reference' => $lateBooking->reference])
-            ->assertJsonMissing(['reference' => $edgeBooking->reference]);
+            ->assertJsonMissing(['reference' => $pendingBooking->reference]);
     }
 
     public function test_a_completed_booking_cannot_request_a_refund(): void

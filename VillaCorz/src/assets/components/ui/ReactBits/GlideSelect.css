@@ -99,6 +99,10 @@
   text-overflow: ellipsis;
 }
 
+.glide-select--fill .glide-select__label {
+  max-width: none;
+}
+
 .glide-select__label[data-empty] {
   opacity: 0.6;
 }

@@ -21,6 +21,12 @@ import OfferImageManager, {
     type ManagedOfferImage,
 } from './OfferImageManager'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
+import {
+    adminModalBodyClassName,
+    adminModalHeaderClassName,
+    adminModalOverlayClassName,
+    adminModalPanelClassName,
+} from '../ui/ModalComponents/adminModalStyles'
 
 type OfferFormModalProps = {
     service: Service | null
@@ -647,8 +653,7 @@ const OfferFormModal = ({
 
     return (
         <div
-            className="fixed inset-x-0 bottom-0 z-[100] flex items-start justify-center overflow-hidden overscroll-contain bg-slate-950/45 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[4px] sm:px-4 sm:pb-4 sm:pt-4"
-            style={{ top: 'var(--navbar-height, 4rem)' }}
+            className={`${adminModalOverlayClassName} z-[100]`}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !submitting) {
                     onClose()
@@ -659,9 +664,9 @@ const OfferFormModal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="offer-form-title"
-                className="max-h-full min-h-0 w-full min-w-0 max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.18)]"
+                className={`${adminModalPanelClassName} max-w-2xl`}
             >
-                <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] bg-white/95 px-5 py-5 backdrop-blur sm:px-6">
+                <header className={adminModalHeaderClassName}>
                     <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0066FF]">
                             {isEditing ? 'Catalogue / Edit' : 'Catalogue / New'}
@@ -689,8 +694,12 @@ const OfferFormModal = ({
                     </button>
                 </header>
 
-                <form onSubmit={handleSubmit} noValidate>
-                    <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
+                <form
+                    onSubmit={handleSubmit}
+                    noValidate
+                    className="flex min-h-0 flex-1 flex-col"
+                >
+                    <div className={`${adminModalBodyClassName} space-y-6`}>
                         {generalError && (
                             <p
                                 role="alert"

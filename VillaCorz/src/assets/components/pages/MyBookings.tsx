@@ -285,6 +285,11 @@ const BookingCard = ({
                                 </span>
                             </span>
                         )}
+                        {Number(booking.payment?.refunded_amount ?? 0) > 0 && (
+                            <span className="font-semibold text-rose-700">
+                                Refunded: {money(Number(booking.payment?.refunded_amount ?? 0))}
+                            </span>
+                        )}
                         {booking.confirmation_email_sent_at && (
                             <span className="text-emerald-600">
                                 Confirmation email sent

@@ -470,6 +470,16 @@ class AdminReportController extends Controller
                 'detail' => $record->method,
                 'status' => $record->status,
                 'amount' => (float) $record->amount,
+                'meta' => [
+                    'payment_reference' => $record->reference,
+                    'booking_reference' => $record->booking?->reference,
+                    'booking_status' => $record->booking?->status,
+                    'gross_amount' => (float) $record->amount,
+                    'refunded_amount' => (float) ($record->refunded_amount ?? 0),
+                    'net_amount' => round((float) $record->amount - (float) ($record->refunded_amount ?? 0), 2),
+                    'refundable_amount' => max(0, round((float) $record->amount - (float) ($record->refunded_amount ?? 0), 2)),
+                    'last_refunded_at' => $record->last_refunded_at?->toIso8601String(),
+                ],
             ],
             default => [
                 'id' => $record->id,
@@ -491,11 +501,15 @@ class AdminReportController extends Controller
     {
         $query = $this->queryFor($report, $filters);
         $total = (clone $query)->count();
-        $amount = in_array($report, ['revenue', 'payments'], true)
-            ? (float) (clone $query)->sum('amount')
-            : ($report === 'bookings'
-                ? (float) (clone $query)->sum('total')
-                : 0.0);
+        if (in_array($report, ['revenue', 'payments'], true)) {
+            $gross = (float) (clone $query)->sum('amount');
+            $refunded = (float) (clone $query)->sum('refunded_amount');
+            $amount = round($gross - $refunded, 2);
+
+            return ['total' => $total, 'amount' => $amount, 'gross_amount' => $gross, 'refunded_amount' => $refunded];
+        }
+
+        $amount = $report === 'bookings' ? (float) (clone $query)->sum('total') : 0.0;
 
         return ['total' => $total, 'amount' => $amount];
     }

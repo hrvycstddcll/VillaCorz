@@ -15,6 +15,7 @@ class Payment extends Model
         'provider',
         'method',
         'amount',
+        'refunded_amount',
         'currency',
         'status',
         'idempotency_key',
@@ -22,6 +23,7 @@ class Payment extends Model
         'qr_url',
         'qr_expires_at',
         'paid_at',
+        'last_refunded_at',
         'metadata',
     ];
 
@@ -31,8 +33,10 @@ class Payment extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'refunded_amount' => 'decimal:2',
         'qr_expires_at' => 'datetime',
         'paid_at' => 'datetime',
+        'last_refunded_at' => 'datetime',
         'metadata' => 'array',
     ];
 
@@ -46,6 +50,11 @@ class Payment extends Model
         return $this->hasMany(PaymentEvent::class);
     }
 
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class)->latest();
+    }
+
     public function isPending(): bool
     {
         return $this->status === 'pending';
@@ -54,6 +63,27 @@ class Payment extends Model
     public function isPaid(): bool
     {
         return $this->status === 'paid';
+    }
+
+    public function isRefundable(): bool
+    {
+        return in_array($this->status, ['paid', 'refund_pending'], true)
+            && $this->refundableAmount() > 0;
+    }
+
+    public function refundedAmount(): float
+    {
+        return (float) ($this->refunded_amount ?? 0);
+    }
+
+    public function refundableAmount(): float
+    {
+        return max(0.0, round((float) $this->amount - $this->refundedAmount(), 2));
+    }
+
+    public function isFullyRefunded(): bool
+    {
+        return $this->refundedAmount() >= (float) $this->amount && (float) $this->amount > 0;
     }
 
     public function isExpired(): bool

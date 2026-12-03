@@ -479,7 +479,14 @@ public function cancel(Request $request, string $reference): JsonResponse
         if ($booking->isCompleted()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Completed stays cannot be cancelled or refunded.',
+                'message' => 'Completed stays cannot be cancelled directly. Please contact an administrator for refund assistance.',
+            ], 422);
+        }
+
+        if ($booking->payment && in_array($booking->payment->status, ['paid', 'refund_pending', 'refunded'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Paid bookings cannot be cancelled directly. An administrator must process a refund.',
             ], 422);
         }
 
@@ -503,7 +510,7 @@ public function cancel(Request $request, string $reference): JsonResponse
             'status' => 'cancelled',
         ])->save();
 
-        if ($booking->payment && $booking->payment->status !== 'cancelled') {
+        if ($booking->payment && in_array($booking->payment->status, ['pending', 'expired'], true)) {
             $booking->payment->forceFill(['status' => 'cancelled'])->save();
         }
 
@@ -811,11 +818,14 @@ public function cancel(Request $request, string $reference): JsonResponse
                 'provider' => $payment->provider,
                 'method' => $payment->method,
                 'amount' => (string) $payment->amount,
+                'refunded_amount' => (string) ($payment->refunded_amount ?? 0),
+                'refundable_amount' => (string) $payment->refundableAmount(),
                 'currency' => $payment->currency,
                 'status' => $payment->status,
                 'qr_url' => $payment->publicQrUrl(),
                 'qr_expires_at' => $payment->qr_expires_at?->toIso8601String(),
                 'paid_at' => $payment->paid_at?->toIso8601String(),
+                'last_refunded_at' => $payment->last_refunded_at?->toIso8601String(),
                 'is_expired' => $payment->isExpired(),
             ] : null,
             'created_at' => $booking->created_at?->toIso8601String(),

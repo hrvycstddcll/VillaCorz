@@ -171,3 +171,17 @@ it('filters performance by status with a RubberSegment', async () => {
 
     await waitFor(() => expect(promotion).toHaveAttribute('aria-checked', 'true'))
 })
+
+it('renders a readable, full-width sort control', async () => {
+    await renderOffers()
+
+    const trigger = screen.getByRole('combobox', { name: 'Sort by' })
+    const root = trigger.closest('.glide-select')
+
+    expect(root).toHaveClass('glide-select--fill')
+    expect(root).toHaveAttribute('data-size', 'lg')
+    expect(root).toHaveStyle({
+        '--gs-chip': '44px',
+        '--gs-font': '14px',
+    })
+})

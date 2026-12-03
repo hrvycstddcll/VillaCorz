@@ -3,295 +3,118 @@
 namespace Database\Seeders;
 
 use App\Models\Booking;
+use App\Models\BookingAddOn;
 use App\Models\BookingRoom;
 use App\Models\Payment;
+use App\Models\PaymentEvent;
 use App\Models\Service;
 use App\Models\User;
+use App\Models\Activity;
 use App\Support\StayPolicy;
-use App\Support\StayTime;
 use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
+use Database\Seeders\Concerns\SeedsRealisticDemoData;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class DemoDemandSeeder extends Seeder
 {
     use AllocatesNonOverlappingStays;
+    use SeedsRealisticDemoData;
 
-    private const HISTORY_START = '2025-01-01';
-
-    /**
-     * Seed historical booking demand with a smooth weekday/weekend/holiday
-     * curve and roughly Php 100k paid revenue per rolling 30 days.
-     * Safe to run more than once.
-     */
     public function run(): void
     {
-        $customers = User::where('email', 'like', '%@demo.villacorz.test')
-            ->orderBy('id')
-            ->get();
+        $customers = User::whereIn('email', collect($this->realisticCustomers())->pluck(2))->orderBy('id')->get();
+        $services = Service::where('status', 'active')->where('kind', 'room')->orderBy('id')->get();
+        $activities = Activity::where('is_active', true)->orderBy('id')->get();
+        if ($customers->isEmpty() || $services->isEmpty()) return;
 
-        $services = Service::where('status', 'active')->orderBy('id')->get();
-        if ($customers->isEmpty() || $services->isEmpty()) {
-            throw new RuntimeException(
-                'Demo demand seeding requires at least one demo customer and active service.',
-            );
-        }
+        $start = now()->subMonths(10)->startOfMonth();
+        $end = now()->subDay()->startOfDay();
 
-        $historyStart = Carbon::parse(
-            (string) env('DEMO_DEMAND_HISTORY_START', self::HISTORY_START),
-            StayTime::TIMEZONE,
-        )->startOfDay();
-        $historyEnd = Carbon::parse(
-            (string) env('DEMO_DEMAND_HISTORY_END', now()->startOfDay()->subDay()->toDateString()),
-            StayTime::TIMEZONE,
-        )->startOfDay();
-
-        if ($historyEnd->lt($historyStart)) {
-            throw new RuntimeException('Demo demand seeding requires at least one complete history day.');
-        }
-
-        DB::transaction(function () use ($customers, $services, $historyStart, $historyEnd): void {
+        DB::transaction(function () use ($customers, $services, $activities, $start, $end) {
             $this->resetDemandBookings();
-            $rooms = $services->where('kind', 'room')->values();
-            $pool = $rooms->isNotEmpty() ? $rooms : $services->values();
-            $holidays = $this->philippineHolidays();
             $occupied = $this->occupiedStayWindows();
-
-            $dates = [$historyStart->copy(), $historyEnd->copy()];
-            for ($date = $historyStart->copy()->addDay(); $date->lt($historyEnd); $date->addDay()) {
-                $dates[] = $date->copy();
-            }
-
-            foreach ($dates as $date) {
-                $dateKey = $date->toDateString();
-                $isBoundaryDate = $date->equalTo($historyStart) || $date->equalTo($historyEnd);
-                $weekday = (int) $date->dayOfWeek;
-                $isPeakMonth = in_array((int) $date->month, [4, 5, 11, 12], true);
-                $isLowMonth = in_array((int) $date->month, [1, 2, 6, 9], true);
-
-                $weekdayBase = [0 => 0, 1 => 0, 2 => 0, 3 => 0, 4 => 1, 5 => 1, 6 => 1];
-                $count = $weekdayBase[$weekday] ?? 0;
-                if (isset($holidays[$dateKey])) {
-                    $count += 1;
-                }
-                if ($isPeakMonth) {
-                    $count += 1;
-                }
-                if ($isLowMonth) {
-                    $count = 0;
-                }
-                if (crc32('spike-'.$dateKey) % 12 === 0) {
-                    $count += 1;
-                }
-                if (crc32('dip-'.$dateKey) % 5 === 0) {
-                    $count = 0;
-                }
-                $count = $isBoundaryDate ? max(1, $count) : max(0, $count);
-
-                $candidates = [];
-                for ($index = 0; $index < $count; $index++) {
-                    $reference = 'VC-DEMAND-'.$dateKey.'-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
-
-                    $service = $pool[crc32($reference) % $pool->count()];
-                    $paidDays = $isBoundaryDate && $index === 0
-                        ? 1
-                        : 1 + (crc32('paid-days-'.$reference) % 3);
-                    $leadDays = 3 + (crc32('lead-'.$reference) % 46);
-                    $checkIn = StayTime::parseLocal(
-                        $dateKey,
-                        StayPolicy::defaultCheckInTime(),
-                    );
-                    $createdAt = $date->copy()->subDays($leadDays)
-                        ->setTime(8 + (crc32('hour-'.$reference) % 13), crc32('minute-'.$reference) % 60);
-                    if ($createdAt->lt($historyStart)) {
-                        $createdAt = $date->copy()
-                            ->setTime(8 + (crc32('hour-'.$reference) % 13), crc32('minute-'.$reference) % 60);
-                    }
-                    $now = now(StayTime::TIMEZONE);
-                    if ($createdAt->gt($now)) {
-                        $createdAt = $now->copy()->subMinutes(10);
-                    }
-                    $paidAt = $createdAt->copy()->addMinutes(10);
-                    if ($paidAt->gt($now)) {
-                        $paidAt = $now->copy();
-                    }
-                    $customer = $customers[crc32('customer-'.$reference) % $customers->count()];
-                    $total = $this->bookingTotal($service, $checkIn, $paidDays);
-
-                    $candidates[] = [
-                        'index' => $index,
-                        'reference' => $reference,
-                        'service' => $service,
-                        'customer' => $customer,
-                        'paid_days' => $paidDays,
-                        'preferred_check_in' => $checkIn,
-                        'created_at' => $createdAt,
-                        'paid_at' => $paidAt,
-                        'total' => $total,
-                        'boundary' => $isBoundaryDate,
-                    ];
-                }
-
-                $dailyTarget = 3333;
-                $bestMask = 0;
-                $bestTotal = -1.0;
-                $cheapestMask = 0;
-                $cheapestTotal = INF;
-
-                foreach ($candidates as $candidateIndex => $candidate) {
-                    if ($candidate['total'] < $cheapestTotal) {
-                        $cheapestTotal = $candidate['total'];
-                        $cheapestMask = 1 << $candidateIndex;
-                    }
-
-                    if (
-                        ($candidate['boundary'] || $candidate['total'] <= $dailyTarget)
-                        && $candidate['total'] > $bestTotal
-                    ) {
-                        $bestTotal = $candidate['total'];
-                        $bestMask = 1 << $candidateIndex;
-                    }
-                }
-                if ($bestMask === 0) {
-                    $bestMask = $cheapestMask;
-                }
-
-                foreach ($candidates as $candidateIndex => $candidate) {
-                    if (($bestMask & (1 << $candidateIndex)) === 0) {
-                        continue;
-                    }
-
-                    $reference = $candidate['reference'];
-                    $service = $candidate['service'];
-                    $customer = $candidate['customer'];
-                    $paidDays = $candidate['paid_days'];
-                    $checkIn = $this->allocateStayWindow(
-                        (int) $service->id,
-                        $candidate['preferred_check_in'],
-                        $paidDays,
-                        $occupied,
-                        (string) $service->kind,
-                    );
+            $cursor = $start->copy();
+            $i = 0;
+            while ($cursor->lte($end)) {
+                $count = $this->bookingsForDate($cursor);
+                for ($n = 0; $n < $count; $n++) {
+                    $service = $services[($i + $n) % $services->count()];
+                    $customer = $customers[($i + $n * 3) % $customers->count()];
+                    $paidDays = 1 + (($i + $n) % 3 === 0 ? 1 : 0);
+                    $checkIn = $this->allocateStayWindow($service->id, $this->stayCheckIn($cursor->toDateString(), ['14:00', '15:00', '13:00'][$n % 3]), $paidDays, $occupied, $service->kind);
                     $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
-                    $createdAt = $candidate['created_at'];
-                    $paidAt = $candidate['paid_at'];
-                    $total = $this->bookingTotal($service, $checkIn, $paidDays);
-                    $index = $candidate['index'];
+                    $reference = $this->demoRef('VC-STAY', 'demand-'.$cursor->toDateString().'-'.$n);
+                    if (Booking::where('reference', $reference)->exists()) { $i++; continue; }
+                    $quote = $this->quoteStay($service, $checkIn, $paidDays, 2);
+                    $addonTotal = 0.0; $addon = null; $qty = 2;
+                    if ($activities->isNotEmpty() && ($i + $n) % 4 === 0) {
+                        $addon = $activities[($i + $n) % $activities->count()];
+                        $qty = 2;
+                        $addonTotal = round((float) $addon->price * $qty, 2);
+                    }
+                    $total = round($quote['line_total'] + $addonTotal, 2);
+                    $createdAt = $checkIn->copy()->subDays(7 + (($i + $n) % 20))->setTime(9 + (($i + $n) % 8), ($i * 9) % 60);
+                    if ($createdAt->gt(now()->subHour())) $createdAt = now()->subHours(2);
+                    $paidAt = $createdAt->copy()->addMinutes(15);
+                    $method = ['GCash', 'Maya', 'GCash', 'PayPal'][($i + $n) % 4];
 
                     $booking = Booking::create([
-                        'user_id' => $customer->id,
-                        'reference' => $reference,
-                        'contact_name' => trim($customer->firstname.' '.$customer->lastname),
-                        'contact_email' => $customer->email,
-                        'contact_phone' => null,
-                        'check_in' => $checkIn,
-                        'check_out' => $checkOut,
-                        'paid_days' => $paidDays,
-                        'nights' => $paidDays,
-                        'adults' => 2,
-                        'kids' => 0,
-                        'subtotal' => $total,
-                        'total' => $total,
-                        'currency' => 'PHP',
-                        'status' => 'confirmed',
-                        'payment_method' => 'GCash',
-                        'confirmed_at' => $createdAt->copy()->addMinutes(5),
-                        'completed_at' => $checkOut->isPast() ? $checkOut : null,
-                        'confirmation_email_sent_at' => $createdAt->copy()->addMinutes(15),
-                        'idempotency_key' => 'seed-demand-booking-'.$dateKey.'-'.$index,
-                        'request_hash' => hash('sha256', $reference),
+                        'user_id' => $customer->id, 'reference' => $reference,
+                        'contact_name' => trim($customer->firstname.' '.$customer->lastname), 'contact_email' => $customer->email, 'contact_phone' => $customer->phone_number,
+                        'check_in' => $checkIn, 'check_out' => $checkOut, 'paid_days' => $paidDays, 'nights' => $paidDays, 'adults' => 2, 'kids' => ($i + $n) % 5 === 0 ? 1 : 0,
+                        'subtotal' => $total, 'total' => $total, 'currency' => 'PHP', 'status' => 'confirmed', 'payment_method' => $method,
+                        'confirmed_at' => $paidAt->copy()->addMinutes(5), 'completed_at' => $checkOut->isPast() ? $checkOut : null,
+                        'confirmation_email_sent_at' => $paidAt->copy()->addMinutes(10), 'idempotency_key' => 'seed-demand-'.$reference, 'request_hash' => hash('sha256', $reference),
                     ]);
-                    $booking->forceFill([
-                        'created_at' => $createdAt,
-                        'updated_at' => $createdAt,
-                    ])->saveQuietly();
-
+                    $booking->forceFill(['created_at' => $createdAt, 'updated_at' => $paidAt])->saveQuietly();
                     BookingRoom::create([
-                        'booking_id' => $booking->id,
-                        'service_id' => $service->id,
-                        'service_name' => $service->name,
-                        'kind' => $service->kind,
-                        'adults' => 2,
-                        'kids' => 0,
-                        'weekday_price' => $service->price,
-                        'weekend_price' => $service->weekend_price ?? $service->price,
-                        'line_total' => $total,
+                        'booking_id' => $booking->id, 'service_id' => $service->id, 'service_name' => $service->name, 'kind' => $service->kind,
+                        'adults' => 2, 'kids' => ($i + $n) % 5 === 0 ? 1 : 0, 'additional_heads' => $quote['additional_heads'],
+                        'weekday_price' => $service->price, 'weekend_price' => $service->weekend_price ?? $service->price,
+                        'additional_head_weekday_price' => $quote['additional_head_weekday_price'], 'additional_head_weekend_price' => $quote['additional_head_weekend_price'],
+                        'additional_head_total' => $quote['additional_head_total'], 'line_total' => $quote['line_total'],
                     ]);
-
+                    if ($addon) {
+                        BookingAddOn::create(['booking_id' => $booking->id, 'activity_id' => $addon->id, 'name' => $addon->name, 'image_url' => $addon->image_url, 'unit_price' => $addon->price, 'quantity' => $qty, 'line_total' => $addonTotal]);
+                    }
                     $payment = Payment::create([
-                        'booking_id' => $booking->id,
-                        'reference' => 'PAY-DEMAND-'.$dateKey.'-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
-                        'provider' => 'demo',
-                        'method' => 'GCash',
-                        'amount' => $total,
-                        'currency' => 'PHP',
-                        'status' => 'paid',
-                        'idempotency_key' => 'seed-demand-payment-'.$dateKey.'-'.$index,
-                        'qr_token_hash' => hash('sha256', 'seed-demand-token-'.$dateKey.'-'.$index),
-                        'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/seed-'.$dateKey.'-'.$index,
-                        'qr_expires_at' => $createdAt->copy()->addHour(),
-                        'paid_at' => $paidAt,
+                        'booking_id' => $booking->id, 'reference' => 'PAY-'.$reference, 'provider' => 'demo', 'method' => $method, 'amount' => $total, 'refunded_amount' => 0, 'currency' => 'PHP', 'status' => 'paid',
+                        'idempotency_key' => 'seed-demand-pay-'.$reference, 'qr_token_hash' => hash('sha256', 'qr-'.$reference),
+                        'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/'.hash('sha256', 'qr-'.$reference), 'qr_expires_at' => $createdAt->copy()->addHour(), 'paid_at' => $paidAt, 'metadata' => ['seed' => 'realistic', 'source' => 'demand'],
                     ]);
-                    $payment->forceFill([
-                        'created_at' => $createdAt,
-                        'updated_at' => $createdAt,
-                    ])->saveQuietly();
+                    $payment->forceFill(['created_at' => $createdAt, 'updated_at' => $paidAt])->saveQuietly();
+                    foreach ([['booking_created', $createdAt], ['payment_created', $createdAt->copy()->addMinute()], ['qr_issued', $createdAt->copy()->addMinutes(2)], ['payment_paid', $paidAt]] as $e => [$evt, $at]) {
+                        PaymentEvent::create(['booking_id' => $booking->id, 'payment_id' => $payment->id, 'event' => $evt, 'actor' => $evt === 'payment_paid' ? 'system' : 'user', 'idempotency_key' => 'seed-demand-evt-'.$payment->id.'-'.$e, 'metadata' => [], 'ip_address' => '127.0.0.1', 'user_agent' => 'DemoSeeder', 'created_at' => $at]);
+                    }
+                    $i++;
                 }
+                $cursor->addDay();
             }
         });
     }
 
+    private function bookingsForDate(Carbon $date): int
+    {
+        $dow = (int) $date->dayOfWeek; // 0 Sun
+        $base = in_array($dow, [5, 6, 0], true) ? 2 : 1;
+        if (in_array($dow, [1, 2], true)) $base = 0;
+        $month = (int) $date->month;
+        if (in_array($month, [4, 5, 12], true)) $base++;
+        if (in_array($month, [7, 8, 9], true) && $base > 0) $base--;
+        if ($date->isSameWeek(now()) || $date->isSameWeek(now()->addWeek())) $base = min(2, $base);
+        return max(0, min(2, $base));
+    }
+
     private function resetDemandBookings(): void
     {
-        $bookingIds = Booking::query()
-            ->where('reference', 'like', 'VC-DEMAND-%')
-            ->where('reference', 'not like', 'VC-DEMAND-BLOCK-%')
-            ->pluck('id');
-
-        if ($bookingIds->isEmpty()) {
-            return;
-        }
-
-        Payment::query()->whereIn('booking_id', $bookingIds)->delete();
-        BookingRoom::query()->whereIn('booking_id', $bookingIds)->delete();
-        Booking::query()->whereIn('id', $bookingIds)->delete();
-    }
-
-    private function bookingTotal(Service $service, mixed $checkIn, int $paidDays): float
-    {
-        $weekdayPrice = (float) $service->price;
-        $weekendPrice = (float) ($service->weekend_price ?? $service->price);
-        $total = 0.0;
-
-        foreach (StayPolicy::windows($checkIn, $paidDays) as $window) {
-            $total += $window['is_weekend'] ? $weekendPrice : $weekdayPrice;
-        }
-
-        return round($total, 2);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function philippineHolidays(): array
-    {
-        $holidays = [];
-
-        foreach ([2025, 2026, 2027] as $year) {
-            $holidays["{$year}-01-01"] = "New Year's Day";
-            $holidays["{$year}-04-09"] = 'Araw ng Kagitingan';
-            $holidays["{$year}-05-01"] = 'Labor Day';
-            $holidays["{$year}-06-12"] = 'Independence Day';
-            $holidays["{$year}-08-21"] = 'Ninoy Aquino Day';
-            $holidays["{$year}-08-31"] = 'National Heroes Day';
-            $holidays["{$year}-11-30"] = 'Bonifacio Day';
-            $holidays["{$year}-12-25"] = 'Christmas Day';
-            $holidays["{$year}-12-30"] = 'Rizal Day';
-            $holidays["{$year}-12-31"] = "New Year's Eve";
-        }
-
-        return $holidays;
+        $ids = Booking::query()->where('reference', 'like', 'VC-STAY-%')->where('idempotency_key', 'like', 'seed-demand-%')->pluck('id');
+        if ($ids->isEmpty()) return;
+        PaymentEvent::whereIn('booking_id', $ids)->delete();
+        Payment::whereIn('booking_id', $ids)->delete();
+        BookingAddOn::whereIn('booking_id', $ids)->delete();
+        BookingRoom::whereIn('booking_id', $ids)->delete();
+        Booking::whereIn('id', $ids)->delete();
     }
 }

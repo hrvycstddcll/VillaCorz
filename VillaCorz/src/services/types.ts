@@ -154,11 +154,14 @@ export type BookingPayment = {
     provider: string
     method: string
     amount: string
+    refunded_amount?: string
+    refundable_amount?: string
     currency: string
     status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     qr_url: string
     qr_expires_at: string | null
     paid_at: string | null
+    last_refunded_at?: string | null
     is_expired: boolean
 }
 
@@ -236,6 +239,7 @@ export type DashboardRecentBooking = {
     total: number
     currency: string
     payment_status: string | null
+    refunded_amount?: string | number | null
     created_at: string | null
     check_in: string | null
     check_out: string | null
@@ -410,11 +414,14 @@ export type PaymentStatus = {
     status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_pending' | 'refunded'
     booking_status: BookingStatus | null
     amount: string
+    refunded_amount?: string
+    refundable_amount?: string
     currency: string
     method: string
     qr_url: string
     qr_expires_at: string | null
     paid_at: string | null
+    last_refunded_at?: string | null
     is_expired: boolean
     email_sent: boolean
     is_cancelled?: boolean
@@ -538,6 +545,12 @@ export type AdminReportRow = {
         payment_status?: string | null
         payment_amount?: number | null
         payment_method?: string | null
+        payment_reference?: string | null
+        gross_amount?: number | null
+        refunded_amount?: number | null
+        net_amount?: number | null
+        refundable_amount?: number | null
+        last_refunded_at?: string | null
         decision_notes?: string | null
         reviewed_at?: string | null
         reviewed_by?: string | null
@@ -565,6 +578,8 @@ export type AdminReportResponse = {
     summary: {
         total: number
         amount: number
+        gross_amount?: number
+        refunded_amount?: number
     }
 }
 

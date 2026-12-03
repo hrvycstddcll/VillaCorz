@@ -1,0 +1,109 @@
+﻿<?php
+
+namespace Database\Seeders;
+
+use App\Models\Activity;
+use App\Models\ActivityLog;
+use App\Models\Booking;
+use App\Models\BookingAddOn;
+use App\Models\BookingRoom;
+use App\Models\CancellationProof;
+use App\Models\CancellationRequest;
+use App\Models\ContactSubmission;
+use App\Models\PageView;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
+use App\Models\Refund;
+use App\Models\ScheduledReportExport;
+use App\Models\Service;
+use App\Models\ServiceReview;
+use App\Models\ServiceReviewImage;
+use App\Models\User;
+use App\Models\UserPhoneNumber;
+use App\Support\StayPolicy;
+use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
+use Database\Seeders\Concerns\SeedsRealisticDemoData;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
+
+class DemoReseedSeeder extends Seeder
+{
+    use AllocatesNonOverlappingStays;
+    use SeedsRealisticDemoData;
+
+    public function run(): void
+    {
+        $this->resetData();
+        $this->call(DemoCustomerSeeder::class);
+        $this->call(DemoReviewSeeder::class);
+        $this->call(DemoDemandSeeder::class);
+        $this->call(DemoAnalyticsSeeder::class);
+        $this->seedOperationalData();
+    }
+
+    protected function resetData(): void
+    {
+        $productionSafe = app()->environment('production');
+
+        if ($productionSafe) {
+            $this->resetDemoNamespacedDataOnly();
+            return;
+        }
+
+        ScheduledReportExport::query()->delete();
+        Refund::query()->delete();
+        CancellationProof::query()->delete();
+        CancellationRequest::query()->delete();
+        PaymentEvent::query()->delete();
+        Payment::query()->delete();
+        BookingAddOn::query()->delete();
+        BookingRoom::query()->delete();
+        Booking::query()->delete();
+        ActivityLog::query()->delete();
+        ContactSubmission::query()->delete();
+        PageView::query()->delete();
+        UserPhoneNumber::query()->delete();
+        ServiceReviewImage::query()->delete();
+        ServiceReview::query()->delete();
+    }
+
+    protected function resetDemoNamespacedDataOnly(): void
+    {
+        $demoBookingIds = Booking::query()->where(function ($q) {
+            $q->where('reference', 'like', 'VC-STAY-%')
+              ->orWhere('reference', 'like', 'VC-REV-%')
+              ->orWhere('reference', 'like', 'VC-CXL-%')
+              ->orWhere('reference', 'like', 'VC-HOLD-%')
+              ->orWhere('reference', 'like', 'VC-PRES26-%')
+              ->orWhere('reference', 'like', 'VC-DEMO-%')
+              ->orWhere('reference', 'like', 'VC-REVIEW-%')
+              ->orWhere('reference', 'like', 'VC-DEMAND-%')
+              ->orWhere('contact_name', 'like', '[DEMO]%')
+              ->orWhere('idempotency_key', 'like', 'seed-%');
+        })->pluck('id');
+
+        $demoPaymentIds = Payment::query()->whereIn('booking_id', $demoBookingIds)
+            ->orWhere('idempotency_key', 'like', 'seed-%')
+            ->orWhere('reference', 'like', 'PAY-VC-%')
+            ->pluck('id');
+
+        Refund::query()->whereIn('payment_id', $demoPaymentIds)->orWhereIn('booking_id', $demoBookingIds)->delete();
+        $requestIds = CancellationRequest::query()->whereIn('booking_id', $demoBookingIds)->pluck('id');
+        CancellationProof::query()->whereIn('cancellation_request_id', $requestIds)->delete();
+        CancellationRequest::query()->whereIn('id', $requestIds)->delete();
+        PaymentEvent::query()->whereIn('payment_id', $demoPaymentIds)->orWhereIn('booking_id', $demoBookingIds)->delete();
+        Payment::query()->whereIn('id', $demoPaymentIds)->delete();
+        BookingAddOn::query()->whereIn('booking_id', $demoBookingIds)->delete();
+        BookingRoom::query()->whereIn('booking_id', $demoBookingIds)->delete();
+        Booking::query()->whereIn('id', $demoBookingIds)->delete();
+
+        $demoEmails = collect($this->realisticCustomers())->pluck(2)->all();
+        $demoUserIds = User::query()->whereIn('email', $demoEmails)->orWhere('email', 'like', '%@demo.villacorz.test')->pluck('id');
+        ActivityLog::query()->whereIn('user_id', $demoUserIds)->where(function ($q) { $q->where('description', 'like', 'Seeded%')->orWhere('properties->seed', 'realistic'); })->delete();
+        ContactSubmission::query()->whereIn('email', $demoEmails)->delete();
+        ScheduledReportExport::query()->whereIn('user_id', User::where('email', 'dlord0260@gmail.com')->pluck('id'))->delete();
+        PageView::query()->where('session_hash', 'like', hash('sha256', 'pv-').'%')->delete();
+        UserPhoneNumber::query()->whereIn('user_id', $demoUserIds)->orWhereIn('user_id', User::whereIn('email', ['dlord0260@gmail.com', 'dacillohaydee@gmail.com'])->pluck('id'))->delete();
+        ServiceReviewImage::query()->whereHas('review.booking', function ($q) use ($demoBookingIds) { $q->whereIn('id', $demoBookingIds); })->delete();
+        ServiceReview::query()->whereIn('user_id', $demoUserIds)->delete();
+    }

@@ -6,12 +6,16 @@ type BackButtonProps = {
     fallback?: string
     label?: string
     className?: string
+    showIcon?: boolean
+    variant?: 'primary' | 'secondary'
 }
 
 const BackButton = ({
     fallback = '/',
     label = 'Back',
     className = '',
+    showIcon = true,
+    variant = 'primary',
 }: BackButtonProps) => {
     const navigate = useNavigate()
 
@@ -23,13 +27,18 @@ const BackButton = ({
         else navigate(fallback)
     }
 
+    const variantClassName =
+        variant === 'secondary'
+            ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            : 'bg-[#006dfc] text-white hover:bg-blue-700'
+
     return (
         <button
             type="button"
             onClick={handleBack}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#006dfc] px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] ${className}`.trim()}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] ${variantClassName} ${className}`.trim()}
         >
-            <ArrowLeft className="size-4" aria-hidden="true" />
+            {showIcon && <ArrowLeft className="size-4" aria-hidden="true" />}
             {label}
         </button>
     )

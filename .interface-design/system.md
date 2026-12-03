@@ -34,6 +34,10 @@ spacing, and restrained structure.
 - `AdminStatStrip`: compact, monochrome secondary metrics; use semantic colors
   only for deltas. KPI links should retain relevant filters in their destination.
 - `AdminCard`: rounded-2xl white surface, subtle boundary, whisper shadow.
+- Admin dialogs share `adminModalStyles`: centered safe-area overlay, rounded-2xl
+  white panel, subtle boundary and shadow, a 92dvh/48rem height cap, and an
+  independently scrolling body. Choose panel width by content (`max-w-lg` for
+  compact forms, `max-w-2xl` for offer editing, `max-w-3xl` for catalogs).
 - `AdminEmptyState`: circular neutral icon treatment, serif heading, supporting
   copy, and a clear primary action.
 - `AdminFilterPills`: keyboard-focusable filter controls with selected state

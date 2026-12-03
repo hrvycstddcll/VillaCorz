@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AdminAssistantController;
 use App\Http\Controllers\Api\AdminBackupController;
 use App\Http\Controllers\Api\AdminCancellationRequestController;
 use App\Http\Controllers\Api\AdminOfferController;
+use App\Http\Controllers\Api\AdminRefundController;
 use App\Http\Controllers\Api\AdminReportController;
 use App\Http\Controllers\Api\AmenityController;
 use App\Http\Controllers\Api\AuthController;
@@ -164,6 +165,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::patch('/cancellation-requests/{id}/reject', [AdminCancellationRequestController::class, 'reject']);
     Route::patch('/cancellation-requests/{id}/refund', [AdminCancellationRequestController::class, 'markRefunded']);
     Route::get('/cancellation-requests/{id}/proof', [AdminCancellationRequestController::class, 'proof']);
+    Route::get('/payments/{reference}/refunds', [AdminRefundController::class, 'index']);
+    Route::post('/payments/{reference}/refunds', [AdminRefundController::class, 'store']);
 
     Route::post('/services', [ServiceController::class, 'store']);
     Route::put('/services/{id}', [ServiceController::class, 'update']);

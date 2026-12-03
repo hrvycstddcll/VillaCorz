@@ -4,243 +4,137 @@ namespace Database\Seeders;
 
 use App\Models\Booking;
 use App\Models\BookingRoom;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
 use App\Models\Service;
 use App\Models\ServiceReview;
 use App\Models\ServiceReviewImage;
 use App\Models\User;
-use App\Services\CloudinaryService;
 use App\Support\StayPolicy;
 use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
-use App\Support\StayTime;
+use Database\Seeders\Concerns\SeedsRealisticDemoData;
 use Illuminate\Database\Seeder;
-use Illuminate\Http\UploadedFile;
-use Throwable;
 
 class DemoReviewSeeder extends Seeder
 {
     use AllocatesNonOverlappingStays;
+    use SeedsRealisticDemoData;
 
-    private const REVIEWS_PER_ROOM = 8;
-
-    private const IMAGE_DIRECTORY = 'C:\\Users\\Acer\\Downloads\\Reviews';
-
-    private const REVIEW_IMAGE_FOLDER = 'villacorz/reviews';
+    private const REVIEWS_PER_ROOM = 6;
 
     private const COMMENTS = [
-        ['A quiet escape by the sea', 'The room was spotless and the sound of the waves made every night feel peaceful. We would happily stay again.'],
-        ['Thoughtful details everywhere', 'Everything we needed was already prepared. The bed was comfortable, the space was calm, and the check-in was effortless.'],
-        ['Perfect for a slow weekend', 'We loved waking up to the sea breeze and having coffee just steps from the shore. It felt private and restorative.'],
-        ['Warm and welcoming stay', 'The team made us feel at home from arrival to checkout. The room was clean, bright, and exactly as described.'],
-        ['Better than expected', 'The photos do not do the place justice. It was quiet, spacious, and close to everything we wanted to see.'],
-        ['A memorable family stay', 'Our family had plenty of room to relax, and the location made it easy to spend the whole day by the water.'],
-        ['Clean, comfortable, and serene', 'The room was beautifully maintained and the surroundings were peaceful. It was the reset we needed.'],
-        ['Would book again', 'Great value for the location and comfort. Everything was simple, smooth, and genuinely enjoyable.'],
-        ['A peaceful coastal hideaway', 'We appreciated how quiet the room was at night. Falling asleep to the ocean was the highlight of our trip.'],
-        ['Exactly what we hoped for', 'Comfortable beds, a spotless bathroom, and a short walk to the beach. We left already planning our next visit.'],
+        ['Relaxing stay by the water', 'The room was clean, comfortable, and exactly what we needed for a quiet weekend. Check-in was smooth and the staff were helpful.'],
+        ['Great value and location', 'We enjoyed how close everything was to the beach. The room was well maintained and the air conditioning worked perfectly.'],
+        ['Comfortable family stay', 'Our family had enough space to relax after a long day. The beds were comfortable and the place felt safe and peaceful.'],
+        ['Clean and well prepared', 'The room smelled fresh, linens were clean, and the amenities matched the listing. We would book this room again.'],
+        ['Smooth booking experience', 'From reservation to checkout, everything was straightforward. The room was ready when we arrived and looked just like the photos.'],
+        ['Peaceful overnight stay', 'It was quiet at night and we slept well. The staff responded quickly when we had a small request.'],
+        ['Good for group trips', 'The layout worked well for our group. We appreciated the clean bathroom and the convenient parking area.'],
+        ['Would recommend', 'The room was simple but comfortable, with everything we needed for a short beach trip. Overall a very good experience.'],
     ];
 
     public function run(): void
     {
-        $rooms = Service::where('kind', 'room')
-            ->where('status', 'active')
-            ->orderBy('id')
-            ->get();
+        $rooms = Service::where('kind', 'room')->where('status', 'active')->orderBy('id')->get();
+        $customers = User::whereIn('email', collect($this->realisticCustomers())->pluck(2))->orderBy('id')->get();
+        if ($rooms->isEmpty() || $customers->isEmpty()) return;
 
-        $customers = User::where('email', 'like', '%@demo.villacorz.test')
-            ->orderBy('id')
-            ->get()
-            ->values();
-
-        if ($rooms->isEmpty() || $customers->isEmpty()) {
-            return;
-        }
-
-        $images = app()->runningUnitTests() ? [] : $this->localImages();
         $occupied = $this->occupiedStayWindows();
+        $imagePool = [
+            'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
+            'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
+            'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80',
+            'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=80',
+        ];
 
         foreach ($rooms as $roomIndex => $room) {
             for ($slot = 0; $slot < self::REVIEWS_PER_ROOM; $slot++) {
-                $customer = $customers->get(($roomIndex * 3 + $slot) % $customers->count());
-
-                if (! $customer) {
-                    continue;
-                }
-
-                $paidDays = 2;
-                $preferredCheckIn = StayTime::parseLocal(
-                    now()->subDays(6 + ($slot * 3))->subDays($paidDays)->toDateString(),
-                    StayPolicy::defaultCheckInTime(),
-                );
-                $checkIn = $this->allocateStayWindow(
-                    (int) $room->id,
-                    $preferredCheckIn,
-                    $paidDays,
-                    $occupied,
-                    (string) $room->kind,
-                    'backward',
-                );
+                $customer = $customers[($roomIndex * 2 + $slot) % $customers->count()];
+                $paidDays = 1 + ($slot % 2);
+                $preferred = $this->stayCheckIn(now()->subDays(12 + ($slot * 7) + $roomIndex)->toDateString(), '14:00');
+                $checkIn = $this->allocateStayWindow((int) $room->id, $preferred, $paidDays, $occupied, (string) $room->kind, 'backward');
                 $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
-                $total = $this->stayTotal($room, $checkIn, $paidDays);
-                $reference = 'VC-REVIEW-R'.$room->id.'-U'.$customer->id;
-
-                $booking = Booking::firstOrCreate(
-                    ['reference' => $reference],
-                    [
-                        'user_id' => $customer->id,
-                        'contact_name' => trim($customer->firstname.' '.$customer->lastname),
-                        'contact_email' => $customer->email,
-                        'contact_phone' => null,
-                        'check_in' => $checkIn,
-                        'check_out' => $checkOut,
-                        'paid_days' => $paidDays,
-                        'nights' => $paidDays,
-                        'adults' => 2,
-                        'kids' => 0,
-                        'subtotal' => $total,
-                        'total' => $total,
-                        'currency' => 'PHP',
-                        'status' => 'confirmed',
-                        'payment_method' => 'GCash',
-                        'confirmed_at' => $checkIn->copy()->subDays(4),
-                        'completed_at' => $checkOut,
-                    ],
-                );
-
-                // A booking that already existed may carry its original dates;
-                // use those so review links stay attached to the real stay.
-                $paidDays = (int) $booking->paid_days;
-                $checkIn = StayTime::toCarbon($booking->check_in);
-                $checkOut = StayTime::toCarbon($booking->check_out);
-                $total = $this->stayTotal($room, $checkIn, $paidDays);
-                $this->rememberStayWindow($occupied, (int) $room->id, $checkIn, $paidDays, (string) $room->kind);
-
-                BookingRoom::firstOrCreate(
-                    [
-                        'booking_id' => $booking->id,
-                        'service_id' => $room->id,
-                    ],
-                    [
-                        'service_name' => $room->name,
-                        'kind' => $room->kind,
-                        'adults' => 2,
-                        'kids' => 0,
-                        'weekday_price' => $room->price,
-                        'weekend_price' => $room->weekend_price ?? $room->price,
-                        'line_total' => $total,
-                    ],
-                );
+                $reference = $this->demoRef('VC-REV', $room->id.'-'.$customer->id.'-'.$slot);
+                $booking = $this->ensurePaidCompletedBooking($customer, $room, $reference, $checkIn, $checkOut, $paidDays, $slot);
 
                 [$title, $comment] = self::COMMENTS[($roomIndex + $slot) % count(self::COMMENTS)];
+                $rating = $slot % 7 === 0 ? 4 : 5;
                 $review = ServiceReview::updateOrCreate(
-                    [
-                        'user_id' => $customer->id,
-                        'service_id' => $room->id,
-                    ],
-                    [
-                        'booking_id' => $booking->id,
-                        'rating' => 5,
-                        'title' => $title,
-                        'comment' => $comment,
-                        'status' => 'published',
-                    ],
+                    ['user_id' => $customer->id, 'service_id' => $room->id],
+                    ['booking_id' => $booking->id, 'rating' => $rating, 'title' => $title, 'comment' => $comment, 'status' => 'published']
                 );
+                $reviewAt = $checkOut->copy()->addHours(18 + $slot);
+                ServiceReview::whereKey($review->id)->update(['created_at' => $reviewAt, 'updated_at' => $reviewAt]);
 
-                $createdAt = $checkOut->copy()->addDay()->setTime(10, 0);
-                ServiceReview::whereKey($review->id)->update([
-                    'created_at' => $createdAt,
-                    'updated_at' => $createdAt,
-                ]);
-
+                ServiceReviewImage::where('service_review_id', $review->id)->delete();
                 if ($slot < 2) {
-                    $this->attachReviewImage($review, $images[($roomIndex * 2) + $slot] ?? null);
+                    $url = $imagePool[($roomIndex + $slot) % count($imagePool)];
+                    ServiceReviewImage::create([
+                        'service_review_id' => $review->id,
+                        'image_url' => $url,
+                        'public_id' => 'seed/reviews/'.strtolower($reference).'-'.($slot + 1),
+                        'sort_order' => 0,
+                    ]);
                 }
             }
         }
     }
 
-    private function stayTotal(Service $room, mixed $checkIn, int $paidDays): float
+    private function ensurePaidCompletedBooking(User $customer, Service $room, string $reference, $checkIn, $checkOut, int $paidDays, int $slot): Booking
     {
-        $weekdayPrice = (float) $room->price;
-        $weekendPrice = (float) ($room->weekend_price ?? $room->price);
-        $total = 0.0;
+        $quote = $this->quoteStay($room, $checkIn, $paidDays, 2);
+        $total = $quote['line_total'];
+        $createdAt = $checkIn->copy()->subDays(10)->setTime(9, 30);
+        $paidAt = $createdAt->copy()->addMinutes(15);
+        $confirmedAt = $paidAt->copy()->addMinutes(5);
 
-        foreach (StayPolicy::windows($checkIn, $paidDays) as $window) {
-            $total += $window['is_weekend'] ? $weekendPrice : $weekdayPrice;
+        $booking = Booking::updateOrCreate(['reference' => $reference], [
+            'user_id' => $customer->id,
+            'contact_name' => trim($customer->firstname.' '.$customer->lastname),
+            'contact_email' => $customer->email,
+            'contact_phone' => $customer->phone_number,
+            'check_in' => $checkIn,
+            'check_out' => $checkOut,
+            'paid_days' => $paidDays,
+            'nights' => $paidDays,
+            'adults' => 2,
+            'kids' => 0,
+            'subtotal' => $total,
+            'total' => $total,
+            'currency' => 'PHP',
+            'status' => 'confirmed',
+            'payment_method' => $slot % 2 === 0 ? 'GCash' : 'Maya',
+            'confirmed_at' => $confirmedAt,
+            'completed_at' => $checkOut,
+            'confirmation_email_sent_at' => $confirmedAt->copy()->addMinutes(10),
+            'idempotency_key' => 'seed-review-'.$reference,
+            'request_hash' => hash('sha256', $reference),
+        ]);
+        $booking->forceFill(['created_at' => $createdAt, 'updated_at' => $confirmedAt])->saveQuietly();
+
+        BookingRoom::updateOrCreate(['booking_id' => $booking->id, 'service_id' => $room->id], [
+            'service_name' => $room->name, 'kind' => $room->kind, 'adults' => 2, 'kids' => 0, 'additional_heads' => 0,
+            'weekday_price' => $room->price, 'weekend_price' => $room->weekend_price ?? $room->price,
+            'additional_head_weekday_price' => $quote['additional_head_weekday_price'], 'additional_head_weekend_price' => $quote['additional_head_weekend_price'],
+            'additional_head_total' => 0, 'line_total' => $total,
+        ]);
+
+        $payment = Payment::updateOrCreate(['booking_id' => $booking->id], [
+            'reference' => 'PAY-'.$reference, 'provider' => 'demo', 'method' => $booking->payment_method, 'amount' => $total, 'refunded_amount' => 0,
+            'currency' => 'PHP', 'status' => 'paid', 'idempotency_key' => 'seed-review-pay-'.$reference, 'qr_token_hash' => hash('sha256', 'qr-'.$reference),
+            'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/'.hash('sha256', 'qr-'.$reference), 'qr_expires_at' => $createdAt->copy()->addHour(), 'paid_at' => $paidAt,
+            'metadata' => ['seed' => 'realistic', 'type' => 'review-proof'],
+        ]);
+        $payment->forceFill(['created_at' => $createdAt, 'updated_at' => $paidAt])->saveQuietly();
+
+        PaymentEvent::where('payment_id', $payment->id)->delete();
+        foreach ([['booking_created', $createdAt], ['payment_created', $createdAt->copy()->addMinute()], ['qr_issued', $createdAt->copy()->addMinutes(2)], ['payment_paid', $paidAt]] as $i => [$event, $at]) {
+            PaymentEvent::create([
+                'booking_id' => $booking->id, 'payment_id' => $payment->id, 'event' => $event, 'actor' => $event === 'payment_paid' ? 'system' : 'user',
+                'idempotency_key' => 'seed-rev-evt-'.$payment->id.'-'.$i, 'metadata' => ['seed' => true], 'ip_address' => '127.0.0.1', 'user_agent' => 'DemoSeeder', 'created_at' => $at,
+            ]);
         }
 
-        return round($total, 2);
-    }
-
-    private function localImages(): array
-    {
-        $paths = glob(self::IMAGE_DIRECTORY.DIRECTORY_SEPARATOR.'*') ?: [];
-        $images = [];
-
-        foreach ($paths as $path) {
-            if (! is_file($path)) {
-                continue;
-            }
-
-            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-            if (in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $images[] = $path;
-            }
-        }
-
-        sort($images);
-
-        return $images;
-    }
-
-    private function attachReviewImage(ServiceReview $review, ?string $path): void
-    {
-        if ($path === null || ! is_file($path)) {
-            return;
-        }
-
-        $cloudinary = app(CloudinaryService::class);
-        if (! $cloudinary->isConfigured()) {
-            $this->command?->warn('Cloudinary is not configured; review images were skipped.');
-
-            return;
-        }
-
-        $fileName = pathinfo($path, PATHINFO_FILENAME);
-        $publicId = self::REVIEW_IMAGE_FOLDER.'/'.$fileName;
-
-        try {
-            $existing = ServiceReviewImage::where('public_id', $publicId)->first();
-
-            if ($existing === null) {
-                $file = new UploadedFile(
-                    $path,
-                    basename($path),
-                    mime_content_type($path) ?: 'image/jpeg',
-                    null,
-                    true,
-                );
-                $uploaded = $cloudinary->upload($file, self::REVIEW_IMAGE_FOLDER, $fileName);
-                $publicId = $uploaded['public_id'];
-                $existing = ServiceReviewImage::create([
-                    'service_review_id' => $review->id,
-                    'image_url' => $uploaded['url'],
-                    'public_id' => $uploaded['public_id'],
-                    'sort_order' => 0,
-                ]);
-            }
-
-            ServiceReviewImage::updateOrCreate(
-                [
-                    'service_review_id' => $review->id,
-                    'public_id' => $publicId,
-                ],
-                [
-                    'image_url' => $existing->image_url,
-                    'sort_order' => 0,
-                ],
-            );
-        } catch (Throwable) {
-            $this->command?->warn('A review image could not be uploaded; seeding continued.');
-        }
+        return $booking;
     }
 }

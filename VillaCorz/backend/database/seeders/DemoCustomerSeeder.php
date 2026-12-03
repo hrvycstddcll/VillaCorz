@@ -2,290 +2,167 @@
 
 namespace Database\Seeders;
 
+use App\Models\Activity;
 use App\Models\Booking;
+use App\Models\BookingAddOn;
 use App\Models\BookingRoom;
 use App\Models\Payment;
+use App\Models\PaymentEvent;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\StayPolicy;
-use App\Support\StayTime;
+use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
+use Database\Seeders\Concerns\SeedsRealisticDemoData;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 
 class DemoCustomerSeeder extends Seeder
 {
+    use AllocatesNonOverlappingStays;
+    use SeedsRealisticDemoData;
+
     public function run(): void
     {
-        $customers = [
-            ['Maria', 'Santos', 'maria.santos@demo.villacorz.test'],
-            ['Juan', 'Dela Cruz', 'juan.delacruz@demo.villacorz.test'],
-            ['Ana', 'Reyes', 'ana.reyes@demo.villacorz.test'],
-            ['Jose', 'Garcia', 'jose.garcia@demo.villacorz.test'],
-            ['Carmen', 'Lopez', 'carmen.lopez@demo.villacorz.test'],
-            ['Ricardo', 'Mendoza', 'ricardo.mendoza@demo.villacorz.test'],
-            ['Lourdes', 'Aquino', 'lourdes.aquino@demo.villacorz.test'],
-            ['Eduardo', 'Castillo', 'eduardo.castillo@demo.villacorz.test'],
-            ['Teresa', 'Villanueva', 'teresa.villanueva@demo.villacorz.test'],
-            ['Roberto', 'Fernandez', 'roberto.fernandez@demo.villacorz.test'],
-            ['Isabel', 'Torres', 'isabel.torres@demo.villacorz.test'],
-            ['Antonio', 'Ramos', 'antonio.ramos@demo.villacorz.test'],
-        ];
+        $customers = $this->seedCustomers();
+        $services = Service::where('status', 'active')->orderBy('id')->get();
+        $rooms = $services->where('kind', 'room')->values();
+        $villa = $services->firstWhere('kind', 'exclusive');
+        $activities = Activity::where('is_active', true)->orderBy('id')->get();
+        if ($rooms->isEmpty()) return;
 
-        foreach ($customers as [$first, $last, $email]) {
-            User::firstOrCreate(
-                ['email' => $email],
-                [
-                    'firstname' => $first,
-                    'lastname' => $last,
-                    'password' => bcrypt('password'),
-                    'role' => 'customer',
-                    'email_verified_at' => now(),
-                ],
-            );
-        }
-
-        // Seed completed stays for the first room. Reviews are intentionally
-        // excluded; the stays still support reports and the churn drill-down.
-        $service = Service::where('kind', 'room')->orderBy('id')->first();
-        if (! $service) {
-            return;
-        }
-
-        $reviewers = User::whereIn('email', [
-            'maria.santos@demo.villacorz.test',
-            'ana.reyes@demo.villacorz.test',
-            'carmen.lopez@demo.villacorz.test',
-            'teresa.villanueva@demo.villacorz.test',
-        ])->orderBy('id')->get();
-
-        foreach ($reviewers as $i => $user) {
-            $paidDays = 2;
-            $checkIn = StayTime::parseLocal(
-                now()->subDays(40 + ($i * 5))->toDateString(),
-                StayPolicy::defaultCheckInTime(),
-            );
-            $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
-            $total = $this->stayTotal($service, $checkIn, $paidDays);
-            $reference = 'VC-DEMO-R'.$service->id.'-U'.$user->id;
-
-            if (Booking::where('reference', $reference)->exists()) {
-                continue;
-            }
-
-            $booking = Booking::create([
-                'user_id' => $user->id,
-                'reference' => $reference,
-                'contact_name' => trim($user->firstname.' '.$user->lastname),
-                'contact_email' => $user->email,
-                'contact_phone' => null,
-                'check_in' => $checkIn,
-                'check_out' => $checkOut,
-                'paid_days' => $paidDays,
-                'nights' => $paidDays,
-                'adults' => 2,
-                'kids' => 0,
-                'subtotal' => $total,
-                'total' => $total,
-                'currency' => 'PHP',
-                'status' => 'confirmed',
-                'payment_method' => 'GCash',
-                'confirmed_at' => $checkIn->copy()->subDays(10),
-                'completed_at' => $checkOut,
-            ]);
-
-            BookingRoom::create([
-                'booking_id' => $booking->id,
-                'service_id' => $service->id,
-                'service_name' => $service->name,
-                'kind' => $service->kind,
-                'adults' => 2,
-                'kids' => 0,
-                'weekday_price' => $service->price,
-                'weekend_price' => $service->weekend_price ?? $service->price,
-                'line_total' => $total,
-            ]);
-
-            $token = 'seed-demo-token-'.strtolower($reference);
-            Payment::create([
-                'booking_id' => $booking->id,
-                'reference' => 'PAY-'.$reference,
-                'provider' => 'demo',
-                'method' => 'GCash',
-                'amount' => $total,
-                'currency' => 'PHP',
-                'status' => 'paid',
-                'idempotency_key' => 'demo-'.strtolower($reference),
-                'qr_token_hash' => hash('sha256', $token),
-                'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/'.$token,
-                'qr_expires_at' => now()->addHour(),
-                'paid_at' => $checkIn->copy()->subDays(10),
-            ]);
-        }
-
-        // Seed two completed stays for every other room.
-        $otherRooms = Service::where('kind', 'room')
-            ->where('id', '!=', $service->id)
-            ->orderBy('id')
-            ->get();
-
-        $otherReviewers = User::whereIn('email', [
-            'juan.delacruz@demo.villacorz.test',
-            'jose.garcia@demo.villacorz.test',
-            'ricardo.mendoza@demo.villacorz.test',
-            'lourdes.aquino@demo.villacorz.test',
-            'eduardo.castillo@demo.villacorz.test',
-            'roberto.fernandez@demo.villacorz.test',
-            'isabel.torres@demo.villacorz.test',
-            'antonio.ramos@demo.villacorz.test',
-        ])->orderBy('id')->get()->values();
-
-        if ($otherRooms->isNotEmpty() && $otherReviewers->isNotEmpty()) {
-            $index = 0;
-
-            foreach ($otherRooms as $room) {
-                foreach ([0, 1] as $slot) {
-                    $reviewer = $otherReviewers->get($index);
-                    $index++;
-
-                    if (! $reviewer) {
-                        continue;
-                    }
-
-                    $this->seedCompletedStay(
-                        $reviewer,
-                        $room,
-                        'VC-DEMO-R'.$room->id.'-U'.$reviewer->id,
-                        now()->subDays(10 + ($slot * 4))->startOfDay(),
-                    );
-                }
-            }
-        }
-
-        // Seed completed whole-villa stays for the exclusive service.
-        $exclusiveService = Service::where('kind', 'exclusive')
-            ->where('status', 'active')
-            ->orderBy('id')
-            ->first();
-
-        if ($exclusiveService) {
-            $villaReviewers = User::whereIn('email', [
-                'maria.santos@demo.villacorz.test',
-                'juan.delacruz@demo.villacorz.test',
-                'carmen.lopez@demo.villacorz.test',
-                'roberto.fernandez@demo.villacorz.test',
-                'isabel.torres@demo.villacorz.test',
-                'antonio.ramos@demo.villacorz.test',
-            ])->orderBy('id')->get()->values();
-
-            foreach ($villaReviewers as $i => $reviewer) {
-                $this->seedCompletedStay(
-                    $reviewer,
-                    $exclusiveService,
-                    'VC-DEMO-VILLA-U'.$reviewer->id,
-                    now()->subDays(9 + ($i * 3))->startOfDay(),
-                );
-            }
-        }
-
-        // Give Haydee Dacillo a recent completed stay on the first room so she
-        // can try the review flow from her own customer account. No review is
-        // created, so the "Write a review" form stays available to her.
-        $haydee = User::where('email', 'dacillohaydee@gmail.com')->first();
-
-        if ($haydee) {
-            $this->seedCompletedStay(
-                $haydee,
-                $service,
-                'VC-DEMO-HAYDEE-R'.$service->id,
-                now()->subDays(5)->startOfDay(),
-            );
-        }
-
+        $occupied = $this->occupiedStayWindows();
+        $this->seedHistoricalStays($customers, $rooms, $villa, $activities, $occupied);
+        $this->seedUpcomingStays($customers, $rooms, $villa, $activities, $occupied);
+        $this->seedHaydeeStay($rooms->first(), $activities);
     }
 
-    /**
-     * Create one paid, completed stay. The booking reference makes the seeder
-     * safe to run more than once.
-     */
-    private function seedCompletedStay(
-        User $user,
-        Service $service,
-        string $reference,
-        Carbon $checkOutDate,
-    ): void {
-        if (Booking::where('reference', $reference)->exists()) {
-            return;
+    private function seedCustomers(): array
+    {
+        $result = [];
+        foreach ($this->realisticCustomers() as [$first, $last, $email, $phone]) {
+            $user = User::updateOrCreate(['email' => $email], [
+                'firstname' => $first, 'lastname' => $last, 'password' => bcrypt('password'), 'role' => 'customer',
+                'email_verified_at' => now()->subDays(120), 'phone_number' => $phone,
+            ]);
+            $result[] = $user;
+        }
+        return $result;
+    }
+
+    private function seedHistoricalStays(array $customers, $rooms, $villa, $activities, array &$occupied): void
+    {
+        $plans = [];
+        foreach ($customers as $i => $customer) {
+            $service = $rooms[$i % $rooms->count()];
+            $plans[] = ['customer' => $customer, 'service' => $service, 'daysAgo' => 45 + ($i * 6), 'paidDays' => ($i % 3) + 1, 'adults' => 2 + ($i % 3), 'kids' => $i % 2, 'addon' => $i % 2 === 0 && $activities->isNotEmpty()];
+            if ($i < 4) {
+                $plans[] = ['customer' => $customer, 'service' => $rooms[($i + 2) % $rooms->count()], 'daysAgo' => 20 + ($i * 4), 'paidDays' => 1 + ($i % 2), 'adults' => 2, 'kids' => 0, 'addon' => false];
+            }
+        }
+        if ($villa) {
+            foreach (array_slice($customers, 0, 4) as $i => $customer) {
+                $plans[] = ['customer' => $customer, 'service' => $villa, 'daysAgo' => 30 + ($i * 10), 'paidDays' => 2, 'adults' => 12 + ($i * 2), 'kids' => 2, 'addon' => $activities->isNotEmpty()];
+            }
         }
 
+        foreach ($plans as $idx => $plan) {
+            $service = $plan['service'];
+            $paidDays = $plan['paidDays'];
+            $checkIn = $this->allocateStayWindow($service->id, $this->stayCheckIn(now()->subDays($plan['daysAgo'])->toDateString(), '14:00'), $paidDays, $occupied, $service->kind, 'backward');
+            $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
+            $this->createConfirmedBooking($plan['customer'], $service, $checkIn, $checkOut, $paidDays, $plan['adults'], $plan['kids'], $plan['addon'] ? $activities : collect(), $idx, true);
+        }
+    }
+
+    private function seedUpcomingStays(array $customers, $rooms, $villa, $activities, array &$occupied): void
+    {
+        foreach (array_slice($customers, 0, 5) as $i => $customer) {
+            $service = $i === 4 && $villa ? $villa : $rooms[$i % $rooms->count()];
+            $paidDays = $i % 2 === 0 ? 2 : 1;
+            $checkIn = $this->allocateStayWindow($service->id, $this->stayCheckIn(now()->addDays(7 + ($i * 5))->toDateString(), '14:00'), $paidDays, $occupied, $service->kind);
+            $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
+            $adults = $service->kind === 'exclusive' ? 10 : 2;
+            $this->createConfirmedBooking($customer, $service, $checkIn, $checkOut, $paidDays, $adults, 0, $i === 1 ? $activities : collect(), 100 + $i, false);
+        }
+    }
+
+    private function seedHaydeeStay($room, $activities): void
+    {
+        if (!$room) return;
+        $haydee = User::where('email', 'dacillohaydee@gmail.com')->first();
+        if (!$haydee) return;
+        $ref = $this->demoRef('VC-STAY', 'haydee-'.$room->id);
+        if (Booking::where('reference', $ref)->exists()) return;
         $paidDays = 2;
-        $checkIn = StayTime::parseLocal(
-            $checkOutDate->copy()->subDays($paidDays)->toDateString(),
-            StayPolicy::defaultCheckInTime(),
-        );
+        $checkIn = $this->stayCheckIn(now()->subDays(6)->toDateString(), '14:00');
         $checkOut = StayPolicy::checkOutFor($checkIn, $paidDays);
-        $total = $this->stayTotal($service, $checkIn, $paidDays);
+        $this->createConfirmedBooking($haydee, $room, $checkIn, $checkOut, $paidDays, 2, 0, collect(), 999, true, $ref);
+    }
+
+    private function createConfirmedBooking(User $customer, Service $service, $checkIn, $checkOut, int $paidDays, int $adults, int $kids, $activities, int $idx, bool $completed, ?string $forceRef = null): void
+    {
+        $quote = $this->quoteStay($service, $checkIn, $paidDays, $adults + $kids);
+        $addonTotal = 0.0;
+        $addonRows = [];
+        if ($activities->isNotEmpty() && $idx % 3 !== 2) {
+            $addon = $activities[$idx % $activities->count()];
+            $qty = $service->kind === 'exclusive' ? 4 : 2;
+            $line = round((float) $addon->price * $qty, 2);
+            $addonTotal = $line;
+            $addonRows[] = ['activity_id' => $addon->id, 'name' => $addon->name, 'image_url' => $addon->image_url, 'unit_price' => $addon->price, 'quantity' => $qty, 'line_total' => $line];
+        }
+        $total = round($quote['line_total'] + $addonTotal, 2);
+        $reference = $forceRef ?? $this->demoRef('VC-STAY', $customer->id.'-'.$service->id.'-'.$checkIn->format('Ymd').'-'.$idx);
+        if (Booking::where('reference', $reference)->exists()) return;
+
+        $createdAt = $checkIn->subDays(14)->setTime(10, 15);
+        $paidAt = $createdAt->copy()->addMinutes(20);
+        $confirmedAt = $paidAt->copy()->addMinutes(5);
+        $completedAt = $completed ? $checkOut : ($checkOut->isPast() ? $checkOut : null);
+        $method = ['GCash', 'Maya', 'GCash', 'PayPal'][$idx % 4];
 
         $booking = Booking::create([
-            'user_id' => $user->id,
-            'reference' => $reference,
-            'contact_name' => trim($user->firstname.' '.$user->lastname),
-            'contact_email' => $user->email,
-            'contact_phone' => null,
-            'check_in' => $checkIn,
-            'check_out' => $checkOut,
-            'paid_days' => $paidDays,
-            'nights' => $paidDays,
-            'adults' => 2,
-            'kids' => 0,
-            'subtotal' => $total,
-            'total' => $total,
-            'currency' => 'PHP',
-            'status' => 'confirmed',
-            'payment_method' => 'GCash',
-            'confirmed_at' => $checkIn->copy()->subDays(10),
-            'completed_at' => $checkOut,
+            'user_id' => $customer->id, 'reference' => $reference,
+            'contact_name' => trim($customer->firstname.' '.$customer->lastname), 'contact_email' => $customer->email, 'contact_phone' => $customer->phone_number,
+            'check_in' => $checkIn, 'check_out' => $checkOut, 'paid_days' => $paidDays, 'nights' => $paidDays,
+            'adults' => $adults, 'kids' => $kids, 'subtotal' => $total, 'total' => $total, 'currency' => 'PHP',
+            'status' => 'confirmed', 'payment_method' => $method,
+            'confirmed_at' => $confirmedAt, 'completed_at' => $completedAt,
+            'confirmation_email_sent_at' => $confirmedAt->copy()->addMinutes(10),
+            'idempotency_key' => 'seed-stay-'.$reference, 'request_hash' => hash('sha256', $reference),
         ]);
+        $booking->forceFill(['created_at' => $createdAt, 'updated_at' => $confirmedAt])->saveQuietly();
 
         BookingRoom::create([
-            'booking_id' => $booking->id,
-            'service_id' => $service->id,
-            'service_name' => $service->name,
-            'kind' => $service->kind,
-            'adults' => 2,
-            'kids' => 0,
-            'weekday_price' => $service->price,
-            'weekend_price' => $service->weekend_price ?? $service->price,
-            'line_total' => $total,
+            'booking_id' => $booking->id, 'service_id' => $service->id, 'service_name' => $service->name, 'kind' => $service->kind,
+            'adults' => $adults, 'kids' => $kids, 'additional_heads' => $quote['additional_heads'],
+            'weekday_price' => $service->price, 'weekend_price' => $service->weekend_price ?? $service->price,
+            'additional_head_weekday_price' => $quote['additional_head_weekday_price'], 'additional_head_weekend_price' => $quote['additional_head_weekend_price'],
+            'additional_head_total' => $quote['additional_head_total'], 'line_total' => $quote['line_total'],
         ]);
-
-        $token = 'seed-demo-token-'.strtolower($reference);
-        Payment::create([
-            'booking_id' => $booking->id,
-            'reference' => 'PAY-'.$reference,
-            'provider' => 'demo',
-            'method' => 'GCash',
-            'amount' => $total,
-            'currency' => 'PHP',
-            'status' => 'paid',
-            'idempotency_key' => 'demo-'.strtolower($reference),
-            'qr_token_hash' => hash('sha256', $token),
-            'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/'.$token,
-            'qr_expires_at' => now()->addHour(),
-            'paid_at' => $checkIn->copy()->subDays(10),
-        ]);
-
-    }
-
-    private function stayTotal(Service $service, mixed $checkIn, int $paidDays): float
-    {
-        $weekdayPrice = (float) $service->price;
-        $weekendPrice = (float) ($service->weekend_price ?? $service->price);
-        $total = 0.0;
-
-        foreach (StayPolicy::windows($checkIn, $paidDays) as $window) {
-            $total += $window['is_weekend'] ? $weekendPrice : $weekdayPrice;
+        foreach ($addonRows as $row) {
+            BookingAddOn::create(array_merge(['booking_id' => $booking->id], $row));
         }
 
-        return round($total, 2);
+        $payment = Payment::create([
+            'booking_id' => $booking->id, 'reference' => 'PAY-'.$reference, 'provider' => 'demo', 'method' => $method,
+            'amount' => $total, 'refunded_amount' => 0, 'currency' => 'PHP', 'status' => 'paid',
+            'idempotency_key' => 'seed-pay-'.$reference, 'qr_token_hash' => hash('sha256', 'qr-'.$reference),
+            'qr_url' => rtrim((string) config('payments.public_url'), '/').'/pay/'.hash('sha256', 'qr-'.$reference),
+            'qr_expires_at' => $createdAt->copy()->addHour(), 'paid_at' => $paidAt,
+            'metadata' => ['seed' => 'realistic'],
+        ]);
+        $payment->forceFill(['created_at' => $createdAt, 'updated_at' => $paidAt])->saveQuietly();
+
+        foreach ([
+            ['booking_created', 'user', $createdAt, ['reference' => $reference]],
+            ['payment_created', 'user', $createdAt->copy()->addMinute(), ['method' => $method]],
+            ['qr_issued', 'system', $createdAt->copy()->addMinutes(2), []],
+            ['payment_paid', 'system', $paidAt, ['amount' => (string) $total]],
+        ] as $i => [$event, $actor, $at, $meta]) {
+            PaymentEvent::create([
+                'booking_id' => $booking->id, 'payment_id' => $payment->id, 'event' => $event, 'actor' => $actor,
+                'idempotency_key' => 'seed-evt-'.$payment->id.'-'.$i, 'metadata' => $meta, 'ip_address' => '127.0.0.1', 'user_agent' => 'DemoSeeder', 'created_at' => $at,
+            ]);
+        }
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\CancellationRequest;
 use App\Models\PaymentEvent;
 use App\Services\ActivityLogger;
+use App\Services\RefundService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,10 +141,10 @@ class AdminCancellationRequestController extends Controller
         return response()->json(['success' => true, 'data' => $this->payload($cancelRequest)]);
     }
 
-    public function markRefunded(Request $request, int $id): JsonResponse
+    public function markRefunded(Request $request, int $id, RefundService $refunds): JsonResponse
     {
         $validated = $request->validate([
-            'refund_amount' => ['required', 'numeric', 'min:0'],
+            'refund_amount' => ['required', 'numeric', 'min:0.01'],
             'refund_method' => ['nullable', 'string', 'max:40'],
             'refund_notes' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -158,46 +159,16 @@ class AdminCancellationRequestController extends Controller
             ]);
         }
 
-        $paidAmount = $payment ? (float) $payment->amount : 0.0;
-        if ((float) $validated['refund_amount'] > $paidAmount) {
-            throw ValidationException::withMessages([
-                'refund_amount' => 'Refund amount cannot exceed the paid amount.',
-            ]);
+        if (! $payment) {
+            throw ValidationException::withMessages(['payment' => 'No payment found for this booking.']);
         }
 
-        DB::transaction(function () use ($request, $cancelRequest, $booking, $payment, $validated) {
-            $cancelRequest->forceFill([
-                'refund_status' => 'refunded',
-                'refund_amount' => $validated['refund_amount'],
-                'refund_method' => $validated['refund_method'] ?? $cancelRequest->refund_method ?? $payment?->method,
-                'refund_notes' => $validated['refund_notes'] ?? $cancelRequest->refund_notes,
-                'refund_processed_at' => now(),
-                'refund_actor_id' => $request->user()->id,
-            ])->save();
-
-            if ($payment) {
-                $payment->forceFill(['status' => 'refunded'])->save();
-            }
-
-            PaymentEvent::record('refund_marked', $payment, $booking, 'admin', [
-                'request_id' => $cancelRequest->id,
-                'refund_amount' => $cancelRequest->refund_amount,
-                'refund_method' => $cancelRequest->refund_method,
-            ], null, $request);
-
-            ActivityLogger::record(
-                'cancellation_refunded',
-                $request->user(),
-                "Marked refund for booking {$booking->reference}.",
-                CancellationRequest::class,
-                $cancelRequest->id,
-                [
-                    'booking_reference' => $booking->reference,
-                    'refund_amount' => $cancelRequest->refund_amount,
-                ],
-                $request,
-            );
-        });
+        $refunds->refundPayment($payment, $request->user(), [
+            'amount' => $validated['refund_amount'],
+            'method' => $validated['refund_method'] ?? $cancelRequest->refund_method,
+            'notes' => $validated['refund_notes'] ?? $cancelRequest->refund_notes,
+            'reason' => $cancelRequest->reason,
+        ], $request, $cancelRequest);
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);

@@ -19,6 +19,7 @@ import {
     rejectCancellationRequest,
     setReviewStatus,
 } from '../../../services/dashboardService'
+import { refundPayment } from '../../../services/paymentService'
 import type {
     ActivityLog,
     ActivityLogCategory,
@@ -94,13 +95,13 @@ const dateValue = (date: Date) => {
 }
 
 const statusColor = (status: string) => {
-    if (['confirmed', 'completed', 'paid', 'published', 'read'].includes(status)) {
+    if (['confirmed', 'completed', 'paid', 'published', 'read', 'refunded'].includes(status)) {
         return 'bg-emerald-500'
     }
     if (['expired', 'cancelled', 'hidden', 'rejected'].includes(status)) {
         return 'bg-rose-500'
     }
-    if (['pending', 'unread', 'pending_payment'].includes(status)) {
+    if (['pending', 'unread', 'pending_payment', 'refund_pending'].includes(status)) {
         return 'bg-amber-500'
     }
     return 'bg-slate-400'
@@ -425,6 +426,32 @@ const Reports = () => {
         }
     }
 
+    const handleRefundPayment = async (row: AdminReportRow) => {
+        const amount = refundAmounts[row.id] || String(row.meta?.refundable_amount ?? row.meta?.net_amount ?? row.meta?.payment_amount ?? row.amount ?? '')
+        const reference = String(row.meta?.payment_reference ?? row.reference ?? '')
+        if (!reference) {
+            setExportError('Payment reference is missing.')
+            return
+        }
+        if (!amount || Number(amount) <= 0) {
+            setExportError('Refund amount is required.')
+            return
+        }
+        setActionBusyId(row.id)
+        setExportError('')
+        try {
+            await refundPayment(reference, {
+                amount: Number(amount),
+                notes: decisionNotes[row.id]?.trim() || undefined,
+            })
+            setRefreshKey((current) => current + 1)
+        } catch {
+            setExportError('Unable to refund this payment.')
+        } finally {
+            setActionBusyId(null)
+        }
+    }
+
     const handleReviewStatus = async (id: number, nextStatus: 'published' | 'hidden') => {
         setActionBusyId(id)
         setExportError('')
@@ -641,6 +668,28 @@ const Reports = () => {
                           ),
                       },
                   ]
+                : report === 'payments'
+                  ? [
+                        {
+                            key: 'action',
+                            label: 'Action',
+                            align: 'right' as const,
+                            render: (row: AdminReportRow) => {
+                                const refundable = (row.meta?.refundable_amount ?? 0) > 0
+                                const canRefund = refundable && ['paid', 'refund_pending'].includes(row.status)
+                                return canRefund ? (
+                                    <button
+                                        type="button"
+                                        disabled={actionBusyId === row.id}
+                                        onClick={() => void handleRefundPayment(row)}
+                                        className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}
+                                    >
+                                        Refund
+                                    </button>
+                                ) : null
+                            },
+                        },
+                    ]
                 : []),
     ]
 
@@ -672,12 +721,22 @@ const Reports = () => {
             </div>
             {report === 'cancellations' && (
                 <>
-                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '—'} · {row.meta?.payment_status ?? '—'}{row.meta?.payment_amount != null ? ` · ${money(row.meta.payment_amount)}` : ''}</dd></div>
-                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` · ${money(row.meta.refund_amount)}` : ''}</dd></div>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '�?"'} A� {row.meta?.payment_status ?? '�?"'}{row.meta?.payment_amount != null ? ` A� ${money(row.meta.payment_amount)}` : ''}</dd></div>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` A� ${money(row.meta.refund_amount)}` : ''}</dd></div>
                     {row.meta?.has_proof && <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Proof</dt><dd className="mt-1"><button type="button" disabled={actionBusyId === row.id} onClick={() => void handleViewProof(row)} className={`min-h-11 text-xs font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>View proof{row.meta.proof_name ? ` (${row.meta.proof_name})` : ''}</button></dd></div>}
                     <div className="sm:col-span-2 grid gap-3">
                         <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Decision/refund notes</span><textarea value={decisionNotes[row.id] ?? row.meta?.decision_notes ?? ''} onChange={(e) => setDecisionNotes((c) => ({ ...c, [row.id]: e.target.value }))} rows={2} className={`w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 py-2 text-sm ${focusRing}`} /></label>
                         <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund amount</span><input type="number" min="0" step="0.01" value={refundAmounts[row.id] ?? (row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')} onChange={(e) => setRefundAmounts((c) => ({ ...c, [row.id]: e.target.value }))} className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm ${focusRing}`} /></label>
+                    </div>
+                </>
+            )}
+            {report === 'payments' && (
+                <>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '�?"'} A� {row.meta?.payment_status ?? row.status}</dd></div>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refunded / net</dt><dd className="mt-1 text-xs text-slate-700">{money(row.meta?.refunded_amount ?? 0)} refunded A� {money(row.meta?.net_amount ?? row.amount ?? 0)} net</dd></div>
+                    <div className="sm:col-span-2 grid gap-3">
+                        <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund notes</span><textarea value={decisionNotes[row.id] ?? ''} onChange={(e) => setDecisionNotes((c) => ({ ...c, [row.id]: e.target.value }))} rows={2} className={`w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 py-2 text-sm ${focusRing}`} /></label>
+                        <label className="block"><span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund amount</span><input type="number" min="0" step="0.01" value={refundAmounts[row.id] ?? String(row.meta?.refundable_amount ?? row.meta?.net_amount ?? row.amount ?? '')} onChange={(e) => setRefundAmounts((c) => ({ ...c, [row.id]: e.target.value }))} className={`h-11 w-full rounded-lg border border-[rgba(0,0,0,0.1)] px-3 text-sm ${focusRing}`} /></label>
                     </div>
                 </>
             )}
@@ -748,7 +807,7 @@ const Reports = () => {
               : report === 'reviews'
                 ? ['pending', 'published', 'hidden']
                 : report === 'payments'
-                  ? ['pending', 'paid', 'expired', 'cancelled']
+                  ? ['pending', 'paid', 'refund_pending', 'refunded', 'expired', 'cancelled']
                   : report === 'contacts'
                     ? ['unread', 'read']
                     : []),

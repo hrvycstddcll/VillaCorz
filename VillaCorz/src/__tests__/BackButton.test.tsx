@@ -38,4 +38,20 @@ describe('BackButton', () => {
         )
         expect(screen.getByRole('button', { name: /return/i })).toBeInTheDocument()
     })
+
+    it('can render a plain secondary back action', () => {
+        render(
+            <MemoryRouter initialEntries={['/current']}>
+                <BackButton
+                    label="Back"
+                    showIcon={false}
+                    variant="secondary"
+                />
+            </MemoryRouter>,
+        )
+
+        const button = screen.getByRole('button', { name: 'Back' })
+        expect(button).toHaveClass('bg-white', 'text-slate-700')
+        expect(button.querySelector('svg')).toBeNull()
+    })
 })

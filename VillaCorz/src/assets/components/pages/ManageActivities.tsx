@@ -22,6 +22,11 @@ import {
 import type { Activity, ActivityPayload } from '../../../services/types'
 import AdminSearchInput from '../admin/AdminSearchInput'
 import BackButton from '../ui/InteractiveComponents/BackButton'
+import {
+    adminModalBodyClassName,
+    adminModalOverlayClassName,
+    adminModalPanelClassName,
+} from '../ui/ModalComponents/adminModalStyles'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 
 const focusRing =
@@ -119,7 +124,7 @@ export const ActivityModal = ({
 
     return (
         <div
-            className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
+            className={`${adminModalOverlayClassName} z-[70]`}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !saving) onClose()
             }}
@@ -128,9 +133,9 @@ export const ActivityModal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="activity-modal-heading"
-                className="booking-scrollbar max-h-[min(92dvh,760px)] w-full min-w-0 max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+                className={`${adminModalPanelClassName} max-w-lg`}
             >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
                     <div className="min-w-0">
                         <h2
                             id="activity-modal-heading"
@@ -153,7 +158,7 @@ export const ActivityModal = ({
                     </button>
                 </div>
 
-                <div className="mt-5 space-y-4">
+                <div className={`${adminModalBodyClassName} space-y-4`}>
                     <label className="block">
                         <span className="block text-xs font-semibold text-slate-700 sm:text-sm">
                             Name <span aria-hidden="true">*</span>
@@ -413,11 +418,6 @@ const ManageActivities = () => {
     return (
         <main className="min-h-screen bg-white pb-12 text-slate-900">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-                <BackButton
-                    fallback="/websiteManager"
-                    label="Back to Website manager"
-                    className="self-start"
-                />
                 <section className="flex flex-col gap-5 rounded-[20px] bg-[#0066FF] p-6 text-white shadow-[0_12px_32px_rgba(0,102,255,0.22)] sm:p-8 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                         <h1 className="font-jakarta-serif text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">
@@ -439,9 +439,16 @@ const ManageActivities = () => {
                 </section>
 
                 <div className="rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.025)]">
-                    <div className="flex flex-col gap-4 p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 p-3 sm:p-4">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                            <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-500">
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+                                <BackButton
+                                    fallback="/websiteManager"
+                                    label="Back"
+                                    showIcon={false}
+                                    variant="secondary"
+                                    className="mr-1"
+                                />
                                 <span className="rounded-full bg-slate-100 px-3 py-1.5">
                                     All: {counts.all}
                                 </span>

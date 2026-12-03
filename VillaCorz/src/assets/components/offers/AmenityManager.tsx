@@ -7,6 +7,12 @@ import {
     updateAmenity,
 } from '../../../services/amenityService'
 import type { Amenity, AmenityPayload } from '../../../services/types'
+import {
+    adminModalBodyClassName,
+    adminModalHeaderClassName,
+    adminModalOverlayClassName,
+    adminModalPanelClassName,
+} from '../ui/ModalComponents/adminModalStyles'
 import { AmenityTag } from '../ui/AmenityTag'
 
 type AmenityManagerProps = {
@@ -136,7 +142,7 @@ const AmenityManager = ({
 
     return (
         <div
-            className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/55 p-3 pt-12 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[4px] sm:p-4"
+            className={`${adminModalOverlayClassName} z-[120]`}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !saving) onClose()
             }}
@@ -145,9 +151,9 @@ const AmenityManager = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="amenity-manager-title"
-                className="max-h-[min(92dvh,48rem)] w-full min-w-0 max-w-3xl overflow-y-auto overscroll-contain rounded-none border border-[#0066FF]/15 bg-white font-jakarta shadow-[0_24px_80px_rgba(0,48,121,0.22)]"
+                className={`${adminModalPanelClassName} max-w-3xl`}
             >
-                <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[rgba(0,0,0,0.06)] bg-white/95 px-5 py-5 backdrop-blur sm:px-6">
+                <header className={adminModalHeaderClassName}>
                     <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0066FF]">
                             Catalogue / Features
@@ -173,7 +179,7 @@ const AmenityManager = ({
                     </button>
                 </header>
 
-                <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
+                <div className={`${adminModalBodyClassName} space-y-5`}>
                     {error && (
                         <p
                             role="alert"

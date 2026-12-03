@@ -55,14 +55,20 @@ class DashboardController extends Controller
 
         // --- Current window metrics ---
         $revenue = (float) Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+            ->selectRaw('COALESCE(SUM(amount - refunded_amount), 0) as net')
+            ->value('net');
 
         $paidCount = Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$start, $end])
             ->count();
+
+        $refundedAmount = (float) Payment::query()
+            ->whereIn('status', ['refund_pending', 'refunded'])
+            ->whereBetween('last_refunded_at', [$start, $end])
+            ->sum('refunded_amount');
 
         $checkIns = Booking::query()
             ->whereIn('status', ['confirmed', 'completed'])
@@ -114,13 +120,13 @@ class DashboardController extends Controller
 
         $revenueByWeekday = array_fill(0, 7, 0.0);
         Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$start, $end])
-            ->get(['amount', 'paid_at'])
+            ->get(['amount', 'refunded_amount', 'paid_at'])
             ->each(function (Payment $payment) use (&$revenueByWeekday) {
                 if ($payment->paid_at !== null) {
                     $weekday = Carbon::parse($payment->paid_at)->dayOfWeek;
-                    $revenueByWeekday[$weekday] += (float) $payment->amount;
+                    $revenueByWeekday[$weekday] += ((float) $payment->amount - (float) ($payment->refunded_amount ?? 0));
                 }
             });
 
@@ -133,7 +139,7 @@ class DashboardController extends Controller
                 $query->where('status', 'confirmed')
                     ->whereDate('check_in', '<', $end->toDateString())
                     ->whereDate('check_out', '>', $start->toDateString())
-                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->where('status', 'paid'));
+                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->whereIn('status', ['paid', 'refund_pending', 'refunded']));
             })
             ->with('booking:id,nights,check_in,check_out')
             ->get();
@@ -163,12 +169,13 @@ class DashboardController extends Controller
         $activeServiceCount = $services->where('status', 'active')->count();
         $availableRoomNights = $activeServiceCount * $days;
         $bookedForwardRevenue = (float) Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereHas('booking', function ($query) {
                 $query->where('status', 'confirmed')
                     ->whereBetween('check_in', [now()->toDateString(), now()->addDays(30)->toDateString()]);
             })
-            ->sum('amount');
+            ->selectRaw('COALESCE(SUM(amount - refunded_amount), 0) as net')
+            ->value('net');
 
         $availability = $offerMetricsQuery->availability();
         $demandForecast = $this->buildDemandForecast(
@@ -198,9 +205,10 @@ class DashboardController extends Controller
 
         // --- Previous window metrics (for deltas) ---
         $prevRevenue = (float) Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$prevStart, $prevEnd])
-            ->sum('amount');
+            ->selectRaw('COALESCE(SUM(amount - refunded_amount), 0) as net')
+            ->value('net');
 
         $prevCheckIns = Booking::query()
             ->whereIn('status', ['confirmed', 'completed'])
@@ -221,7 +229,7 @@ class DashboardController extends Controller
             ->count();
 
         $prevPaidCount = Payment::query()
-            ->where('status', 'paid')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$prevStart, $prevEnd])
             ->count();
 
@@ -259,8 +267,8 @@ class DashboardController extends Controller
             ->pluck('total', 'day');
 
         $revenueByDay = Payment::query()
-            ->selectRaw('DATE(paid_at) as day, COALESCE(SUM(amount), 0) as total')
-            ->where('status', 'paid')
+            ->selectRaw('DATE(paid_at) as day, COALESCE(SUM(amount - refunded_amount), 0) as total')
+            ->whereIn('status', ['paid', 'refund_pending', 'refunded'])
             ->whereBetween('paid_at', [$start, $end])
             ->groupBy('day')
             ->pluck('total', 'day');
@@ -325,6 +333,7 @@ class DashboardController extends Controller
                 'end' => $endDate,
                 'metrics' => [
                     'revenue' => $revenue,
+                    'refunded_amount' => $refundedAmount,
                     'paid_count' => $paidCount,
                     'check_ins' => $checkIns,
                     'new_bookings' => $newBookings,
@@ -735,7 +744,7 @@ class DashboardController extends Controller
                 $query->where('status', 'confirmed')
                     ->whereDate('check_in', '<', $forwardEnd)
                     ->whereDate('check_out', '>', $forwardStart)
-                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->where('status', 'paid'));
+                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->whereIn('status', ['paid', 'refund_pending', 'refunded']));
             })
             ->with('booking:id,check_in,check_out')
             ->get(['service_id', 'booking_id']);
@@ -865,7 +874,7 @@ class DashboardController extends Controller
                 $query->whereIn('status', ['confirmed', 'completed'])
                     ->whereDate('check_in', '<=', $endKey)
                     ->whereDate('check_out', '>=', $startKey)
-                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->where('status', 'paid'));
+                    ->whereHas('payments', fn ($paymentQuery) => $paymentQuery->whereIn('status', ['paid', 'refund_pending', 'refunded']));
             })
             ->whereHas('service', fn ($serviceQuery) => $serviceQuery->where('status', 'active'))
             ->with('booking:id,check_in,check_out,paid_days,nights')

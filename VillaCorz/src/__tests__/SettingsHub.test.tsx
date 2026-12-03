@@ -92,4 +92,32 @@ describe('SettingsHub', () => {
             await screen.findByText('villacorz-backup-20261124-000000.sql'),
         ).toBeInTheDocument()
     })
+
+    it('keeps long backup history compact until expanded', async () => {
+        authState.role = 'admin'
+        backupMocks.listBackups.mockResolvedValueOnce({
+            data: {
+                success: true,
+                data: [1, 2, 3, 4].map((number) => ({
+                    filename: `backup-${number}.sql`,
+                    size: 1024,
+                    created_at: '2026-11-24T00:00:00+00:00',
+                })),
+            },
+        })
+
+        render(
+            <MemoryRouter>
+                <SettingsHub />
+            </MemoryRouter>,
+        )
+
+        expect(await screen.findByText('backup-1.sql')).toBeInTheDocument()
+        expect(screen.queryByText('backup-4.sql')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Show all 4 backups' }))
+        expect(screen.getByText('backup-4.sql')).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Show fewer backups' }),
+        ).toHaveAttribute('aria-expanded', 'true')
+    })
 })

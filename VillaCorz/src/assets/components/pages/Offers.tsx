@@ -291,7 +291,7 @@ const Offers = () => {
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-3 py-5 sm:gap-6 sm:px-6 sm:py-8 lg:px-8">
                 <section className="flex min-w-0 flex-col justify-center rounded-[20px] bg-[#0066FF] p-5 text-white shadow-[0_12px_32px_rgba(0,102,255,0.22)] sm:p-8">
                     <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0">
+                        <div className="w-full min-w-0 sm:w-40">
                             <h1 className="text-left font-jakarta-serif text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">
                                 <span className="block">Website</span>
                                 <span className="block">manager</span>
@@ -404,7 +404,7 @@ const Offers = () => {
                                         updateParams({ search: value || null })
                                     }
                                 />
-                                <div className="min-w-0">
+                                <div className="min-w-0 sm:min-w-[11rem]">
                                     <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                         Sort by
                                     </span>
@@ -419,8 +419,9 @@ const Offers = () => {
                                             label: option.label,
                                         }))}
                                         showTags={false}
-                                        size="md"
+                                        size="lg"
                                         menuWidth={200}
+                                        className="glide-select--fill"
                                     />
                                 </div>
                             </div>

@@ -98,9 +98,10 @@ it('keeps the amenity dialog responsive', () => {
     expect(dialog).toHaveClass(
         'max-h-[min(92dvh,48rem)]',
         'min-w-0',
-        'overflow-y-auto',
-        'overscroll-contain',
+        'overflow-hidden',
+        'rounded-2xl',
     )
+    expect(dialog.querySelector('.overflow-y-auto')).toBeInTheDocument()
     expect(screen.getByLabelText(/amenity name/i)).toHaveClass(
         'text-base',
         'lg:text-sm',

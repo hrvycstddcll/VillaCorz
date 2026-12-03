@@ -78,7 +78,7 @@ class PresentationRevenue2026Seeder extends Seeder
                     $booking = Booking::create([
                         'user_id' => $customer->id,
                         'reference' => $reference,
-                        'contact_name' => '[DEMO] '.trim($customer->firstname.' '.$customer->lastname),
+                        'contact_name' => trim($customer->firstname.' '.$customer->lastname),
                         'contact_email' => $customer->email,
                         'contact_phone' => null,
                         'check_in' => $checkIn,
@@ -106,7 +106,7 @@ class PresentationRevenue2026Seeder extends Seeder
                     BookingRoom::create([
                         'booking_id' => $booking->id,
                         'service_id' => $service->id,
-                        'service_name' => '[DEMO] '.$service->name,
+                        'service_name' => $service->name,
                         'kind' => $service->kind,
                         'adults' => 2,
                         'kids' => 0,

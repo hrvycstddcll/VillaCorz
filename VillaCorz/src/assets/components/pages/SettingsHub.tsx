@@ -19,7 +19,7 @@ import {
 } from '../../../services/backupService'
 
 const optionCardClassName =
-    'group flex w-full items-start gap-4 rounded-2xl border border-transparent bg-white p-5 text-left shadow-[0_4px_18px_rgba(15,23,42,0.08)] transition-[border-color,box-shadow] duration-150 hover:border-[#006dfc]/20 hover:shadow-[0_8px_24px_rgba(15,23,42,0.12)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]'
+    'group flex w-full items-start gap-4 rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] duration-150 hover:border-[#006dfc]/25 hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] sm:p-5'
 
 const optionChevronClassName =
     'mt-2.5 size-5 shrink-0 text-slate-400 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-[#006dfc] motion-reduce:transition-none'
@@ -29,6 +29,7 @@ const SettingsHub = () => {
     const { user, logout } = useAuth()
     const [showLogoutModal, setShowLogoutModal] = useState(false)
     const [backups, setBackups] = useState<BackupFile[]>([])
+    const [showAllBackups, setShowAllBackups] = useState(false)
     const [backupBusy, setBackupBusy] = useState(false)
     const [backupError, setBackupError] = useState<string | null>(null)
     const isAdmin = user?.role === 'admin'
@@ -116,26 +117,28 @@ const SettingsHub = () => {
         }
     }
 
-    return (
-        <main className="min-h-svh bg-slate-50 px-4 pb-12 pt-8 font-poppins sm:px-7 sm:pt-10">
-            <div className="mx-auto w-full max-w-3xl">
-                <BackButton className="mb-4" />
+    const visibleBackups = showAllBackups ? backups : backups.slice(0, 3)
 
-                <header className="mb-8">
-                    <p className="text-sm font-semibold uppercase tracking-[0.12em] text-[#006dfc]">
+    return (
+        <main className="min-h-svh bg-slate-50 px-4 pb-10 pt-6 font-poppins sm:px-7 sm:pt-8">
+            <div className="mx-auto w-full max-w-3xl">
+                <BackButton className="mb-5" variant="secondary" />
+
+                <header className="mb-6">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#006dfc]">
                         Your account
                     </p>
-                    <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+                    <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
                         Settings
                     </h1>
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+                    <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
                         Manage your account details, sign-in security, and this
                         session.
                     </p>
                 </header>
 
                 {user && (
-                    <div className="mb-8 flex items-center gap-4 rounded-2xl bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.08)]">
+                    <div className="mb-6 flex items-center gap-4 rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
                         <span
                             aria-hidden="true"
                             className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#006dfc]/10 text-base font-semibold text-[#006dfc]"
@@ -153,7 +156,7 @@ const SettingsHub = () => {
                     </div>
                 )}
 
-                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
+                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
                     Account
                 </h2>
 
@@ -209,26 +212,26 @@ const SettingsHub = () => {
                 </div>
 
                 {isAdmin ? (
-                    <section className="mt-8" aria-label="System backups">
-                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
+                    <section className="mt-7" aria-label="System backups">
+                        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
                             System
                         </h2>
-                        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.08)]">
+                        <div className="rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <p className="text-base font-semibold text-slate-900">
-                                        Save backup
+                                        Database backup
                                     </p>
                                     <p className="mt-1 text-sm leading-5 text-slate-600">
-                                        Download a plain SQL backup of the
-                                        database.
+                                        Save a SQL snapshot, then download it from
+                                        recent backups.
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={handleCreateBackup}
                                     disabled={backupBusy}
-                                    className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#006dfc] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0057c9] disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#006dfc] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0057c9] disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {backupBusy ? (
                                         <Loader2
@@ -255,47 +258,73 @@ const SettingsHub = () => {
                             )}
 
                             {backups.length > 0 ? (
-                                <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
-                                    {backups.map((backup) => (
-                                        <li
-                                            key={backup.filename}
-                                            className="flex flex-wrap items-center justify-between gap-3 py-3"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate font-mono text-xs text-slate-700">
-                                                    {backup.filename}
-                                                </p>
-                                                <p className="mt-0.5 text-xs text-slate-500">
-                                                    {new Date(
-                                                        backup.created_at,
-                                                    ).toLocaleString()}{' '}
-                                                    ·{' '}
-                                                    {(
-                                                        backup.size / 1024 / 1024
-                                                    ).toFixed(2)}{' '}
-                                                    MB
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    handleDownloadBackup(
-                                                        backup.filename,
-                                                    )
-                                                }
-                                                disabled={backupBusy}
-                                                aria-label={`Download ${backup.filename}`}
-                                                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                <div className="mt-4 border-t border-slate-100 pt-3">
+                                    <div className="mb-1 flex items-center justify-between gap-3">
+                                        <h3 className="text-xs font-semibold text-slate-700">
+                                            Recent backups
+                                        </h3>
+                                        <span className="text-xs text-slate-500">
+                                            {backups.length} saved
+                                        </span>
+                                    </div>
+                                    <ul className="divide-y divide-slate-100">
+                                        {visibleBackups.map((backup) => (
+                                            <li
+                                                key={backup.filename}
+                                                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
                                             >
-                                                <Download
-                                                    aria-hidden="true"
-                                                    className="size-3.5"
-                                                />
-                                                Download
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-mono text-xs font-medium text-slate-700">
+                                                        {backup.filename}
+                                                    </p>
+                                                    <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                                                        {new Date(
+                                                            backup.created_at,
+                                                        ).toLocaleString()}{' '}
+                                                        ·{' '}
+                                                        {(
+                                                            backup.size /
+                                                            1024 /
+                                                            1024
+                                                        ).toFixed(2)}{' '}
+                                                        MB
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleDownloadBackup(
+                                                            backup.filename,
+                                                        )
+                                                    }
+                                                    disabled={backupBusy}
+                                                    aria-label={`Download ${backup.filename}`}
+                                                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                                >
+                                                    <Download
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
+                                                    Download
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {backups.length > 3 && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowAllBackups((expanded) => !expanded)
+                                            }
+                                            aria-expanded={showAllBackups}
+                                            className="mt-2 min-h-10 rounded-lg px-3 text-sm font-semibold text-[#006dfc] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]"
+                                        >
+                                            {showAllBackups
+                                                ? 'Show fewer backups'
+                                                : `Show all ${backups.length} backups`}
+                                        </button>
+                                    )}
+                                </div>
                             ) : (
                                 <p className="mt-4 text-xs text-slate-500">
                                     No backups saved yet.
