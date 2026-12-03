@@ -17,7 +17,7 @@ import GooeyNav, { type GooeyNavChild, type GooeyNavItem } from '../CssComponent
 import { useAuth } from '../../../../services/useAuth'
 import { scrollToHash, scrollToTop } from '../../../../lib/smoothScroll'
 
-const buttonColor = '#3d8bff'
+
 
 const isPlainClick = (event: MouseEvent<HTMLAnchorElement>) =>
     !event.defaultPrevented &&
@@ -536,11 +536,11 @@ const Navbar = () => {
             href === activeHref ? mobileSubItemActiveClassName : ''
         }`
 
-    const desktopActionLabel = loading ? null : user ? 'SETTINGS' : 'LOGIN'
+    const desktopActionLabel = loading ? null : 'SETTINGS'
 
     const handleDesktopAction = () => {
         setOpenDropdownIndex(null)
-        navigate(user ? '/settings' : '/auth?mode=login')
+        navigate('/settings')
     }
 
     return (
@@ -842,46 +842,27 @@ const Navbar = () => {
                             </div>
                         )}
 
-                        {user && (
-                            <div className="mt-1 border-t border-black/10 pt-2">
-                                <ul>
-                                    <li>
-                                        <Link
-                                            to="/settings"
-                                            onClick={closeMobile}
-                                            aria-current={
-                                                location.pathname === '/settings'
-                                                    ? 'page'
-                                                    : undefined
-                                            }
-                                            className={`${mobileItemClassName} ${
-                                                location.pathname === '/settings'
-                                                    ? mobileSubItemActiveClassName
-                                                    : ''
-                                            }`}
-                                        >
-                                            Settings
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-                        )}
-
-                        <div className="px-1 pb-1 pt-2">
-                            {!loading && !user && (
-                                <DirectionalButton
-                                    type="button"
-                                    fillColor={buttonColor}
-                                    style={{ backgroundColor: buttonColor }}
-                                    onClick={() => {
-                                        closeMobile()
-                                        navigate('/auth?mode=login')
-                                    }}
-                                    className="w-full px-5 py-3.5 text-[clamp(0.875rem,2.4vw,1rem)] font-semibold tracking-wide text-white transition hover:brightness-110"
-                                >
-                                    LOGIN
-                                </DirectionalButton>
-                            )}
+                        <div className="mt-1 border-t border-black/10 pt-2">
+                            <ul>
+                                <li>
+                                    <Link
+                                        to="/settings"
+                                        onClick={closeMobile}
+                                        aria-current={
+                                            location.pathname === '/settings'
+                                                ? 'page'
+                                                : undefined
+                                        }
+                                        className={`${mobileItemClassName} ${
+                                            location.pathname === '/settings'
+                                                ? mobileSubItemActiveClassName
+                                                : ''
+                                        }`}
+                                    >
+                                        Settings
+                                    </Link>
+                                </li>
+                            </ul>
                         </div>
                     </div>
                 </div>

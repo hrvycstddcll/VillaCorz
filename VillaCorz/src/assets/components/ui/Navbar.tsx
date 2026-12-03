@@ -23,11 +23,10 @@ import {
 } from 'lucide-react'
 import DirectionalButton from './DirectionalButton'
 import GooeyNav, { type GooeyNavChild, type GooeyNavItem } from './GooeyNav'
-import SettingsNotch from './SettingsNotch'
 import { useAuth } from '../../../services/useAuth'
 import { scrollToHash, scrollToTop } from '../../../lib/smoothScroll'
 
-const buttonColor = '#3d8bff'
+
 
 const servicesLinks: GooeyNavChild[] = [
     {
@@ -640,20 +639,18 @@ const Navbar = () => {
                     </div>
                 </div>
 
-                {!loading && !user && (
+                {!loading && (
                     <div className="absolute right-0 top-[30px] hidden -translate-y-1/2 items-center lg:flex">
                         <DirectionalButton
                             fillColor="#ffffff"
                             textColor="#006dfc"
-                            onClick={() => navigate('/auth?mode=login')}
+                            onClick={() => navigate('/settings')}
                             className="bg-[#006dfc] px-5 py-2.5 font-poppins text-[clamp(0.6875rem,0.8vw,0.75rem)] font-semibold tracking-wide text-white"
                         >
-                            LOGIN
+                            SETTINGS
                         </DirectionalButton>
                     </div>
                 )}
-
-                {!loading && user && <SettingsNotch />}
 
                 <div
                     ref={panelRef}
@@ -781,46 +778,27 @@ const Navbar = () => {
                             </div>
                         )}
 
-                        {user && (
-                            <div className="mt-1 border-t border-black/10 pt-2">
-                                <ul>
-                                    <li>
-                                        <Link
-                                            to="/settings"
-                                            onClick={closeMobile}
-                                            aria-current={
-                                                location.pathname === '/settings'
-                                                    ? 'page'
-                                                    : undefined
-                                            }
-                                            className={`${mobileItemClassName} ${
-                                                location.pathname === '/settings'
-                                                    ? mobileSubItemActiveClassName
-                                                    : ''
-                                            }`}
-                                        >
-                                            Settings
-                                        </Link>
-                                    </li>
-                                </ul>
-                            </div>
-                        )}
-
-                        <div className="px-1 pb-1 pt-2">
-                            {!loading && !user && (
-                                <DirectionalButton
-                                    type="button"
-                                    fillColor={buttonColor}
-                                    style={{ backgroundColor: buttonColor }}
-                                    onClick={() => {
-                                        closeMobile()
-                                        navigate('/auth?mode=login')
-                                    }}
-                                    className="w-full px-5 py-3.5 text-[clamp(0.875rem,2.4vw,1rem)] font-semibold tracking-wide text-white transition hover:brightness-110"
-                                >
-                                    LOGIN
-                                </DirectionalButton>
-                            )}
+                        <div className="mt-1 border-t border-black/10 pt-2">
+                            <ul>
+                                <li>
+                                    <Link
+                                        to="/settings"
+                                        onClick={closeMobile}
+                                        aria-current={
+                                            location.pathname === '/settings'
+                                                ? 'page'
+                                                : undefined
+                                        }
+                                        className={`${mobileItemClassName} ${
+                                            location.pathname === '/settings'
+                                                ? mobileSubItemActiveClassName
+                                                : ''
+                                        }`}
+                                    >
+                                        Settings
+                                    </Link>
+                                </li>
+                            </ul>
                         </div>
                     </div>
                 </div>

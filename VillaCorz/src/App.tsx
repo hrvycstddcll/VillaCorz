@@ -273,13 +273,13 @@ function AppRoutes() {
                 <Route path="/payment" element={<Navigate to="/services" replace />} />
                 <Route path="/payment/:reference" element={<Payment />} />
 
+                <Route path="/settings" element={<SettingsHub />} />
                 <Route element={<AuthenticatedRoute />}>
                     <Route
                         path="/reservation"
                         element={<Services reservationOnly />}
                     />
                     <Route path="/bookings" element={<MyBookings />} />
-                    <Route path="/settings" element={<SettingsHub />} />
                     <Route path="/account/settings" element={<AccountSettings />} />
                 </Route>
                 <Route path="/home" element={<Navigate to="/" replace />} />
