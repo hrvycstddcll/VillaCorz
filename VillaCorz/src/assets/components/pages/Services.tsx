@@ -319,15 +319,26 @@ export default function Services({
         ],
     )
 
-    const updateGuestCount = (guestType: 'adults' | 'kids', amount: number) => {
+    const clampGuestCount = (guestType: 'adults' | 'kids', value: number) => {
         const selectedRoomCount = selectedRoomIds.length
         const minimum = guestType === 'adults' ? Math.max(1, selectedRoomCount) : 0
-        const nextGuestCounts = {
-            ...guestCounts,
-            [guestType]: Math.max(minimum, guestCounts[guestType] + amount),
-        }
+        const maximum = 60
+        return Math.min(maximum, Math.max(minimum, Math.floor(value)))
+    }
 
-        setGuestCounts(nextGuestCounts)
+    const updateGuestCount = (guestType: 'adults' | 'kids', amount: number) => {
+        setGuestCounts((current) => ({
+            ...current,
+            [guestType]: clampGuestCount(guestType, current[guestType] + amount),
+        }))
+    }
+
+    const setGuestCountValue = (guestType: 'adults' | 'kids', value: number) => {
+        if (!Number.isFinite(value)) return
+        setGuestCounts((current) => ({
+            ...current,
+            [guestType]: clampGuestCount(guestType, value),
+        }))
     }
 
     const hasSelectedRooms = selectedRoomIds.length > 0
@@ -1022,6 +1033,7 @@ export default function Services({
                     unavailableDates={unavailableDates}
                     onUnavailableDate={handleUnavailableDate}
                     onGuestCountChange={updateGuestCount}
+                    onGuestCountSet={setGuestCountValue}
                     nextLabel={footerNext.label}
                     nextDisabled={footerNext.disabled}
                     showNext={currentStep < 3}

@@ -34,6 +34,7 @@ type ServicesStepperFooterProps = {
     unavailableDates?: string[]
     onUnavailableDate?: (date: string) => void
     onGuestCountChange: (guestType: 'adults' | 'kids', amount: number) => void
+    onGuestCountSet: (guestType: 'adults' | 'kids', value: number) => void
     nextLabel: string
     nextDisabled?: boolean
     showNext?: boolean
@@ -53,6 +54,8 @@ const FOCUSABLE_SELECTOR = [
 ].join(', ')
 
 /** Sticky booking controls with date and guest editors on Step 1 only. */
+const MAX_GUESTS = 60
+
 const ServicesStepperFooter = ({
     currentStep,
     fields,
@@ -68,6 +71,7 @@ const ServicesStepperFooter = ({
     unavailableDates = [],
     onUnavailableDate,
     onGuestCountChange,
+    onGuestCountSet,
     nextLabel,
     nextDisabled = false,
     showNext = true,
@@ -78,6 +82,10 @@ const ServicesStepperFooter = ({
 }: ServicesStepperFooterProps) => {
     const [popover, setPopover] = useState<Popover>(null)
     const [expandedStep, setExpandedStep] = useState<number | null>(null)
+    const [guestDrafts, setGuestDrafts] = useState<{ adults: string | null; kids: string | null }>({
+        adults: null,
+        kids: null,
+    })
     const isExpanded = currentStep === 1 && expandedStep === 1
     const containerRef = useRef<HTMLDivElement | null>(null)
     const popoverRef = useRef<HTMLDivElement | null>(null)
@@ -152,6 +160,27 @@ const ServicesStepperFooter = ({
         }
         lastTriggerRef.current = trigger
         setPopover(next)
+    }
+
+    const guestLimit = (guestType: 'adults' | 'kids') =>
+        guestType === 'adults'
+            ? { min: Math.max(1, selectedRoomCount), max: MAX_GUESTS }
+            : { min: 0, max: MAX_GUESTS }
+
+    const commitGuestDraft = (guestType: 'adults' | 'kids') => {
+        const draft = guestDrafts[guestType]
+        if (draft === null) return
+
+        if (draft.trim() === '') {
+            setGuestDrafts((current) => ({ ...current, [guestType]: null }))
+            return
+        }
+
+        const parsed = Number.parseInt(draft, 10)
+        if (!Number.isNaN(parsed)) {
+            onGuestCountSet(guestType, parsed)
+        }
+        setGuestDrafts((current) => ({ ...current, [guestType]: null }))
     }
 
     const previousButton = onPrevious && (
@@ -352,35 +381,36 @@ const ServicesStepperFooter = ({
                                             key: 'adults',
                                             label: 'Adults',
                                             value: adults,
-                                            min: Math.max(1, selectedRoomCount),
                                         },
                                         {
                                             key: 'kids',
                                             label: 'Children 7+',
                                             value: children,
-                                            min: 0,
                                         },
                                     ] as const
-                                    ).map(({ key, label, value, min }) => {
+                                    ).map(({ key, label, value }) => {
+                                        const { min, max } = guestLimit(key)
                                         const personLabel =
                                             key === 'adults'
                                                 ? 'adult'
                                                 : 'child aged 7 or older'
+                                        const inputId = `guest-count-${key}`
 
                                         return (
                                             <div
                                                 key={key}
                                                 className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2"
                                             >
-                                                <span className="font-poppins text-sm text-slate-700">
+                                                <label htmlFor={inputId} className="font-poppins text-sm text-slate-700">
                                                     {label}
-                                                </span>
+                                                </label>
                                                 <div className="flex items-center gap-2">
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
+                                                        onClick={() => {
+                                                            setGuestDrafts((current) => ({ ...current, [key]: null }))
                                                             onGuestCountChange(key, -1)
-                                                        }
+                                                        }}
                                                         disabled={value <= min}
                                                         aria-label={`Remove one ${personLabel}`}
                                                         className="grid size-9 place-items-center rounded-full border border-[#006dfc] text-[#006dfc] disabled:cursor-not-allowed disabled:opacity-40"
@@ -390,16 +420,39 @@ const ServicesStepperFooter = ({
                                                             aria-hidden="true"
                                                         />
                                                     </button>
-                                                    <span className="w-6 text-center font-jakarta text-sm font-semibold tabular-nums text-slate-800">
-                                                        {value}
-                                                    </span>
+                                                    <input
+                                                        id={inputId}
+                                                        type="number"
+                                                        inputMode="numeric"
+                                                        min={min}
+                                                        max={max}
+                                                        step={1}
+                                                        value={guestDrafts[key] ?? String(value)}
+                                                        onChange={(event) => {
+                                                            const next = event.target.value
+                                                            if (next === '' || /^\d+$/.test(next)) {
+                                                                setGuestDrafts((current) => ({ ...current, [key]: next }))
+                                                            }
+                                                        }}
+                                                        onBlur={() => commitGuestDraft(key)}
+                                                        onKeyDown={(event) => {
+                                                            if (event.key === 'Enter') {
+                                                                event.preventDefault()
+                                                                commitGuestDraft(key)
+                                                            }
+                                                        }}
+                                                        aria-label={label}
+                                                        className="h-9 w-14 rounded-md border border-slate-200 bg-white text-center font-jakarta text-sm font-semibold tabular-nums text-slate-800 focus:border-[#006dfc] focus:outline-none focus:ring-2 focus:ring-[#006dfc]/20"
+                                                    />
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
+                                                        onClick={() => {
+                                                            setGuestDrafts((current) => ({ ...current, [key]: null }))
                                                             onGuestCountChange(key, 1)
-                                                        }
+                                                        }}
+                                                        disabled={value >= max}
                                                         aria-label={`Add one ${personLabel}`}
-                                                        className="grid size-9 place-items-center rounded-full border border-[#006dfc] text-[#006dfc]"
+                                                        className="grid size-9 place-items-center rounded-full border border-[#006dfc] text-[#006dfc] disabled:cursor-not-allowed disabled:opacity-40"
                                                     >
                                                         <Plus
                                                             className="size-3.5"

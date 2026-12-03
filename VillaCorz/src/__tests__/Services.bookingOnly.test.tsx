@@ -224,6 +224,43 @@ describe('Services availability flows', () => {
         expect(guestPicker).toHaveTextContent('combined included capacity')
     })
 
+    it('allows typing guest counts for fast entry', async () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: { booking: prefilledBooking },
+                    },
+                ]}
+            >
+                <Services />
+            </MemoryRouter>,
+        )
+
+        const footer = screen.getByRole('region', {
+            name: 'Stay dates and guests',
+        })
+        fireEvent.click(
+            await within(footer).findByRole('button', { name: 'Choose guests' }),
+        )
+
+        const guestPicker = screen.getByRole('dialog', { name: 'Choose guests' })
+        const adultsInput = within(guestPicker).getByRole('spinbutton', { name: 'Adults' })
+
+        fireEvent.change(adultsInput, { target: { value: '35' } })
+        fireEvent.blur(adultsInput)
+
+        expect(adultsInput).toHaveValue(35)
+        expect(
+            within(footer).getByRole('button', { name: 'Choose guests' }),
+        ).toHaveTextContent('35 adults')
+
+        fireEvent.change(adultsInput, { target: { value: '99' } })
+        fireEvent.blur(adultsInput)
+        expect(adultsInput).toHaveValue(60)
+    })
+
     it('continues from Dates & Rooms to Add-ons only after dates and rooms are valid', async () => {
         render(
             <MemoryRouter>
