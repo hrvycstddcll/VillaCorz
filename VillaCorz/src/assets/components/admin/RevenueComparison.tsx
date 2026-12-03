@@ -6,7 +6,7 @@ import type {
     RevenueComparisonResponse,
 } from '../../../services/types'
 import { money } from '../../../lib/format'
-import AdminCard from './AdminCard'
+// AdminCard removed: RevenueComparison renders inside Reports' comparison disclosure.
 import DashboardLineChart, {
     type DashboardChartPoint,
     type DashboardChartSeries,
@@ -80,7 +80,7 @@ const formatDate = (value: string) => {
 }
 
 const formatPeriod = ({ from, to }: DatePeriod) =>
-    `${formatDate(from)} – ${formatDate(to)}`
+    `${formatDate(from)} --- ${formatDate(to)}`
 
 const isSamePeriodPair = (left: PeriodPair, right: PeriodPair) =>
     left.current.from === right.current.from &&
@@ -105,7 +105,7 @@ const seriesForChart = (
         const previousPoint = data.previous.series[index]
         return {
             label: numberFormatter.format(index + 1),
-            fullLabel: `Day ${index + 1} · ${formatDate(point.date)} vs ${formatDate(previousPoint.date)}`,
+            fullLabel: `Day ${index + 1} -- ${formatDate(point.date)} vs ${formatDate(previousPoint.date)}`,
             values: {
                 current: point.revenue,
                 previous: previousPoint.revenue,
@@ -119,13 +119,13 @@ const chartSeries = (
 ): DashboardChartSeries[] => [
     {
         key: 'current',
-        label: `Period A · ${formatPeriod(currentPeriod)}`,
+        label: `Period A -- ${formatPeriod(currentPeriod)}`,
         color: '#006dfc',
         strokeWidth: 2,
     },
     {
         key: 'previous',
-        label: `Period B · ${formatPeriod(previousPeriod)}`,
+        label: `Period B -- ${formatPeriod(previousPeriod)}`,
         color: '#94a3b8',
         strokeDasharray: '5 5',
     },
@@ -334,15 +334,12 @@ const RevenueComparison = () => {
                 : ''
 
     return (
-        <AdminCard className="min-w-0">
+        <div className="min-w-0">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                     <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                        Paid transactions · PHP
+                        Paid transactions ? PHP
                     </p>
-                    <h2 className="mt-1 font-jakarta-serif text-xl font-bold tracking-tight text-slate-900">
-                        Revenue comparison
-                    </h2>
                     <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
                         Compare paid revenue across two equal-length date windows. This is collected
                         revenue, not profit.
@@ -399,7 +396,7 @@ const RevenueComparison = () => {
             {loading ? (
                 <div role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm text-slate-500">
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Loading paid revenue…
+                    Loading paid revenue---
                 </div>
             ) : error ? (
                 <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
@@ -416,7 +413,7 @@ const RevenueComparison = () => {
                 <>
                     <div className="mt-6 grid grid-cols-1 gap-5 border-b border-[rgba(0,0,0,0.06)] pb-5 sm:grid-cols-3">
                         <PeriodMetric
-                            label={`Period A · ${formatPeriod(applied.current)}`}
+                            label={`Period A -- ${formatPeriod(applied.current)}`}
                             amount={data.current.revenue}
                             paidCount={data.current.paid_count}
                         />
@@ -435,11 +432,11 @@ const RevenueComparison = () => {
                             <p className="mt-1 text-xs text-slate-500">
                                 {percent === null
                                     ? 'Compared with zero paid revenue'
-                                    : `${difference > 0 ? '+' : difference < 0 ? '−' : ''}${money(Math.abs(difference))} vs Period B`}
+                                    : `${difference > 0 ? '+' : difference < 0 ? '---' : ''}${money(Math.abs(difference))} vs Period B`}
                             </p>
                         </div>
                         <PeriodMetric
-                            label={`Period B · ${formatPeriod(applied.previous)}`}
+                            label={`Period B -- ${formatPeriod(applied.previous)}`}
                             amount={data.previous.revenue}
                             paidCount={data.previous.paid_count}
                         />
@@ -497,7 +494,7 @@ const RevenueComparison = () => {
                                 ) : (
                                     <Sparkles className="size-4" aria-hidden="true" />
                                 )}
-                                {aiLoading ? 'Analyzing…' : aiDescription ? 'Regenerate description' : 'Generate description'}
+                                {aiLoading ? 'Analyzing---' : aiDescription ? 'Regenerate description' : 'Generate description'}
                             </button>
                         </div>
                         {aiError && (
@@ -505,7 +502,7 @@ const RevenueComparison = () => {
                         )}
                         {aiLoading && (
                             <p role="status" className="mt-3 text-sm text-slate-500">
-                                Analyzing the selected revenue windows…
+                                Analyzing the selected revenue windows---
                             </p>
                         )}
                         {aiDescription && (
@@ -516,7 +513,7 @@ const RevenueComparison = () => {
                     </div>
                 </>
             ) : null}
-        </AdminCard>
+        </div>
     )
 }
 
@@ -543,3 +540,5 @@ const PeriodMetric = ({
 )
 
 export default RevenueComparison
+
+

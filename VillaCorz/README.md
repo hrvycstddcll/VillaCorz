@@ -157,6 +157,13 @@ must include the frontend origin. The forecasting service is assumed to be at
 `https://villacorz-forecast.onrender.com`, and `PAYMENT_PUBLIC_URL` uses the
 backend origin so scanned QR codes reach the deployed API.
 
+The contact form requires `CONTACT_MAIL_TO` to be set on the Render API
+service to the inbox that should receive inquiries. The Render blueprint marks
+this value and `BREVO_API_KEY` as manually configured secrets (`sync: false`),
+so confirm both are present in the service's Environment settings. The
+blueprint uses the Brevo mailer; without `CONTACT_MAIL_TO`, the form returns
+503 with “The contact form is temporarily unavailable.”
+
 Production authentication uses Sanctum Bearer tokens: the frontend stores the
 token and sends `Authorization: Bearer <token>` on every API request. Cross-site
 session cookies and the local `sanctum/csrf-cookie` flow are not part of the
