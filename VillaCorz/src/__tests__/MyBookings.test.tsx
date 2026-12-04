@@ -208,10 +208,10 @@ describe('MyBookings', () => {
         fireEvent.click(screen.getByRole('button', { name: 'View ticket' }))
 
         expect(
-            screen.getByRole('region', { name: 'Your reservation ticket' }),
+            screen.getByRole('region', { name: 'Your stay at Villa Corz' }),
         ).toBeInTheDocument()
         expect(
-            screen.getByRole('button', { name: 'Save ticket as PNG' }),
+            screen.getByRole('button', { name: 'Save pass as PNG' }),
         ).toBeEnabled()
     })
 

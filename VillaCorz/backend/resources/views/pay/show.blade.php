@@ -22,54 +22,112 @@
         body {
             margin: 0;
             min-height: 100vh;
-            padding: 24px 14px 40px;
-            background: #eef2f7;
+            padding: 28px 20px 48px;
+            background: #f8fafc;
             color: var(--ink);
-            font-family: "Segoe UI", Roboto, Arial, sans-serif;
+            font-family: "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif;
         }
-        .shell { width: 100%; max-width: 440px; margin: 0 auto; }
+        .shell { width: 100%; max-width: 1080px; margin: 0 auto; }
         .brand {
-            text-align: center;
-            margin-bottom: 14px;
-            font-size: 11px;
-            letter-spacing: 0.32em;
-            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
             color: var(--muted);
+        }
+        .brand-mark {
+            display: grid;
+            width: 40px;
+            height: 40px;
+            place-items: center;
+            border-radius: 12px;
+            background: #eaf2ff;
+            color: var(--blue);
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+        }
+        .brand-name { display: grid; gap: 2px; }
+        .brand-name strong { color: var(--ink); font-size: 14px; letter-spacing: -0.02em; }
+        .brand-name span { font-size: 11px; }
+        .brand-context {
+            margin-left: 4px;
+            padding-left: 16px;
+            border-left: 1px solid var(--line);
+            font-size: 12px;
         }
         .card {
             background: #fff;
-            border-radius: 16px;
+            border: 1px solid rgba(15, 23, 42, 0.07);
+            border-radius: 22px;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03), 0 18px 42px rgba(15, 23, 42, 0.06);
         }
         .card-head {
-            background: var(--blue);
-            color: #fff;
-            padding: 22px 22px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 26px 30px;
+            border-bottom: 1px solid var(--line);
         }
         .card-head p {
-            margin: 0 0 6px;
+            margin: 0 0 7px;
             font-size: 10px;
-            letter-spacing: 0.24em;
+            font-weight: 700;
+            letter-spacing: 0.16em;
             text-transform: uppercase;
-            opacity: 0.82;
+            color: var(--blue);
         }
-        .card-head h1 { margin: 0; font-size: 22px; line-height: 1.25; }
-        .card-body { padding: 20px 22px 24px; }
+        .card-head h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); line-height: 1.2; letter-spacing: -0.04em; }
+        .reference {
+            min-width: 0;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background: #f8fafc;
+            text-align: right;
+        }
+        .reference span {
+            display: block;
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+        .reference strong {
+            display: block;
+            margin-top: 3px;
+            overflow-wrap: anywhere;
+            color: var(--ink);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .reference small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+        .card-body {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(270px, 0.72fr);
+            align-items: start;
+            gap: 30px;
+            padding: 26px 30px 30px;
+        }
+        .details-column { min-width: 0; }
         .status {
             display: flex;
-            gap: 12px;
+            gap: 11px;
             align-items: flex-start;
-            padding: 13px 14px;
-            border-radius: 10px;
-            font-size: 13px;
-            line-height: 1.5;
-            margin-bottom: 18px;
+            padding: 12px 14px;
+            border: 1px solid transparent;
+            border-radius: 13px;
+            font-size: 12px;
+            line-height: 1.55;
+            margin-bottom: 24px;
         }
-        .status strong { display: block; font-size: 14px; margin-bottom: 2px; }
-        .status.paid { background: var(--green-bg); color: var(--green); }
-        .status.pending { background: var(--amber-bg); color: var(--amber); }
-        .status.expired { background: var(--rose-bg); color: var(--rose); }
+        .status strong { display: block; font-size: 13px; margin-bottom: 2px; }
+        .status.paid { border-color: #d1fae5; background: var(--green-bg); color: var(--green); }
+        .status.pending { border-color: #fde68a; background: var(--amber-bg); color: var(--amber); }
+        .status.expired { border-color: #ffe4e6; background: var(--rose-bg); color: var(--rose); }
         .status-icon {
             flex: 0 0 30px;
             width: 30px;
@@ -81,83 +139,153 @@
             font-size: 16px;
             font-weight: 700;
         }
-        .reference {
-            border: 1px solid #dbeafe;
-            background: #f5f9ff;
-            border-radius: 10px;
-            padding: 13px 15px;
-            margin-bottom: 18px;
+        .section-heading {
+            margin: 0 0 13px;
+            color: var(--ink);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
         }
-        .reference span {
+        .dates {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            border-radius: 14px;
+            background: #f8fafc;
+        }
+        .date-label, .detail dt {
             display: block;
-            font-size: 10px;
-            letter-spacing: 0.18em;
-            text-transform: uppercase;
+            margin: 0 0 5px;
             color: var(--muted);
-        }
-        .reference strong {
-            display: block;
-            margin-top: 4px;
-            font-size: 21px;
-            letter-spacing: 0.06em;
-            color: var(--blue);
-        }
-        .reference small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
-        h2 {
-            margin: 0 0 8px;
-            font-size: 11px;
-            letter-spacing: 0.18em;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.13em;
             text-transform: uppercase;
-            color: var(--muted);
         }
-        .rows { margin: 0 0 18px; font-size: 13px; border-collapse: collapse; width: 100%; }
-        .rows td { padding: 7px 0; border-bottom: 1px solid var(--line); }
-        .rows tr:last-child td { border-bottom: 0; }
-        .rows td:first-child { color: var(--muted); }
-        .rows td:last-child { text-align: right; font-weight: 600; }
-        .room { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-        .room:last-child { border-bottom: 0; }
-        .room strong { display: block; }
-        .room small { color: var(--muted); font-size: 11px; }
-        .total {
+        .date-value { color: var(--ink); font-size: 13px; font-weight: 700; line-height: 1.45; }
+        .date-zone { margin-top: 3px; color: var(--muted); font-size: 10px; }
+        .date-arrow { color: #94a3b8; font-size: 18px; text-align: center; }
+        .details {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px 22px;
+            margin: 22px 0 26px;
+        }
+        .detail { min-width: 0; }
+        .detail dd { margin: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.5; }
+        .room-list { margin: 0; padding: 0; list-style: none; }
+        .room {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin: 16px 0 18px;
-            padding: 13px 15px;
-            border-radius: 10px;
-            background: #fff7ed;
-            border: 1px solid #fed7aa;
-            color: #9a3412;
+            gap: 16px;
+            padding: 13px 0;
+            border-top: 1px solid var(--line);
             font-size: 13px;
         }
-        .total strong { font-size: 20px; color: #c2410c; }
+        .room strong { display: block; color: var(--ink); }
+        .room small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+        .room-price { flex: 0 0 auto; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .payment-panel {
+            padding: 20px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #fff;
+        }
+        .payment-label {
+            margin: 0 0 8px;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+        .total {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 0 18px;
+            padding: 0 0 18px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .total strong { color: var(--blue); font-size: clamp(22px, 3vw, 28px); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+        .payment-note {
+            margin: 0 0 16px;
+            padding: 13px;
+            border: 1px solid #fde68a;
+            border-radius: 12px;
+            background: var(--amber-bg);
+            color: var(--amber);
+            font-size: 12px;
+            line-height: 1.55;
+        }
+        .payment-note strong { display: block; margin-bottom: 3px; }
         .button {
-            display: block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             width: 100%;
-            min-height: 52px;
+            min-height: 48px;
             border: 0;
-            border-radius: 999px;
+            border-radius: 10px;
             background: var(--blue);
             color: #fff;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 700;
-            letter-spacing: 0.02em;
             cursor: pointer;
-            box-shadow: 0 6px 16px rgba(0, 109, 252, 0.28);
+            transition: background-color 150ms ease, transform 150ms ease;
         }
-        .button:active { transform: translateY(1px); }
-        .button[disabled] { background: #cbd5e1; box-shadow: none; cursor: not-allowed; }
+        .button:hover { background: #0057c9; }
+        .button:focus-visible, .back:focus-visible { outline: 3px solid rgba(0, 109, 252, 0.35); outline-offset: 3px; }
+        .button:active { transform: scale(0.98); }
+        .button[disabled] { background: #cbd5e1; cursor: not-allowed; }
         .note {
-            margin: 16px 0 0;
-            font-size: 11px;
+            margin: 12px 0 0;
+            font-size: 10px;
             line-height: 1.6;
             color: var(--amber);
-            text-align: center;
+            text-align: left;
         }
-        .paid-note { margin: 14px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted); text-align: center; }
-        .back { display: block; margin-top: 18px; text-align: center; font-size: 12px; color: var(--muted); text-decoration: none; }
+        .paid-note {
+            margin: 14px 0 0;
+            padding: 13px;
+            border-radius: 12px;
+            background: var(--green-bg);
+            color: var(--green);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .back {
+            display: inline-flex;
+            min-height: 44px;
+            align-items: center;
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+        }
         .back:hover { color: var(--blue); }
+        @media (max-width: 720px) {
+            body { padding: 20px 14px 32px; }
+            .card-head { align-items: flex-start; flex-direction: column; padding: 22px 20px; }
+            .reference { width: 100%; text-align: left; }
+            .card-body { grid-template-columns: 1fr; gap: 22px; padding: 20px; }
+        }
+        @media (max-width: 420px) {
+            .brand-context { display: none; }
+            .details { grid-template-columns: 1fr; gap: 13px; }
+            .dates { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+            .date-arrow { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .button { transition: none; }
+        }
     </style>
 </head>
 <body>
@@ -171,130 +299,161 @@
         $guests = (int) $booking->adults + (int) $booking->kids;
     @endphp
 
-    <div class="shell">
-        <p class="brand">VillaCorz Beach House</p>
+    <main class="shell">
+        <header class="brand">
+            <span class="brand-mark" aria-hidden="true">VC</span>
+            <span class="brand-name">
+                <strong>Villa Corz</strong>
+                <span>Beach House</span>
+            </span>
+            <span class="brand-context">Reservation</span>
+        </header>
 
-        <div class="card">
-            <div class="card-head">
-                <p>Demo payment</p>
-                <h1>{{ $isPaid ? 'Reservation confirmed' : ($isCancelled ? 'Reservation unavailable' : ($expired ? 'Payment expired' : 'Confirm your reservation')) }}</h1>
-            </div>
-
-            <div class="card-body">
-                @if($isPaid)
-                    <div class="status paid">
-                        <span class="status-icon">✓</span>
-                        <div>
-                            <strong>Payment received</strong>
-                            Your villa reservation is confirmed. A copy of this receipt was emailed to {{ $booking->contact_email }}.
-                        </div>
-                    </div>
-                @elseif($isCancelled)
-                    <div class="status expired">
-                        <span class="status-icon">!</span>
-                        <div>
-                            <strong>Those dates were just taken</strong>
-                            {{ session('payment_error') ?: 'Another guest confirmed this room before you did. You were not charged. Please go back and choose different dates.' }}
-                        </div>
-                    </div>
-                @elseif($expired)
-                    <div class="status expired">
-                        <span class="status-icon">!</span>
-                        <div>
-                            <strong>This QR code has expired</strong>
-                            Please return to the booking page and generate a new reservation.
-                        </div>
-                    </div>
-                @else
-                    <div class="status pending">
-                        <span class="status-icon">i</span>
-                        <div>
-                            <strong>Demo payment only</strong>
-                            Your room is not reserved until you tap Confirm below. No real money is charged.
-                        </div>
-                    </div>
-                @endif
-
+        <section class="card" aria-labelledby="payment-title">
+            <header class="card-head">
+                <div>
+                    <p>Reservation · Demo payment</p>
+                    <h1 id="payment-title">{{ $isPaid ? 'Reservation confirmed' : ($isCancelled ? 'Reservation unavailable' : ($expired ? 'Payment expired' : 'Confirm your reservation')) }}</h1>
+                </div>
                 <div class="reference">
                     <span>Reservation reference</span>
                     <strong>{{ $booking->reference }}</strong>
                     <small>Payment {{ $payment->reference }} · {{ number_format((float) $payment->amount, 2) }} {{ $payment->currency }}</small>
                 </div>
+            </header>
 
-                <h2>Stay details</h2>
-                <table class="rows">
-                    <tr>
-                        <td>Guest</td>
-                        <td>{{ $contactName }}</td>
-                    </tr>
-                    <tr>
-                        <td>Check-in</td>
-                        <td>{{ \App\Support\StayTime::formatPht($booking->check_in) }} PHT</td>
-                    </tr>
-                    <tr>
-                        <td>Check-out</td>
-                        <td>{{ \App\Support\StayTime::formatPht($booking->check_out) }} PHT</td>
-                    </tr>
-                    <tr>
-                        <td>Stay</td>
-                        <td>{{ $nights }} {{ $nights === 1 ? 'night' : 'nights' }} · {{ $guests }} {{ $guests === 1 ? 'guest' : 'guests' }}</td>
-                    </tr>
-                    <tr>
-                        <td>Method</td>
-                        <td>{{ $payment->method }}</td>
-                    </tr>
-                </table>
-
-                <h2>Reserved accommodation</h2>
-                <div>
-                    @foreach($booking->rooms as $room)
-                        <div class="room">
+            <div class="card-body">
+                <div class="details-column">
+                    @if($isPaid)
+                        <div class="status paid" role="status">
+                            <span class="status-icon" aria-hidden="true">✓</span>
                             <div>
-                                <strong>{{ $room->service_name }}</strong>
-                                <small>
-                                    {{ $room->adults }} adult{{ $room->adults === 1 ? '' : 's' }}@if($room->kids > 0), {{ $room->kids }} kid{{ $room->kids === 1 ? '' : 's' }}@endif
-                                </small>
+                                <strong>Payment received</strong>
+                                Your stay is confirmed. Confirmation details were emailed to {{ $booking->contact_email }}.
                             </div>
-                            <span>&#8369;{{ number_format((float) $room->line_total, 2) }}</span>
                         </div>
-                    @endforeach
+                    @elseif($isCancelled)
+                        <div class="status expired" role="alert">
+                            <span class="status-icon" aria-hidden="true">!</span>
+                            <div>
+                                <strong>Those dates were just taken</strong>
+                                {{ session('payment_error') ?: 'Another guest confirmed this room before you did. You were not charged. Please go back and choose different dates.' }}
+                            </div>
+                        </div>
+                    @elseif($expired)
+                        <div class="status expired" role="alert">
+                            <span class="status-icon" aria-hidden="true">!</span>
+                            <div>
+                                <strong>This QR code has expired</strong>
+                                Please return to the booking page and generate a new reservation.
+                            </div>
+                        </div>
+                    @else
+                        <div class="status pending" role="status">
+                            <span class="status-icon" aria-hidden="true">i</span>
+                            <div>
+                                <strong>Demo payment only</strong>
+                                Your room is not reserved until you confirm below. No real money is charged.
+                            </div>
+                        </div>
+                    @endif
+
+                    <section aria-labelledby="stay-details-heading">
+                        <h2 class="section-heading" id="stay-details-heading">Stay details</h2>
+                        <div class="dates">
+                            <div>
+                                <span class="date-label">Check-in</span>
+                                <div class="date-value">{{ \App\Support\StayTime::formatPht($booking->check_in) }}</div>
+                                <div class="date-zone">Philippine time</div>
+                            </div>
+                            <span class="date-arrow" aria-hidden="true">→</span>
+                            <div>
+                                <span class="date-label">Check-out</span>
+                                <div class="date-value">{{ \App\Support\StayTime::formatPht($booking->check_out) }}</div>
+                                <div class="date-zone">Philippine time</div>
+                            </div>
+                        </div>
+
+                        <dl class="details">
+                            <div class="detail">
+                                <dt>Guest</dt>
+                                <dd>{{ $contactName }}</dd>
+                            </div>
+                            <div class="detail">
+                                <dt>Stay</dt>
+                                <dd>{{ $nights }} {{ $nights === 1 ? 'night' : 'nights' }} · {{ $guests }} {{ $guests === 1 ? 'guest' : 'guests' }}</dd>
+                            </div>
+                            <div class="detail">
+                                <dt>Email</dt>
+                                <dd>{{ $booking->contact_email }}</dd>
+                            </div>
+                            <div class="detail">
+                                <dt>Payment method</dt>
+                                <dd>{{ $payment->method }}</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section aria-labelledby="accommodation-heading">
+                        <h2 class="section-heading" id="accommodation-heading">Your accommodation</h2>
+                        <ul class="room-list">
+                            @foreach($booking->rooms as $room)
+                                <li class="room">
+                                    <div>
+                                        <strong>{{ $room->service_name }}</strong>
+                                        <small>
+                                            {{ $room->adults }} adult{{ $room->adults === 1 ? '' : 's' }}@if($room->kids > 0), {{ $room->kids }} kid{{ $room->kids === 1 ? '' : 's' }}@endif
+                                        </small>
+                                    </div>
+                                    <span class="room-price">&#8369;{{ number_format((float) $room->line_total, 2) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
                 </div>
 
-                <div class="total">
-                    <span>Total amount</span>
-                    <strong>&#8369;{{ number_format((float) $payment->amount, 2) }}</strong>
-                </div>
+                <aside class="payment-panel" aria-label="Payment summary">
+                    <p class="payment-label">Payment summary</p>
+                    <div class="total">
+                        <span>Total amount</span>
+                        <strong>&#8369;{{ number_format((float) $payment->amount, 2) }}</strong>
+                    </div>
 
-                @if($isPaid)
-                    <p class="paid-note">
-                        Paid {{ $payment->paid_at?->format('M j, Y g:i A') ?? 'just now' }}.<br>
-                        Please present reference <strong>{{ $booking->reference }}</strong> when you arrive.
-                    </p>
-                @elseif($isCancelled)
-                    <button class="button" type="button" disabled>Dates no longer available</button>
-                @elseif($expired)
-                    <button class="button" type="button" disabled>QR expired</button>
-                @else
-                    @php
-                        $payPath = '/pay/'.rawurlencode((string) request()->route('token'));
-                        $requestedReturnUrl = request()->query('return_url');
-                        if (is_string($requestedReturnUrl) && $requestedReturnUrl !== '') {
-                            $payPath .= '?return_url='.rawurlencode($requestedReturnUrl);
-                        }
-                    @endphp
-                    <form method="POST" action="{{ $payPath }}">
-                        @csrf
-                        <input type="hidden" name="idempotency_key" value="{{ $payment->idempotency_key }}">
-                        <button class="button" type="submit">Confirm demo payment</button>
-                    </form>
-                    <p class="note">
-                        Your room is only reserved after you tap Confirm here. No real payment is processed.
-                    </p>
-                @endif
+                    @if($isPaid)
+                        <p class="paid-note">
+                            Paid {{ $payment->paid_at?->format('M j, Y g:i A') ?? 'just now' }}.<br>
+                            Show your reservation reference when you arrive.
+                        </p>
+                    @elseif($isCancelled)
+                        <button class="button" type="button" disabled>Dates no longer available</button>
+                    @elseif($expired)
+                        <button class="button" type="button" disabled>QR expired</button>
+                    @else
+                        <div class="payment-note">
+                            <strong>Demo payment only</strong>
+                            This confirms your reservation for testing. No real payment is processed.
+                        </div>
+                        @php
+                            $payPath = '/pay/'.rawurlencode((string) request()->route('token'));
+                            $requestedReturnUrl = request()->query('return_url');
+                            if (is_string($requestedReturnUrl) && $requestedReturnUrl !== '') {
+                                $payPath .= '?return_url='.rawurlencode($requestedReturnUrl);
+                            }
+                        @endphp
+                        <form method="POST" action="{{ $payPath }}">
+                            @csrf
+                            <input type="hidden" name="idempotency_key" value="{{ $payment->idempotency_key }}">
+                            <button class="button" type="submit">Confirm demo payment</button>
+                        </form>
+                        <p class="note">
+                            Your room is reserved only after confirmation.
+                        </p>
+                    @endif
 
-                <a class="back" href="{{ $returnUrl }}">Return to your booking</a>
+                    <a class="back" href="{{ $returnUrl }}">← Return to your booking</a>
+                </aside>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 </body>
 </html>

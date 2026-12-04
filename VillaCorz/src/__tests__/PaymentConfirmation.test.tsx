@@ -48,16 +48,17 @@ describe('payment confirmation UI', () => {
         expect(screen.queryByText('Slide to confirm')).not.toBeInTheDocument()
     })
 
-    it('shows a scannable reservation ticket only after payment succeeds', () => {
+    it('shows a scannable reservation pass only after payment succeeds', () => {
         render(<PaymentSuccessView {...paymentProps} status="success" />)
 
         expect(
-            screen.getByRole('region', { name: /your reservation ticket/i }),
+            screen.getByRole('region', { name: 'Your stay at Villa Corz' }),
         ).toBeInTheDocument()
         expect(
             screen.getByRole('img', { name: 'Ticket verification QR code' }),
         ).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Save ticket as PNG' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Save pass as PNG' })).toBeEnabled()
+        expect(screen.queryByRole('heading', { name: 'Stay overview' })).not.toBeInTheDocument()
         expect(screen.queryByText('Scan to confirm')).not.toBeInTheDocument()
     })
 
@@ -102,7 +103,7 @@ describe('payment confirmation UI', () => {
 
         expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
         expect(
-            screen.queryByRole('region', { name: /your reservation ticket/i }),
+            screen.queryByRole('region', { name: 'Your stay at Villa Corz' }),
         ).not.toBeInTheDocument()
     })
 

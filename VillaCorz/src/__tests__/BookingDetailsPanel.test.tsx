@@ -46,7 +46,8 @@ describe('booking details price breakdown', () => {
         )
 
         expect(screen.getByText(/3 guests total · 1 additional guest charged/)).toBeInTheDocument()
-        expect(screen.getByText(/Room rate · 1 paid day/)).toBeInTheDocument()
+        expect(screen.getByText('Room rate')).toBeInTheDocument()
+        expect(screen.getByText(/1 paid day/)).toBeInTheDocument()
         expect(screen.getByText(/Additional guest fee · 1 guest/)).toBeInTheDocument()
         expect(screen.getByText(/2 participants ×/)).toBeInTheDocument()
         expect(screen.getByText('Kayak ride')).toBeInTheDocument()

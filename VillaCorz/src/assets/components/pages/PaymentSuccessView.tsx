@@ -48,7 +48,7 @@ type PaymentSuccessViewProps = {
     isCancelling?: boolean
 }
 
-function formatReceiptDate(value: string) {
+function formatReservationDate(value: string) {
     return formatStayDateTime(value, {
         weekday: 'short',
         month: 'short',
@@ -141,8 +141,8 @@ function PaymentSuccessView({
             : 'Scan the QR code with your phone to confirm this reservation. Your dates are reserved after confirmation.'
 
     return (
-        <main className="min-h-dvh bg-[#eef3fb] px-4 py-6 font-poppins sm:px-6 sm:py-8">
-            <div className="mx-auto w-full max-w-5xl">
+        <main className="min-h-dvh bg-slate-50 px-4 py-6 font-poppins sm:px-6 sm:py-8">
+            <div className="mx-auto w-full max-w-6xl">
                 <button
                     type="button"
                     onClick={onConfirm}
@@ -168,12 +168,12 @@ function PaymentSuccessView({
                     aria-labelledby="payment-success-title"
                     aria-live="polite"
                     aria-atomic="true"
-                    className={`flex items-start gap-4 rounded-2xl border border-slate-200 border-l-4 bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.06)] sm:p-5 ${
+                    className={`flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-6 ${
                         isSuccessful
-                            ? 'border-l-emerald-500'
+                            ? 'border-emerald-200'
                             : isExpired || isCancelled
-                              ? 'border-l-rose-500'
-                              : 'border-l-amber-500'
+                              ? 'border-rose-200'
+                              : 'border-amber-200'
                     }`}
                 >
                     {statusMascot ? (
@@ -232,7 +232,7 @@ function PaymentSuccessView({
                 <div
                     className={`mt-5 grid items-start gap-5 ${
                         status === 'pending'
-                            ? 'md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]'
+                            ? 'md:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]'
                             : 'md:grid-cols-1'
                     }`}
                 >
@@ -302,161 +302,154 @@ function PaymentSuccessView({
                         </section>
                     )}
 
-                    <section
-                        aria-labelledby="receipt-title"
-                        className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 font-jakarta shadow-[0_4px_16px_rgba(15,23,42,0.06)] sm:p-5"
-                    >
-                        <h2
-                            id="receipt-title"
-                            className="text-lg font-bold leading-snug tracking-[-0.02em] text-slate-900 sm:text-xl"
-                        >
-                            Reservation details
-                        </h2>
-                        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                            <ReceiptField label="Guest name" value={guestName || 'Guest'} />
-                            <ReceiptField label="Email" value={email || 'Not provided'} />
-                            <ReceiptField
-                                label="Phone number"
-                                value={phoneNumber || 'Not provided'}
-                            />
-                            <ReceiptField
-                                label="Check-in"
-                                value={formatReceiptDate(checkIn)}
-                            />
-                            <ReceiptField
-                                label="Check-out"
-                                value={formatReceiptDate(checkOut)}
-                            />
-                            <ReceiptField
-                                label="Accommodation"
-                                value={
-                                    rooms.map((room) => room.name).join(', ') ||
-                                    'No room selected'
-                                }
-                            />
-                            <ReceiptField
-                                label="Stay"
-                                value={`${stayLabel} · ${roomCount} room${roomCount === 1 ? '' : 's'} · ${guestCount} guest${guestCount === 1 ? '' : 's'}`}
-                            />
-                        </dl>
+                    {status !== 'success' && (
                         <section
-                            aria-labelledby="payment-price-breakdown-heading"
-                            className="mt-5 rounded-xl border border-blue-100 bg-[#f5f8ff] p-4 sm:p-5"
+                            aria-labelledby="stay-overview-title"
+                            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 font-jakarta shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-6"
                         >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div>
-                                    <h3
-                                        id="payment-price-breakdown-heading"
-                                        className="font-jakarta text-base font-bold tracking-[-0.01em] text-slate-900"
-                                    >
-                                        Price breakdown
-                                    </h3>
-                                    <p className="mt-1 font-jakarta text-xs leading-5 text-slate-600 sm:text-sm">
-                                        {guestCount} guest{guestCount === 1 ? '' : 's'} total
-                                        {additionalGuestCount > 0
-                                            ? ` · ${additionalGuestCount} additional guest${additionalGuestCount === 1 ? '' : 's'} charged`
-                                            : ' · no additional guest fees'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <dl className="mt-4 space-y-3 font-jakarta text-sm leading-5">
-                                {rooms.map((room, index) => {
-                                    const roomTotal = Math.max(
-                                        0,
-                                        room.lineTotal - room.additionalHeadTotal,
-                                    )
-                                    const roomGuests = room.adults + room.kids
-
-                                    return (
-                                        <div
-                                            key={`${room.name}-${index}`}
-                                            className="border-b border-blue-100 pb-3 last:border-0 last:pb-0"
+                            <h2
+                                id="stay-overview-title"
+                                className="text-lg font-bold leading-snug tracking-[-0.02em] text-slate-900 sm:text-xl"
+                            >
+                                Stay overview
+                            </h2>
+                            <p className="mt-1 break-words font-mono text-xs font-medium text-slate-500">
+                                Reference · {bookingId}
+                            </p>
+                            <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                                <StayField label="Check-in" value={formatReservationDate(checkIn)} />
+                                <StayField label="Check-out" value={formatReservationDate(checkOut)} />
+                                <StayField
+                                    label="Accommodation"
+                                    value={
+                                        rooms.map((room) => room.name).join(', ') ||
+                                        'No room selected'
+                                    }
+                                />
+                                <StayField
+                                    label="Stay"
+                                    value={`${stayLabel} · ${roomCount} room${roomCount === 1 ? '' : 's'} · ${guestCount} guest${guestCount === 1 ? '' : 's'}`}
+                                />
+                                <StayField label="Guest name" value={guestName || 'Guest'} />
+                                <StayField label="Email" value={email || 'Not provided'} />
+                                <StayField
+                                    label="Phone number"
+                                    value={phoneNumber || 'Not provided'}
+                                />
+                            </dl>
+                            <section
+                                aria-labelledby="payment-price-breakdown-heading"
+                                className="mt-6 border-t border-slate-200 pt-5"
+                            >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                        <h3
+                                            id="payment-price-breakdown-heading"
+                                            className="font-jakarta text-base font-bold tracking-[-0.01em] text-slate-900"
                                         >
-                                            <div className="flex items-start justify-between gap-3">
-                                                <dt className="font-semibold text-slate-900">
-                                                    {room.name}
-                                                    <span className="ml-1 font-normal text-slate-500">
-                                                        · {roomGuests} guest{roomGuests === 1 ? '' : 's'}
-                                                    </span>
-                                                </dt>
-                                            </div>
-                                            <div className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600 sm:text-[13px]">
+                                            Price breakdown
+                                        </h3>
+                                        <p className="mt-1 font-jakarta text-xs leading-5 text-slate-600 sm:text-sm">
+                                            {guestCount} guest{guestCount === 1 ? '' : 's'} total
+                                            {additionalGuestCount > 0
+                                                ? ` · ${additionalGuestCount} additional guest${additionalGuestCount === 1 ? '' : 's'} charged`
+                                                : ' · no additional guest fees'}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <dl className="mt-4 space-y-3 font-jakarta text-sm leading-5">
+                                    {rooms.map((room, index) => {
+                                        const roomTotal = Math.max(
+                                            0,
+                                            room.lineTotal - room.additionalHeadTotal,
+                                        )
+                                        const roomGuests = room.adults + room.kids
+
+                                        return (
+                                            <div
+                                                key={`${room.name}-${index}`}
+                                                className="border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                                            >
                                                 <div className="flex items-start justify-between gap-3">
-                                                    <span>Room rate · {stayLabel}</span>
-                                                    <span className="shrink-0 font-medium tabular-nums text-slate-800">
-                                                        {money(roomTotal)}
-                                                    </span>
-                                                </div>
-                                                {room.additionalHeads > 0 && (
-                                                    <div className="flex items-start justify-between gap-3">
-                                                        <span>
-                                                            Additional guest fee · {room.additionalHeads} guest{room.additionalHeads === 1 ? '' : 's'}
+                                                    <dt className="font-semibold text-slate-900">
+                                                        {room.name}
+                                                        <span className="ml-1 font-normal text-slate-500">
+                                                            · {roomGuests} guest{roomGuests === 1 ? '' : 's'}
                                                         </span>
+                                                    </dt>
+                                                </div>
+                                                <div className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600 sm:text-[13px]">
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <span>Room rate · {stayLabel}</span>
                                                         <span className="shrink-0 font-medium tabular-nums text-slate-800">
-                                                            {money(room.additionalHeadTotal)}
+                                                            {money(roomTotal)}
                                                         </span>
                                                     </div>
-                                                )}
-                                                <div className="flex items-center justify-between gap-3 border-t border-blue-100 pt-1.5 font-semibold text-slate-800">
-                                                    <span>Room subtotal</span>
-                                                    <span className="shrink-0 tabular-nums">
-                                                        {money(room.lineTotal)}
-                                                    </span>
+                                                    {room.additionalHeads > 0 && (
+                                                        <div className="flex items-start justify-between gap-3">
+                                                            <span>
+                                                                Additional guest fee · {room.additionalHeads} guest{room.additionalHeads === 1 ? '' : 's'}
+                                                            </span>
+                                                            <span className="shrink-0 font-medium tabular-nums text-slate-800">
+                                                                {money(room.additionalHeadTotal)}
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-1.5 font-semibold text-slate-800">
+                                                        <span>Room subtotal</span>
+                                                        <span className="shrink-0 tabular-nums">
+                                                            {money(room.lineTotal)}
+                                                        </span>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    )
-                                })}
+                                        )
+                                    })}
 
-                                {addOns.length > 0 ? (
-                                    addOns.map((addOn, index) => (
-                                        <div
-                                            key={`${addOn.name}-${index}`}
-                                            className="flex items-start justify-between gap-3 border-b border-blue-100 pb-3 last:border-0 last:pb-0"
-                                        >
-                                            <dt className="min-w-0 text-slate-700">
-                                                <span className="block font-semibold text-slate-900">
-                                                    {addOn.name}
-                                                </span>
-                                                <span className="mt-0.5 block text-xs leading-5 text-slate-600 sm:text-[13px]">
-                                                    {addOn.quantity} participant{addOn.quantity === 1 ? '' : 's'} × {money(addOn.unitPrice)}
-                                                </span>
-                                            </dt>
-                                            <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
-                                                {money(addOn.lineTotal)}
-                                            </dd>
-                                        </div>
-                                    ))
-                                ) : (
-                                    <p className="text-xs leading-5 text-slate-500 sm:text-[13px]">
-                                        No activities added.
-                                    </p>
-                                )}
-                            </dl>
+                                    {addOns.length > 0 ? (
+                                        addOns.map((addOn, index) => (
+                                            <div
+                                                key={`${addOn.name}-${index}`}
+                                                className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                                            >
+                                                <dt className="min-w-0 text-slate-700">
+                                                    <span className="block font-semibold text-slate-900">
+                                                        {addOn.name}
+                                                    </span>
+                                                    <span className="mt-0.5 block text-xs leading-5 text-slate-600 sm:text-[13px]">
+                                                        {addOn.quantity} participant{addOn.quantity === 1 ? '' : 's'} × {money(addOn.unitPrice)}
+                                                    </span>
+                                                </dt>
+                                                <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
+                                                    {money(addOn.lineTotal)}
+                                                </dd>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-xs leading-5 text-slate-500 sm:text-[13px]">
+                                            No activities added.
+                                        </p>
+                                    )}
+                                </dl>
+                            </section>
+                            <div className="mt-5 flex items-center justify-between gap-4 border-t border-slate-200 pt-4">
+                                <span className="font-jakarta text-sm font-semibold text-slate-700">
+                                    Total amount
+                                </span>
+                                <strong className="font-jakarta text-xl font-bold tabular-nums text-[#006dfc] sm:text-2xl">
+                                    {money(total)}
+                                </strong>
+                            </div>
                         </section>
-                        <p className="mt-5 border-t border-slate-200 pt-4 font-jakarta text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-slate-500">
-                            Booking reference
-                            <strong className="mt-1 block break-words font-jakarta text-sm font-semibold normal-case leading-6 tracking-normal text-slate-800 [overflow-wrap:anywhere]">
-                                {bookingId}
-                            </strong>
-                        </p>
-                        <div className="mt-4 flex items-center justify-between gap-4 border-t border-slate-200 pt-4">
-                            <span className="font-jakarta text-sm font-semibold text-slate-700">
-                                Total amount
-                            </span>
-                            <strong className="font-jakarta text-xl font-bold tabular-nums text-[#006dfc] sm:text-2xl">
-                                {money(total)}
-                            </strong>
-                        </div>
-                    </section>
+                    )}
                 </div>
             </div>
         </main>
     )
 }
 
-function ReceiptField({ label, value }: { label: string; value: string }) {
+function StayField({ label, value }: { label: string; value: string }) {
     return (
         <div className="min-w-0">
             <dt className="font-jakarta text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-slate-500">

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Download, LoaderCircle } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { CalendarDays, CheckCircle2, Download, LoaderCircle, MapPin } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { getTicketVerificationUrl } from '../../../services/ticketService'
 
@@ -222,68 +222,86 @@ const ReservationTicket = ({
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <p className="font-jakarta text-[10px] font-semibold uppercase tracking-[0.16em] text-[#006dfc]">
-                        Keep this for check-in
+                        Villa Corz · Reservation pass
                     </p>
                     <h2
                         id="reservation-ticket-title"
-                        className="mt-1 font-jakarta-serif text-2xl font-bold tracking-tight text-slate-950"
+                        className="mt-1 font-jakarta-serif text-2xl font-semibold tracking-tight text-slate-950"
                     >
-                        Your reservation ticket
+                        Your stay at Villa Corz
                     </h2>
                 </div>
                 <button
                     type="button"
                     onClick={() => void handleDownload()}
                     disabled={downloading}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#006dfc] px-4 font-jakarta text-sm font-semibold text-white transition-colors hover:bg-[#0058c9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] disabled:cursor-wait disabled:opacity-70"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 font-jakarta text-sm font-semibold text-slate-700 transition-colors hover:border-[#006dfc]/40 hover:text-[#006dfc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] disabled:cursor-wait disabled:opacity-70"
                 >
                     {downloading ? (
                         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                     ) : (
                         <Download className="size-4" aria-hidden="true" />
                     )}
-                    {downloading ? 'Preparing ticket…' : 'Save ticket as PNG'}
+                    {downloading ? 'Preparing pass…' : 'Save pass as PNG'}
                 </button>
             </div>
 
             <article
                 ref={ticketRef}
-                aria-label="Villa Corz reservation ticket"
-                className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_4px_16px_rgba(15,23,42,0.06)] md:grid-cols-[minmax(0,1.8fr)_minmax(17rem,0.8fr)]"
+                aria-label="Villa Corz reservation pass"
+                className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] md:grid-cols-[minmax(0,1fr)_minmax(17rem,0.72fr)]"
             >
-                <div className="min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-3 bg-[#006dfc] px-5 py-5 text-white sm:px-7">
-                        <div>
-                            <p className="font-jakarta text-xl font-bold tracking-tight">
-                                Villa Corz
+                <div className="min-w-0 p-5 sm:p-7">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <p className="font-jakarta text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                                Reservation for
                             </p>
-                            <p className="mt-1 font-jakarta text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">
-                                Reservation pass
+                            <p className="mt-1 break-words font-jakarta-serif text-2xl font-semibold tracking-tight text-slate-950">
+                                {guestName || 'Guest'}
                             </p>
                         </div>
-                        <span className="rounded-full bg-white px-4 py-2 font-jakarta text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-700">
-                            Payment confirmed
+                        <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-emerald-50 px-3 font-jakarta text-xs font-semibold text-emerald-800">
+                            <CheckCircle2 className="size-4" aria-hidden="true" />
+                            Confirmed
                         </span>
                     </div>
 
-                    <div className="grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2 sm:p-7">
-                        <TicketField label="Ticket holder" value={guestName || 'Guest'} />
-                        <TicketField label="Accommodation" value={accommodation || 'Villa Corz stay'} />
-                        <TicketField label="Check-in" value={formatDate(checkIn)} />
-                        <TicketField label="Check-out" value={formatDate(checkOut)} />
+                    <div className="mt-6 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4">
+                        <TicketField
+                            label="Check-in"
+                            value={formatDate(checkIn)}
+                            icon={<CalendarDays className="size-4 text-[#006dfc]" aria-hidden="true" />}
+                        />
+                        <TicketField
+                            label="Check-out"
+                            value={formatDate(checkOut)}
+                            icon={<CalendarDays className="size-4 text-[#006dfc]" aria-hidden="true" />}
+                        />
                     </div>
 
-                    <div className="flex flex-wrap items-end justify-between gap-4 border-t border-dashed border-slate-300 px-5 py-4 sm:px-7">
-                        <TicketField label="Ticket no." value={bookingId} mono />
+                    <div className="mt-5 flex min-w-0 items-start gap-3">
+                        <MapPin className="mt-0.5 size-4 shrink-0 text-[#006dfc]" aria-hidden="true" />
+                        <TicketField
+                            label="Accommodation"
+                            value={accommodation || 'Villa Corz stay'}
+                        />
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-t border-slate-200 pt-4">
+                        <TicketField label="Booking reference" value={bookingId} mono />
                         <TicketField label="Total paid" value={amount} accent />
                     </div>
                 </div>
 
-                <div className="flex min-w-0 flex-col items-center justify-center border-t border-dashed border-slate-300 bg-[#edf4ff] px-5 py-6 text-center md:border-l md:border-t-0">
-                    <p className="font-jakarta text-[10px] font-semibold uppercase tracking-[0.16em] text-[#0058c9]">
-                        Scan at check-in
+                <div className="flex min-w-0 flex-col items-center justify-center border-t border-slate-200 bg-slate-50 px-5 py-6 text-center md:border-l md:border-t-0">
+                    <p className="font-jakarta text-sm font-semibold text-slate-900">
+                        Verify your stay
                     </p>
-                    <div className="mt-3 rounded-2xl bg-white p-3 shadow-sm">
+                    <p className="mt-1 max-w-xs font-jakarta text-xs leading-5 text-slate-500">
+                        Show this code to the Villa Corz team when you arrive.
+                    </p>
+                    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3">
                         <QRCodeSVG
                             role="img"
                             aria-label="Ticket verification QR code"
@@ -296,12 +314,6 @@ const ReservationTicket = ({
                     <p className="mt-3 break-all font-mono text-sm font-bold tabular-nums text-slate-900">
                         {bookingId}
                     </p>
-                    <span className="mt-3 rounded-full bg-emerald-100 px-4 py-2 font-jakarta text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-800">
-                        Valid reservation
-                    </span>
-                    <p className="mt-3 font-jakarta text-xs text-slate-600">
-                        Present this pass at check-in
-                    </p>
                 </div>
             </article>
 
@@ -312,7 +324,7 @@ const ReservationTicket = ({
             )}
             {downloaded && (
                 <p role="status" className="mt-3 text-sm text-emerald-700">
-                    Ticket image downloaded.
+                    Reservation pass downloaded.
                 </p>
             )}
         </section>
@@ -324,16 +336,21 @@ const TicketField = ({
     value,
     mono = false,
     accent = false,
+    icon,
 }: {
     label: string
     value: string
     mono?: boolean
     accent?: boolean
+    icon?: ReactNode
 }) => (
     <div className="min-w-0">
-        <p className="font-jakarta text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-            {label}
-        </p>
+        <div className="flex items-center gap-1.5">
+            {icon}
+            <p className="font-jakarta text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                {label}
+            </p>
+        </div>
         <p
             className={`mt-1 break-words font-jakarta text-base font-bold leading-6 ${
                 mono ? 'font-mono text-sm tabular-nums' : ''
