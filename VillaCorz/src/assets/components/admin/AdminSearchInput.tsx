@@ -33,7 +33,7 @@ const AdminSearchInput = ({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
-                className={`admin-search-input min-h-11 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white pl-10 pr-11 text-base text-slate-800 outline-none transition hover:border-slate-300 focus:border-[#006dfc] focus:bg-white focus:ring-2 focus:ring-[#006dfc]/20 placeholder:text-slate-400 lg:text-sm ${focusRing}`}
+                className={`admin-search-input min-h-11 w-full rounded-xl border border-[rgba(0,0,0,0.1)] bg-white pl-10 pr-11 text-base text-slate-800 outline-none transition hover:border-slate-300 focus:border-[#006dfc] focus:bg-[var(--vc-surface-inset)] focus:ring-2 focus:ring-[#006dfc]/20 placeholder:text-slate-400 lg:text-sm ${focusRing}`}
             />
             {value.length > 0 && (
                 <button

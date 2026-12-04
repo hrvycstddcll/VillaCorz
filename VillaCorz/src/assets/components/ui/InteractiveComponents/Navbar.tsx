@@ -119,20 +119,26 @@ const getActiveIndex = (pathname: string, hash: string, isAdmin: boolean) => {
 const gooeyListClassName = 'hidden items-center gap-1 lg:flex xl:gap-2'
 
 const gooeyLinkClassName =
-    'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 font-poppins text-[clamp(0.6875rem,0.85vw,0.875rem)] uppercase tracking-[clamp(0.06em,0.14vw,0.2em)] text-gray-600 transition-colors hover:text-black focus-visible:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006dfc]/60 focus-visible:ring-offset-2 xl:px-3'
+    'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 font-poppins text-[clamp(0.6875rem,0.85vw,0.875rem)] uppercase tracking-[clamp(0.06em,0.14vw,0.2em)] text-gray-600 transition-colors hover:text-black focus-visible:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006dfc]/60 focus-visible:ring-offset-2 dark:text-slate-300 dark:hover:text-white dark:focus-visible:text-white dark:focus-visible:ring-offset-[var(--vc-surface)] xl:px-3'
 
 const mobileItemClassName =
-    'block w-full rounded-xl px-4 py-3.5 text-left text-[clamp(0.875rem,2.4vw,1rem)] font-medium uppercase tracking-[clamp(0.08em,0.3vw,0.2em)] text-gray-600 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-inset'
+    'block w-full rounded-xl px-4 py-3.5 text-left text-[clamp(0.875rem,2.4vw,1rem)] font-medium uppercase tracking-[clamp(0.08em,0.3vw,0.2em)] text-gray-600 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-inset dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
 
 const mobileSubItemClassName =
-    'block w-full rounded-lg px-4 py-2.5 text-left text-[clamp(0.8125rem,2.1vw,0.9375rem)] font-medium tracking-wide text-gray-600 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3d8bff]/60'
+    'block w-full rounded-lg px-4 py-2.5 text-left text-[clamp(0.8125rem,2.1vw,0.9375rem)] font-medium tracking-wide text-gray-600 transition-colors hover:bg-black/5 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3d8bff]/60 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
 
 const mobileSubItemActiveClassName =
-    'bg-[#006dfc]/10 font-semibold text-[#003079]'
+    'bg-[#006dfc]/10 font-semibold text-[#003079] dark:bg-[#3b82f6]/20 dark:text-[#8bb9ff]'
 
 const notchBackground: CSSProperties = {
     backgroundImage:
         "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M 0 0 L 20 0 C 8.954 0 0 8.954 0 20 Z' fill='%23ffffff'/%3E%3C/svg%3E\")",
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: '100% 100%',
+}
+const notchBackgroundDark: CSSProperties = {
+    backgroundImage:
+        "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M 0 0 L 20 0 C 8.954 0 0 8.954 0 20 Z' fill='%23111b2b'/%3E%3C/svg%3E\")",
     backgroundRepeat: 'no-repeat',
     backgroundSize: '100% 100%',
 }
@@ -573,7 +579,7 @@ const Navbar = () => {
                         className="relative mx-auto w-[70vw] max-lg:w-[calc(100vw-3rem)] lg:max-w-[calc(100vw-12rem)]"
                     >
                         <div
-                            className={`relative flex items-center justify-between gap-4 bg-white px-4 py-2.5 transition-[border-radius] duration-200 sm:px-6 motion-reduce:transition-none ${
+                            className={`relative flex items-center justify-between gap-4 bg-white px-4 py-2.5 transition-[border-radius] duration-200 sm:px-6 motion-reduce:transition-none dark:bg-[var(--vc-surface)] ${
                                 isOpen ? 'rounded-b-none' : 'rounded-b-[18px]'
                             }`}
                         >
@@ -618,8 +624,8 @@ const Navbar = () => {
                                 />
                             </div>
 
-                            {desktopActionLabel && (
-                                <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 lg:block">
+                            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 items-center gap-2 lg:flex">
+                                {desktopActionLabel && (
                                     <DirectionalButton
                                         fillColor="#ffffff"
                                         textColor="#006dfc"
@@ -628,41 +634,53 @@ const Navbar = () => {
                                     >
                                         {desktopActionLabel}
                                     </DirectionalButton>
-                                </div>
-                            )}
-
-                            <button
-                                ref={toggleRef}
-                                type="button"
-                                aria-label={isOpen ? 'Close menu' : 'Open menu'}
-                                aria-expanded={isOpen}
-                                aria-controls="primary-navigation"
-                                onClick={() => {
-                                    if (isOpen) {
-                                        closeMobile()
-                                    } else {
-                                        closeDropdown()
-                                        setIsOpen(true)
-                                    }
-                                }}
-                                className="inline-flex h-11 w-11 -mr-1.5 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2 lg:hidden"
-                            >
-                                {isOpen ? (
-                                    <X className="h-6 w-6" aria-hidden="true" />
-                                ) : (
-                                    <Menu className="h-6 w-6" aria-hidden="true" />
                                 )}
-                            </button>
+                            </div>
+
+                            <div className="ml-auto flex items-center gap-2 lg:hidden">
+                                <button
+                                    ref={toggleRef}
+                                    type="button"
+                                    aria-label={isOpen ? 'Close menu' : 'Open menu'}
+                                    aria-expanded={isOpen}
+                                    aria-controls="primary-navigation"
+                                    onClick={() => {
+                                        if (isOpen) {
+                                            closeMobile()
+                                        } else {
+                                            closeDropdown()
+                                            setIsOpen(true)
+                                        }
+                                    }}
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:focus-visible:ring-offset-[var(--vc-surface)]"
+                                >
+                                    {isOpen ? (
+                                        <X className="h-6 w-6" aria-hidden="true" />
+                                    ) : (
+                                        <Menu className="h-6 w-6" aria-hidden="true" />
+                                    )}
+                                </button>
+                            </div>
 
                             <span
                                 aria-hidden="true"
                                 style={notchBackground}
-                                className="pointer-events-none absolute -right-5 top-0 h-5 w-5"
+                                className="pointer-events-none absolute -right-5 top-0 h-5 w-5 dark:hidden"
                             />
                             <span
                                 aria-hidden="true"
                                 style={notchBackground}
-                                className="pointer-events-none absolute -left-5 top-0 h-5 w-5 rotate-90"
+                                className="pointer-events-none absolute -left-5 top-0 h-5 w-5 rotate-90 dark:hidden"
+                            />
+                            <span
+                                aria-hidden="true"
+                                style={notchBackgroundDark}
+                                className="pointer-events-none absolute -right-5 top-0 hidden h-5 w-5 dark:block"
+                            />
+                            <span
+                                aria-hidden="true"
+                                style={notchBackgroundDark}
+                                className="pointer-events-none absolute -left-5 top-0 hidden h-5 w-5 rotate-90 dark:block"
                             />
                         </div>
 
@@ -672,7 +690,7 @@ const Navbar = () => {
                             inert={!dropdownOpen}
                             aria-hidden={!dropdownOpen}
                             onPointerEnter={clearMenuClose}
-                            className={`absolute left-0 top-full z-50 mt-1 hidden w-[22rem] max-w-[calc(100%-1rem)] rounded-[18px] bg-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.45)] transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none lg:grid ${
+                            className={`absolute left-0 top-full z-50 mt-1 hidden w-[22rem] max-w-[calc(100%-1rem)] rounded-[18px] bg-white shadow-[0_18px_40px_-24px_rgba(0,0,0,0.45)] transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none dark:bg-[var(--vc-surface)] dark:shadow-[0_18px_40px_-24px_rgba(0,0,0,0.7)] lg:grid ${
                                 dropdownOpen
                                     ? 'pointer-events-auto grid-rows-[1fr] opacity-100'
                                     : 'pointer-events-none grid-rows-[0fr] opacity-0'
@@ -681,7 +699,7 @@ const Navbar = () => {
                             <div className="overflow-hidden rounded-[18px]">
                                 <div className="px-5 pb-4 pt-3">
                                     {panelMenu && (
-                                        <p className="mb-2 font-poppins text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                                        <p className="mb-2 font-poppins text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-400">
                                             {panelMenu.label}
                                         </p>
                                     )}
@@ -695,9 +713,9 @@ const Navbar = () => {
                                                         event.preventDefault()
                                                         goTo(link.href)
                                                     }}
-                                                    className={`group flex items-center gap-2.5 rounded-md py-1.5 font-poppins text-[13px] font-semibold text-slate-700 transition-colors hover:bg-transparent hover:text-[#003079] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] ${
+                                                    className={`group flex items-center gap-2.5 rounded-md py-1.5 font-poppins text-[13px] font-semibold text-slate-700 transition-colors hover:bg-transparent hover:text-[#003079] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] dark:text-slate-200 dark:hover:text-[#8bb9ff] ${
                                                         link.href === activeHref
-                                                            ? 'text-[#003079]'
+                                                            ? 'text-[#003079] dark:text-[#8bb9ff]'
                                                             : ''
                                                     }`}
                                                 >
@@ -721,7 +739,7 @@ const Navbar = () => {
                     aria-label="Navigation menu"
                     inert={!isOpen}
                     aria-hidden={!isOpen}
-                    className={`absolute inset-x-0 top-full origin-top overflow-hidden rounded-b-[18px] bg-white shadow-[0_24px_48px_-24px_rgba(0,0,0,0.45)] transition duration-200 ease-out motion-reduce:transition-none lg:hidden ${
+                    className={`absolute inset-x-0 top-full origin-top overflow-hidden rounded-b-[18px] bg-white shadow-[0_24px_48px_-24px_rgba(0,0,0,0.45)] transition duration-200 ease-out motion-reduce:transition-none dark:bg-[var(--vc-surface)] dark:shadow-[0_24px_48px_-24px_rgba(0,0,0,0.7)] lg:hidden ${
                         isOpen
                             ? 'pointer-events-auto translate-y-0 opacity-100'
                             : 'pointer-events-none -translate-y-2 opacity-0'
@@ -812,7 +830,7 @@ const Navbar = () => {
                         </ul>
 
                         {isAdmin && (
-                            <div className="mt-1 border-t border-black/10 pt-2">
+                            <div className="mt-1 border-t border-black/10 pt-2 dark:border-white/10">
                                 <ul>
                                     <MobileDisclosure
                                         id="mobile-admin-menu"
@@ -842,7 +860,7 @@ const Navbar = () => {
                             </div>
                         )}
 
-                        <div className="mt-1 border-t border-black/10 pt-2">
+                        <div className="mt-1 border-t border-black/10 pt-2 dark:border-white/10">
                             <ul>
                                 <li>
                                     <Link

@@ -115,7 +115,7 @@ function NavbarSpacer() {
 
 function AdminLayout() {
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-800">
+        <div className="min-h-screen bg-slate-50 text-slate-800 dark:bg-[var(--vc-app-bg)] dark:text-[var(--vc-text)]">
             <NavbarSpacer />
             <Outlet />
             <AdminAssistantPanel />

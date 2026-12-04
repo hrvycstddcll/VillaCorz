@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SettingsHub from '../assets/components/pages/SettingsHub'
+import { ThemeProvider } from '../services/ThemeProvider'
 
 const authState = vi.hoisted(() => ({ role: 'customer' }))
 
@@ -48,7 +49,9 @@ describe('SettingsHub', () => {
     it('renders identity and the two option cards', () => {
         render(
             <MemoryRouter>
-                <SettingsHub />
+                <ThemeProvider>
+                    <SettingsHub />
+                </ThemeProvider>
             </MemoryRouter>,
         )
         expect(screen.getByText('Juan Dela Cruz')).toBeInTheDocument()
@@ -61,7 +64,9 @@ describe('SettingsHub', () => {
     it('opens the logout modal when Log out is clicked', () => {
         render(
             <MemoryRouter>
-                <SettingsHub />
+                <ThemeProvider>
+                    <SettingsHub />
+                </ThemeProvider>
             </MemoryRouter>,
         )
         fireEvent.click(screen.getByText('Log out'))
@@ -76,7 +81,9 @@ describe('SettingsHub', () => {
 
         render(
             <MemoryRouter>
-                <SettingsHub />
+                <ThemeProvider>
+                    <SettingsHub />
+                </ThemeProvider>
             </MemoryRouter>,
         )
 
@@ -108,7 +115,9 @@ describe('SettingsHub', () => {
 
         render(
             <MemoryRouter>
-                <SettingsHub />
+                <ThemeProvider>
+                    <SettingsHub />
+                </ThemeProvider>
             </MemoryRouter>,
         )
 

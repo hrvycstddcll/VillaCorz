@@ -5,6 +5,29 @@
     <link rel="icon" type="image/svg+xml" href="https://res.cloudinary.com/ql4hruc3/image/upload/v1795364124/villacorz/ui/public/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>villacorz</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('villacorz.theme')
+      const theme = savedTheme === 'light' || savedTheme === 'dark'
+        ? savedTheme
+        : window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      document.documentElement.style.colorScheme = theme
+    } catch {
+      const theme = window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light'
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      document.documentElement.style.colorScheme = theme
+    }
+  </script>
+  <style>
+    html { color-scheme: light; background: #f8fafc; }
+    html.dark { color-scheme: dark; background: #0b1220; }
+    html.dark body { background: #0b1220; color: #f1f5f9; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />

@@ -14,6 +14,7 @@ import {
 import BackButton from '../ui/InteractiveComponents/BackButton'
 import LogoutModal from '../ui/ModalComponents/LogoutModal'
 import { useAuth } from '../../../services/useAuth'
+import ThemeToggle from '../ui/ThemeToggle'
 import {
     createBackup,
     downloadBackup,
@@ -136,18 +137,20 @@ const SettingsHub = () => {
                 <BackButton className="mb-5" variant="secondary" />
 
                 <header className="mb-6">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#006dfc]">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#006dfc] dark:text-[#8bb9ff]">
                         {user ? 'Your account' : 'Welcome'}
                     </p>
-                    <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+                    <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-[var(--vc-text)]">
                         Settings
                     </h1>
-                    <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
+                    <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]">
                         {user
                             ? 'Manage your account details, sign-in security, and this session.'
                             : 'Sign in, create an account, or learn more about the team behind VillaCorz.'}
                     </p>
                 </header>
+
+                <ThemeToggle className="mb-6" />
 
                 {user ? (
                     <>

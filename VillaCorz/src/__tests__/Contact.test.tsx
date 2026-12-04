@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+    fireEvent,
+    render as renderComponent,
+    screen,
+    waitFor,
+    type RenderOptions,
+} from '@testing-library/react'
 import type { ReactNode } from 'react'
 import Contact from '../assets/components/pages/Contact'
+import { ThemeProvider } from '../services/ThemeProvider'
 
 const apiPost = vi.hoisted(() => vi.fn())
 
@@ -39,6 +46,14 @@ vi.mock('gsap', () => {
 
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }))
 vi.mock('gsap/SplitText', () => ({ SplitText: { create: vi.fn() } }))
+
+const render = (ui: ReactNode, options?: RenderOptions) =>
+    renderComponent(ui, {
+        ...options,
+        wrapper: ({ children }) => (
+            <ThemeProvider>{children}</ThemeProvider>
+        ),
+    })
 
 const axiosError = (data: unknown) =>
     Object.assign(new Error('API error'), {

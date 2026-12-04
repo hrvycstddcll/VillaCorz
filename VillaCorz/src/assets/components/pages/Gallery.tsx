@@ -293,9 +293,9 @@ const Gallery = () => {
                         </div>
 
                         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-                            <div className="relative h-[min(44svh,20rem)] shrink-0 overflow-hidden bg-gradient-to-br from-[#f4f9ff] to-[#dbeaff] sm:h-[min(58svh,34rem)] lg:h-auto lg:min-h-0 lg:flex-1">
+                            <div className="relative h-[min(44svh,20rem)] shrink-0 overflow-hidden bg-gradient-to-br from-[#f4f9ff] to-[#dbeaff] dark:from-[var(--vc-surface-inset)] dark:to-[var(--vc-app-bg)] sm:h-[min(58svh,34rem)] lg:h-auto lg:min-h-0 lg:flex-1">
                                 <div className="absolute inset-3 flex items-center justify-center sm:inset-6 lg:inset-8">
-                                    <div className="flex h-full w-full max-w-5xl items-center justify-center overflow-hidden rounded-2xl bg-white/90 p-2 shadow-[0_10px_30px_rgba(15,23,42,0.1)] ring-1 ring-[#bfd7f5] sm:p-3">
+                                    <div className="flex h-full w-full max-w-5xl items-center justify-center overflow-hidden rounded-2xl bg-white/90 p-2 shadow-[0_10px_30px_rgba(15,23,42,0.1)] ring-1 ring-[#bfd7f5] dark:shadow-[0_10px_30px_rgba(0,0,0,0.35)] dark:ring-[var(--vc-border)] sm:p-3">
                                         <img
                                             src={activeItem.image}
                                             alt={activeItem.title}

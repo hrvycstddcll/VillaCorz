@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react'
+﻿import { useEffect, useId, type ReactNode } from 'react'
 import MetaBalls from '../CssComponents/MetaBalls.jsx'
 import { stateMascots, type StateKind } from './stateModalConfig'
 
@@ -22,8 +22,8 @@ const stateStyles: Record<
 > = {
     cancelled: {
         ball: '#64748B',
-        badge: 'bg-slate-100 text-slate-600',
-        icon: '×',
+        badge: 'bg-slate-100 text-slate-600 dark:text-[var(--vc-text-secondary)]',
+        icon: 'Ã—',
         label: 'Cancelled',
     },
     choosing: {
@@ -53,7 +53,7 @@ const stateStyles: Record<
     success: {
         ball: '#006DFC',
         badge: 'bg-emerald-50 text-emerald-700',
-        icon: '✓',
+        icon: 'âœ“',
         label: 'Success',
     },
     somethingWentWrong: {
@@ -93,7 +93,7 @@ function StateModal({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 p-4 backdrop-blur-[6px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/70 p-4 backdrop-blur-[6px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -109,8 +109,8 @@ function StateModal({
                 className="absolute inset-0 h-full w-full cursor-default"
             />
 
-            <div className="relative w-full max-w-97.5 overflow-hidden rounded-3xl bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)]">
-                <div className="relative flex h-47.5 items-center justify-center bg-white">
+            <div className="relative w-full max-w-97.5 overflow-hidden rounded-3xl bg-white dark:bg-[var(--vc-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+                <div className="relative flex h-47.5 items-center justify-center bg-white dark:bg-[var(--vc-surface)]">
                     <div className="absolute inset-0 z-0">
                         <MetaBalls
                             color={style.ball}
@@ -145,20 +145,20 @@ function StateModal({
 
                     <h2
                         id={titleId}
-                        className="mt-3 text-[27px] font-extrabold leading-tight tracking-[-0.04em] text-[#172033]"
+                        className="mt-3 text-[27px] font-extrabold leading-tight tracking-[-0.04em] text-[#172033] dark:text-[var(--vc-text)]"
                     >
                         {title}
                     </h2>
 
                     <p
                         id={descriptionId}
-                        className="mx-auto mt-3 max-w-70 text-[13px] leading-[1.8] text-gray-500"
+                        className="mx-auto mt-3 max-w-70 text-[13px] leading-[1.8] text-gray-500 dark:text-[var(--vc-text-secondary)]"
                     >
                         {description}
                     </p>
 
                     {details && (
-                        <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
+                        <div className="mt-4 rounded-xl bg-slate-50 dark:bg-[var(--vc-surface-inset)] px-4 py-3 text-xs leading-5 text-slate-600 dark:text-[var(--vc-text-secondary)]">
                             {details}
                         </div>
                     )}
@@ -195,7 +195,7 @@ function StateModal({
                             <button
                                 type="button"
                                 onClick={onSecondary}
-                                className={`w-full rounded-xl border border-gray-200 bg-white px-5 py-3.5 text-sm font-semibold text-[#344054] transition duration-200 hover:border-gray-300 hover:bg-gray-50 active:scale-[0.99] ${focusRing}`}
+                                className={`w-full rounded-xl border border-gray-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-5 py-3.5 text-sm font-semibold text-[#344054] dark:text-[var(--vc-text)] transition duration-200 hover:border-gray-300 dark:border-[var(--vc-border-strong)] hover:bg-gray-50 dark:hover:bg-[var(--vc-surface-raised)] active:scale-[0.99] ${focusRing}`}
                             >
                                 {secondaryLabel}
                             </button>
@@ -208,3 +208,4 @@ function StateModal({
 }
 
 export default StateModal
+

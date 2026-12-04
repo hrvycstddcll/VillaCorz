@@ -33,6 +33,8 @@ import {
     type DashboardForecastOptions,
 } from '../../../services/dashboardService'
 import { adjustServicePrice } from '../../../services/serviceService'
+import { useTheme } from '../../../services/useTheme'
+import type { Theme } from '../../../services/theme'
 import type {
     AdminReportKind,
     DashboardRange,
@@ -81,36 +83,38 @@ type ForecastRollup = 'daily' | 'monthly'
 type PriceRecommendation = DashboardSummary['room_recommendations'][number]
 
 const numberFormatter = new Intl.NumberFormat('en-PH')
-const revenueChartSeries: DashboardChartSeries[] = [
-    { key: 'revenue', label: 'Revenue', color: '#006dfc' },
+const chartPrimaryColor = (theme: Theme) =>
+    theme === 'dark' ? '#5ea4ff' : '#006dfc'
+const buildRevenueChartSeries = (theme: Theme): DashboardChartSeries[] => [
+    { key: 'revenue', label: 'Revenue', color: chartPrimaryColor(theme) },
 ]
-const accuracyChartSeries: DashboardChartSeries[] = [
+const buildAccuracyChartSeries = (theme: Theme): DashboardChartSeries[] => [
     {
         key: 'actual',
         label: 'Actual paid stay-days',
-        color: '#334155',
+        color: theme === 'dark' ? '#94a3b8' : '#334155',
         strokeWidth: 2.75,
     },
     {
         key: 'predicted',
         label: 'SARIMAX forecast',
-        color: '#006dfc',
+        color: chartPrimaryColor(theme),
         strokeDasharray: '6 4',
         strokeWidth: 1.5,
     },
     {
         key: 'baseline',
         label: 'Weekday seasonal baseline',
-        color: '#d97706',
+        color: theme === 'dark' ? '#fbbf24' : '#d97706',
         strokeDasharray: '3 3',
         strokeWidth: 1.5,
     },
 ]
-const occupancyChartSeries: DashboardChartSeries[] = [
+const buildOccupancyChartSeries = (theme: Theme): DashboardChartSeries[] => [
     {
         key: 'occupancy',
         label: 'Forecast occupancy',
-        color: '#006dfc',
+        color: chartPrimaryColor(theme),
         strokeWidth: 2.5,
     },
 ]
@@ -512,6 +516,19 @@ const RecommendationsSkeleton = () => (
 )
 
 const Dashboard = () => {
+    const { theme } = useTheme()
+    const revenueChartSeries = useMemo(
+        () => buildRevenueChartSeries(theme),
+        [theme],
+    )
+    const accuracyChartSeries = useMemo(
+        () => buildAccuracyChartSeries(theme),
+        [theme],
+    )
+    const occupancyChartSeries = useMemo(
+        () => buildOccupancyChartSeries(theme),
+        [theme],
+    )
     const [searchParams, setSearchParams] = useSearchParams()
     const range = parseRange(searchParams.get('range'))
     const [forecastPreset, setForecastPreset] =

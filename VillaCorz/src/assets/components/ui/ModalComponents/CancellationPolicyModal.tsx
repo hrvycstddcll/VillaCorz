@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+﻿import { useEffect } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
 const focusRing =
@@ -33,7 +33,7 @@ const CancellationPolicyModal = ({
 
     return (
         <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 p-4 backdrop-blur-[3px]"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose()
             }}
@@ -43,7 +43,7 @@ const CancellationPolicyModal = ({
                 aria-modal="true"
                 aria-labelledby="cancellation-policy-title"
                 aria-describedby="cancellation-policy-description"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+                className="w-full max-w-md rounded-2xl bg-white dark:bg-[var(--vc-surface)] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
             >
                 <span className="grid size-11 place-items-center rounded-full bg-amber-50 text-amber-600">
                     <AlertTriangle className="size-5" aria-hidden="true" />
@@ -51,18 +51,18 @@ const CancellationPolicyModal = ({
 
                 <h2
                     id="cancellation-policy-title"
-                    className="mt-4 text-xl font-bold tracking-tight text-slate-900"
+                    className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--vc-text)]"
                 >
                     Cancellation policy
                 </h2>
                 <p
                     id="cancellation-policy-description"
-                    className="mt-2 text-sm leading-6 text-slate-600"
+                    className="mt-2 text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]"
                 >
                     Please review before continuing to payment.
                 </p>
 
-                <ul className="mt-4 space-y-2 text-sm leading-6 text-slate-700">
+                <ul className="mt-4 space-y-2 text-sm leading-6 text-slate-700 dark:text-[var(--vc-text)]">
                     <li className="flex gap-2">
                         <span
                             aria-hidden="true"
@@ -101,7 +101,7 @@ const CancellationPolicyModal = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className={`min-h-11 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 ${focusRing}`}
+                        className={`min-h-11 w-full rounded-xl border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-5 text-sm font-semibold text-slate-700 dark:text-[var(--vc-text)] transition hover:border-slate-300 hover:bg-slate-50 dark:bg-[var(--vc-surface-inset)] dark:hover:bg-[var(--vc-surface-raised)] ${focusRing}`}
                     >
                         Go back
                     </button>

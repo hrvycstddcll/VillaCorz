@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+﻿import { useEffect } from 'react'
 import { Loader2, Phone } from 'lucide-react'
 
 type SavePhoneModalProps = {
@@ -38,7 +38,7 @@ function SavePhoneModal({
 
     return (
         <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 p-4 backdrop-blur-[3px]"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !loading) {
                     onClose()
@@ -50,7 +50,7 @@ function SavePhoneModal({
                 aria-modal="true"
                 aria-labelledby="save-phone-title"
                 aria-describedby="save-phone-description"
-                className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+                className="w-full max-w-sm rounded-2xl bg-white dark:bg-[var(--vc-surface)] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
             >
                 <span className="grid size-11 place-items-center rounded-full bg-blue-50 text-[#006dfc]">
                     <Phone className="size-5" aria-hidden="true" />
@@ -58,15 +58,15 @@ function SavePhoneModal({
 
                 <h2
                     id="save-phone-title"
-                    className="mt-4 text-xl font-bold tracking-tight text-slate-900"
+                    className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--vc-text)]"
                 >
                     Save this number?
                 </h2>
                 <p
                     id="save-phone-description"
-                    className="mt-2 text-sm leading-6 text-slate-600"
+                    className="mt-2 text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]"
                 >
-                    Use <strong className="font-semibold text-slate-800">{phoneNumber}</strong> as
+                    Use <strong className="font-semibold text-slate-800 dark:text-[var(--vc-text)]">{phoneNumber}</strong> as
                     a personal number on your account for future reservations.
                 </p>
 
@@ -87,13 +87,13 @@ function SavePhoneModal({
                         className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#006dfc] px-5 text-sm font-semibold text-white shadow-[0_5px_12px_rgba(36,107,206,0.18)] transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 ${focusRing}`}
                     >
                         {loading && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-                        {loading ? 'Saving…' : 'Continue'}
+                        {loading ? 'Savingâ€¦' : 'Continue'}
                     </button>
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={loading}
-                        className={`min-h-11 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                        className={`min-h-11 w-full rounded-xl border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-5 text-sm font-semibold text-slate-700 dark:text-[var(--vc-text)] transition hover:border-slate-300 hover:bg-slate-50 dark:bg-[var(--vc-surface-inset)] dark:hover:bg-[var(--vc-surface-raised)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                     >
                         Close
                     </button>

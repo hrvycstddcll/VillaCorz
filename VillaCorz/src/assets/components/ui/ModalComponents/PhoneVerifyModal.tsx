@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+﻿import { useEffect } from 'react'
 import { Loader2, MailCheck, ShieldCheck } from 'lucide-react'
 
 type PhoneVerifyModalProps = {
@@ -52,7 +52,7 @@ function PhoneVerifyModal({
 
     return (
         <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 p-4 backdrop-blur-[3px]"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !busy) {
                     onClose()
@@ -63,7 +63,7 @@ function PhoneVerifyModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="verify-phone-title"
-                className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+                className="w-full max-w-sm rounded-2xl bg-white dark:bg-[var(--vc-surface)] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
             >
                 <span className="grid size-11 place-items-center rounded-full bg-emerald-50 text-emerald-700">
                     <ShieldCheck className="size-5" aria-hidden="true" />
@@ -71,11 +71,11 @@ function PhoneVerifyModal({
 
                 <h2
                     id="verify-phone-title"
-                    className="mt-4 text-xl font-bold tracking-tight text-slate-900"
+                    className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--vc-text)]"
                 >
                     Verify {phoneNumber}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]">
                     We sent a 6-digit code to your account email. Enter it below to mark
                     this number as verified.
                 </p>
@@ -94,7 +94,7 @@ function PhoneVerifyModal({
                 )}
 
                 <label className="mt-4 block">
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-600">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-[var(--vc-text-secondary)]">
                         Verification code
                     </span>
                     <input
@@ -109,7 +109,7 @@ function PhoneVerifyModal({
                         placeholder="000000"
                         maxLength={6}
                         aria-invalid={Boolean(error)}
-                        className={`min-h-11 w-full rounded-lg border px-3 text-center text-lg font-semibold tracking-[0.35em] text-slate-900 outline-none transition focus:border-[#006dfc] focus:ring-2 focus:ring-[#006dfc]/20 ${
+                        className={`min-h-11 w-full rounded-lg border px-3 text-center text-lg font-semibold tracking-[0.35em] text-slate-900 dark:text-[var(--vc-text)] outline-none transition focus:border-[#006dfc] focus:ring-2 focus:ring-[#006dfc]/20 ${
                             error ? 'border-rose-300' : 'border-slate-300'
                         }`}
                     />
@@ -131,22 +131,22 @@ function PhoneVerifyModal({
                         {verifying && (
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                         )}
-                        {verifying ? 'Verifying…' : 'Verify number'}
+                        {verifying ? 'Verifyingâ€¦' : 'Verify number'}
                     </button>
                     <div className="flex gap-2.5">
                         <button
                             type="button"
                             onClick={onResend}
                             disabled={busy}
-                            className={`min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                            className={`min-h-10 flex-1 rounded-xl border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-3 text-xs font-semibold text-slate-700 dark:text-[var(--vc-text)] transition hover:border-slate-300 hover:bg-slate-50 dark:bg-[var(--vc-surface-inset)] dark:hover:bg-[var(--vc-surface-raised)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                         >
-                            {sending ? 'Sending…' : 'Resend code'}
+                            {sending ? 'Sendingâ€¦' : 'Resend code'}
                         </button>
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={busy}
-                            className={`min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                            className={`min-h-10 flex-1 rounded-xl border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-3 text-xs font-semibold text-slate-700 dark:text-[var(--vc-text)] transition hover:border-slate-300 hover:bg-slate-50 dark:bg-[var(--vc-surface-inset)] dark:hover:bg-[var(--vc-surface-raised)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                         >
                             Close
                         </button>

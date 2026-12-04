@@ -1,6 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+    fireEvent,
+    render as renderComponent,
+    screen,
+    waitFor,
+    within,
+    type RenderOptions,
+} from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from '../assets/components/pages/Dashboard'
+import { ThemeProvider } from '../services/ThemeProvider'
 import {
     getDashboard,
     getDashboardForecast,
@@ -17,6 +26,14 @@ vi.mock('../services/dashboardService', () => ({
 vi.mock('../services/serviceService', () => ({
     adjustServicePrice: vi.fn(),
 }))
+
+const render = (ui: ReactNode, options?: RenderOptions) =>
+    renderComponent(ui, {
+        ...options,
+        wrapper: ({ children }) => (
+            <ThemeProvider>{children}</ThemeProvider>
+        ),
+    })
 
 const press = (element: HTMLElement) => {
     fireEvent.pointerDown(element, {

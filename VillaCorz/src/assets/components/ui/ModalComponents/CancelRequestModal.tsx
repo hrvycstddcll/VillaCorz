@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Loader2, Paperclip, Send } from 'lucide-react'
 import { getApiErrorMessage } from '../../../../lib/apiError'
 import { requestCancellation } from '../../../../services/bookingService'
@@ -93,7 +93,7 @@ const CancelRequestModal = ({
 
     return (
         <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[3px]"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/50 dark:bg-black/70 p-4 backdrop-blur-[3px]"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !loading) onClose()
             }}
@@ -103,18 +103,18 @@ const CancelRequestModal = ({
                 aria-modal="true"
                 aria-labelledby="cancel-request-title"
                 aria-describedby="cancel-request-description"
-                className="flex max-h-[min(90dvh,42rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)]"
+                className="flex max-h-[min(90dvh,42rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white dark:bg-[var(--vc-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
             >
                 <div className="overflow-y-auto overscroll-contain p-6">
                 <h2
                     id="cancel-request-title"
-                    className="text-xl font-bold tracking-tight text-slate-900"
+                    className="text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--vc-text)]"
                 >
                     Emergency cancellation request
                 </h2>
                 <p
                     id="cancel-request-description"
-                    className="mt-2 text-sm leading-6 text-slate-600"
+                    className="mt-2 text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]"
                 >
                     This request will be emailed to customer service for review.
                     You can only use this within 7 days of check-in.
@@ -138,7 +138,7 @@ const CancelRequestModal = ({
                                 rows={4}
                                 maxLength={2000}
                                 placeholder="Describe the emergency and why you need to cancel."
-                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#006dfc] focus:outline-none focus:ring-2 focus:ring-[#006dfc]/20"
+                                className="w-full rounded-lg border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-3 py-2 text-sm text-slate-800 dark:text-[var(--vc-text)] focus:border-[#006dfc] focus:outline-none focus:ring-2 focus:ring-[#006dfc]/20"
                             />
                         </div>
 
@@ -160,7 +160,7 @@ const CancelRequestModal = ({
                                             event.target.files?.[0] ?? null,
                                         )
                                     }
-                                    className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200"
+                                    className="block w-full text-xs text-slate-600 dark:text-[var(--vc-text-secondary)] file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700 dark:text-[var(--vc-text)] hover:file:bg-slate-200"
                                 />
                                 {proof && (
                                     <Paperclip
@@ -197,13 +197,13 @@ const CancelRequestModal = ({
                                     />
                                 )}
                                 <Send className="size-4" aria-hidden="true" />
-                                {loading ? 'Sending…' : 'Send request'}
+                                {loading ? 'Sendingâ€¦' : 'Send request'}
                             </button>
                             <button
                                 type="button"
                                 onClick={onClose}
                                 disabled={loading}
-                                className={`min-h-11 w-full rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                                className={`min-h-11 w-full rounded-xl border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-5 text-sm font-semibold text-slate-700 dark:text-[var(--vc-text)] transition hover:border-slate-300 hover:bg-slate-50 dark:bg-[var(--vc-surface-inset)] dark:hover:bg-[var(--vc-surface-raised)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                             >
                                 Close
                             </button>

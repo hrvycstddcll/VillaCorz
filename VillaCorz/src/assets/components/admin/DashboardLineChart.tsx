@@ -319,7 +319,7 @@ const DashboardLineChart = ({
                     width={plotWidth}
                     height={plotHeight}
                     fill="none"
-                    stroke="rgba(15,23,42,0.12)"
+                    stroke="var(--vc-chart-grid-major)"
                     pointerEvents="none"
                 />
                 {Array.from(
@@ -334,13 +334,13 @@ const DashboardLineChart = ({
                                 x2={chartWidth - padding.right}
                                 y1={y}
                                 y2={y}
-                                stroke="rgba(15,23,42,0.10)"
+                                stroke="var(--vc-chart-grid)"
                             />
                             <text
                                 x={padding.left - 8}
                                 y={y + 3}
                                 textAnchor="end"
-                                className="fill-slate-600 font-mono text-[11px] tabular-nums"
+                                className="fill-[var(--vc-text-secondary)] font-mono text-[11px] tabular-nums"
                             >
                                 {formatValue(maxValue * tick)}
                             </text>
@@ -351,7 +351,7 @@ const DashboardLineChart = ({
                     <text
                         x={padding.left}
                         y={padding.top - 6}
-                        className="fill-slate-600 font-jakarta-serif text-[11px] font-semibold"
+                        className="fill-[var(--vc-text-secondary)] font-jakarta-serif text-[11px] font-semibold"
                         pointerEvents="none"
                     >
                         {axisLabel}
@@ -378,7 +378,7 @@ const DashboardLineChart = ({
                         x2={displayedCoordinates.x}
                         y1={padding.top}
                         y2={baselineY}
-                        stroke="#94a3b8"
+                        stroke="var(--vc-chart-crosshair)"
                         strokeWidth="1"
                         strokeDasharray="3 3"
                         pointerEvents="none"
@@ -400,7 +400,7 @@ const DashboardLineChart = ({
                                     x={getCenterX(index)}
                                     y={chartHeight - 8}
                                     textAnchor="middle"
-                                    className="fill-slate-600 font-mono text-[11px] tabular-nums"
+                                    className="fill-[var(--vc-text-secondary)] font-mono text-[11px] tabular-nums"
                                     aria-hidden="true"
                                     pointerEvents="none"
                                 >

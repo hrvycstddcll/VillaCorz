@@ -11,6 +11,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import api from '../../../services/api'
+import { useTheme } from '../../../services/useTheme'
 import PixelCard from '../ui/CssComponents/PixelCard'
 import WarpText from '../ui/CssComponents/WarpText'
 import {
@@ -356,6 +357,7 @@ function RouteMetric({
 }
 
 const Contact = () => {
+    const { theme } = useTheme()
     const sectionRef = useRef<HTMLElement>(null)
     const feedbackRef = useRef<HTMLParagraphElement>(null)
 
@@ -780,7 +782,7 @@ const Contact = () => {
                                 <PixelCard
                                     noFocus
                                     className="contact-row"
-                                    theme="light"
+                                    theme={theme}
                                     variant="blue"
                                     radius={12}
                                 >
@@ -806,7 +808,7 @@ const Contact = () => {
                                 <PixelCard
                                     noFocus
                                     className="contact-row"
-                                    theme="light"
+                                    theme={theme}
                                     variant="blue"
                                     radius={12}
                                 >

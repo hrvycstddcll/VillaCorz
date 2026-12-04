@@ -903,6 +903,22 @@
     font-weight: 400;
 }
 
+html.dark .contact-form__messenger {
+    border-color: rgb(139 185 255 / 24%);
+    background: linear-gradient(110deg, #1a2a3e 0%, #142238 100%);
+    color: #d7e7ff;
+}
+
+html.dark .contact-form__messenger:hover {
+    border-color: #8bb9ff;
+    background: linear-gradient(110deg, #223b5b 0%, #192d47 100%);
+    color: #f1f5f9;
+}
+
+html.dark .contact-form__messenger-note {
+    color: #bdc9d8;
+}
+
 .contact-form__messenger-arrow {
     width: 1rem;
     height: 1rem;

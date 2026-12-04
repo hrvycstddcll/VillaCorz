@@ -38,7 +38,10 @@ describe('WarmTooltip positioning', () => {
         expect(tooltip.style.position).toBe('fixed')
         expect(tooltip.style.left).toBe('210px')
         expect(tooltip.style.top).toBe('142px')
-        expect(tooltip).toHaveStyle({ backgroundColor: '#ffffff', color: '#0f172a' })
+        expect(tooltip.style.backgroundColor).toBe(
+            'var(--vc-tooltip-surface, #ffffff)',
+        )
+        expect(tooltip.style.color).toBe('var(--vc-tooltip-ink, #0f172a)')
         expect(tooltip).toHaveClass('border', 'text-left', 'font-medium')
         expect(tooltip.querySelector('[aria-hidden="true"]')).toHaveClass('-bottom-1', 'border-b', 'border-r')
     })

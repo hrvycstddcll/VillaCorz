@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+﻿import { useEffect } from 'react'
 import MetaBalls from '../CssComponents/MetaBalls.jsx'
 
 const logoutMascot = 'https://res.cloudinary.com/ql4hruc3/image/upload/v1791989872/logoutMascot.gif'
@@ -20,7 +20,7 @@ function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/60 p-4 backdrop-blur-[6px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 dark:bg-black/70 p-4 backdrop-blur-[6px]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="logout-title"
@@ -33,8 +33,8 @@ function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
                 className="absolute inset-0 h-full w-full cursor-default"
             />
 
-            <div className="relative w-full max-w-97.5 overflow-hidden rounded-3xl bg-white shadow-[0_24px_80px_rgba(0,0,0,0.22)]">
-                <div className="relative flex h-47.5 items-center justify-center bg-white">
+            <div className="relative w-full max-w-97.5 overflow-hidden rounded-3xl bg-white dark:bg-[var(--vc-surface)] shadow-[0_24px_80px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+                <div className="relative flex h-47.5 items-center justify-center bg-white dark:bg-[var(--vc-surface)]">
                     <div className="absolute inset-0 z-0">
                         <MetaBalls
                             color="#246BCE"
@@ -61,14 +61,14 @@ function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
                 <div className="px-7 pb-7 pt-3 text-center">
                     <h2
                         id="logout-title"
-                        className="text-[27px] font-extrabold leading-tight tracking-[-0.04em] text-[#172033]"
+                        className="text-[27px] font-extrabold leading-tight tracking-[-0.04em] text-[#172033] dark:text-[var(--vc-text)]"
                     >
                         Ready to leave?
                     </h2>
 
                     <p
                         id="logout-description"
-                        className="mx-auto mt-3 max-w-70 text-[13px] leading-[1.8] text-gray-500"
+                        className="mx-auto mt-3 max-w-70 text-[13px] leading-[1.8] text-gray-500 dark:text-[var(--vc-text-secondary)]"
                     >
                         You're about to sign out of your account. You'll need to log in again to access your account.
                     </p>
@@ -104,7 +104,7 @@ function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
                         <button
                             type="button"
                             onClick={onCancel}
-                            className="w-full rounded-xl border border-gray-200 bg-white px-5 py-3.5 text-sm font-semibold text-[#344054] transition duration-200 hover:border-gray-300 hover:bg-gray-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2"
+                            className="w-full rounded-xl border border-gray-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-5 py-3.5 text-sm font-semibold text-[#344054] dark:text-[var(--vc-text)] transition duration-200 hover:border-gray-300 dark:border-[var(--vc-border-strong)] hover:bg-gray-50 dark:hover:bg-[var(--vc-surface-raised)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2"
                         >
                             No, take me back
                         </button>
@@ -116,3 +116,4 @@ function LogoutModal({ onCancel, onConfirm }: LogoutModalProps) {
 }
 
 export default LogoutModal
+

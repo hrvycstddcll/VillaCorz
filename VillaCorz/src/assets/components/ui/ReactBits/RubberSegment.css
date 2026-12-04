@@ -230,6 +230,30 @@
   opacity: 0.75;
 }
 
+html.dark .rubber-segment {
+  --rs-track: #091321 !important;
+  --rs-thumb: #25344a !important;
+  --rs-ink: #bdc9d8 !important;
+  --rs-ink-active: #f1f5f9 !important;
+  --rs-accent: #8bb9ff !important;
+  scrollbar-color: #53647b transparent;
+}
+
+html.dark .rubber-segment::-webkit-scrollbar-thumb {
+  background: #53647b;
+}
+
+html.dark .rubber-segment__item {
+  transition:
+    color 160ms ease,
+    opacity 160ms ease,
+    transform 160ms var(--rs-ease-out);
+}
+
+html.dark .rubber-segment__count {
+  background: rgb(255 255 255 / 8%);
+}
+
 @media (max-width: 640px) {
   .rubber-segment {
     --rs-pad: 8px !important;

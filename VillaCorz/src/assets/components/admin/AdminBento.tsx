@@ -1,5 +1,6 @@
 import { Children, useEffect, useState, type ReactNode } from 'react'
 import MagicBento from './MagicBento'
+import { useTheme } from '../../../services/useTheme'
 
 type AdminBentoProps = {
     children: ReactNode
@@ -20,6 +21,7 @@ const AdminBento = ({
     gap = 24,
     ariaBusy,
 }: AdminBentoProps) => {
+    const { theme } = useTheme()
     const [narrow, setNarrow] = useState(
         () =>
             typeof window !== 'undefined' &&
@@ -48,7 +50,7 @@ const AdminBento = ({
             gap={gap}
             radius={16}
             ariaBusy={ariaBusy}
-            theme="light"
+            theme={theme}
             glowColor="#006dfc"
             spotlightRadius={300}
             enableBorderGlow

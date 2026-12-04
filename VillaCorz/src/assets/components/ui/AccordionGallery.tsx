@@ -272,6 +272,7 @@ const AccordionGallery = ({
                             tabIndex={0}
                             aria-expanded={isOpen}
                             aria-label={p.label}
+                            data-panel-index={i}
                             className="ag-panel relative w-full shrink-0 cursor-pointer overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white md:w-auto"
                             style={{
                                 width: isMobile ? '100%' : 0,
@@ -305,7 +306,7 @@ const AccordionGallery = ({
                         >
                             <div
                                 aria-hidden="true"
-                                className="absolute left-0 top-0 z-20 flex h-14 w-full items-center justify-center md:h-full md:w-14 md:items-start md:justify-center md:pt-7"
+                                className="ag-panel__label absolute left-0 top-0 z-20 flex h-14 w-full items-center justify-center transition-colors duration-200 motion-reduce:transition-none md:h-full md:w-14 md:items-start md:justify-center md:pt-7"
                                 style={{ background: p.bg }}
                             >
                                 <span
@@ -332,7 +333,7 @@ const AccordionGallery = ({
                                     ref={(el) => {
                                         contentRefs.current[i] = el
                                     }}
-                                    className="flex w-full flex-none flex-col justify-center px-5 py-5 transition-all duration-500 ease-out md:w-1/2 md:py-10 md:pl-20 md:pr-12"
+                                    className="ag-panel__content flex w-full flex-none flex-col justify-center px-5 py-5 transition-colors duration-200 ease-out motion-reduce:transition-none md:w-1/2 md:py-10 md:pl-20 md:pr-12"
                                     style={{ background: p.bg }}
                                 >
                                     <h3

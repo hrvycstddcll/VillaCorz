@@ -332,7 +332,7 @@ const ServiceTile = (props: ServiceTileProps) => {
 
                 {stay.discountLabel ? <DiscountBadge label={stay.discountLabel} /> : null}
                 {stay.badge ? (
-                    <span className="pointer-events-none absolute right-2 top-[5.75rem] z-20 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold leading-tight text-[#006dfc] shadow-sm sm:right-2.5 sm:top-[6.25rem] sm:text-[11px]">
+                    <span className="pointer-events-none absolute right-2 top-[5.75rem] z-20 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold leading-tight text-[#006dfc] shadow-sm ring-1 ring-black/5 dark:ring-white/10 sm:right-2.5 sm:top-[6.25rem] sm:text-[11px]">
                         {stay.badge}
                     </span>
                 ) : null}
@@ -358,7 +358,7 @@ const ServiceTile = (props: ServiceTileProps) => {
 
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 grid gap-1.5 p-3 text-white sm:p-3">
                     <span className="flex min-w-0 items-stretch gap-1.5">
-                        <span className="inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 bg-white px-2.5 py-1.5 text-[#006dfc] shadow-sm">
+                        <span className="inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 bg-white px-2.5 py-1.5 text-[#006dfc] shadow-sm ring-1 ring-black/5 dark:ring-white/10">
                             <span className="shrink-0 text-left text-[11px] font-semibold italic leading-tight">
                                 Weekdays
                                 <span className="block text-[10px] font-medium leading-tight">Mon - Thu</span>
@@ -433,7 +433,7 @@ const ServiceTile = (props: ServiceTileProps) => {
                                         : `Add ${stay.title} to your booking, good for ${stay.capacity}`
                             }
                             aria-pressed={isReservationSelected}
-                            className={`pointer-events-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shadow-sm transition-colors duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-70 md:min-h-10 ${
+                            className={`pointer-events-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shadow-sm ring-1 ring-black/5 transition-colors duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-70 dark:ring-white/10 md:min-h-10 ${
                                 isReservationSelected
                                     ? 'bg-[#006dfc] text-white hover:bg-blue-700'
                                     : 'bg-white text-[#006dfc] hover:bg-[#006dfc] hover:text-white'

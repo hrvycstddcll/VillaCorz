@@ -407,6 +407,12 @@ export default function RubberSegment({
             disabled={disabled}
             className="rubber-segment__item"
             onPointerDown={e => handlePointerDown(e, i)}
+            onClick={() => {
+              if (disabled || drag.current?.live || i === index) return;
+              const from = committed.current;
+              commit(i);
+              travel(from, i);
+            }}
             onKeyDown={handleKeyDown}
           >
             {item.icon}

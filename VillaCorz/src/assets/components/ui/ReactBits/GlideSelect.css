@@ -238,6 +238,27 @@
   visibility: visible;
 }
 
+html.dark .glide-select {
+  --gs-accent: #8bb9ff !important;
+  --gs-surface: #172437 !important;
+  --gs-highlight: rgb(139 185 255 / 16%) !important;
+  --gs-text: #f1f5f9 !important;
+}
+
+html.dark .glide-select__trigger {
+  border-color: rgb(148 163 184 / 24%);
+}
+
+html.dark .glide-select__trigger:focus-visible {
+  border-color: var(--gs-accent);
+  box-shadow: 0 0 0 2px rgb(139 185 255 / 32%);
+}
+
+html.dark .glide-select__menu {
+  border-color: rgb(148 163 184 / 20%);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 40%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glide-select__menu {
     transform: none !important;
