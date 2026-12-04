@@ -83,6 +83,38 @@ it('keeps legacy labels when a catalog amenity is unchecked', async () => {
     expect(payload.getAll('amenity_ids[]')).toEqual([])
 })
 
+it('includes selected images in the offer update request', async () => {
+    const { container } = renderForm()
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')
+
+    if (!input) {
+        throw new Error('Offer image input was not rendered.')
+    }
+
+    const image = new File(['image'], 'room.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [image] } })
+
+    const payload = await submitForm()
+
+    expect(payload.getAll('images[]')).toEqual([image])
+})
+
+it('shows actionable feedback when an image update exceeds the request limit', async () => {
+    vi.mocked(updateService).mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 413, data: {} },
+    })
+    renderForm()
+
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    expect(
+        await screen.findByText(
+            /selected images are too large for one upload/i,
+        ),
+    ).toBeInTheDocument()
+})
+
 it('keeps the offer form dialog responsive', () => {
     renderForm()
 

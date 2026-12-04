@@ -337,6 +337,50 @@ class ServiceManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_add_an_image_when_updating_a_service(): void
+    {
+        $admin = $this->makeUser('admin');
+        $service = Service::create([
+            'created_by' => $admin->id,
+            'name' => 'Room 1',
+            'description' => 'A room for guests.',
+            'price' => 3000,
+            'status' => 'active',
+        ]);
+        $cloudinary = $this->mock(CloudinaryService::class);
+        $cloudinary->shouldReceive('isConfigured')->once()->andReturn(true);
+        $cloudinary->shouldReceive('upload')
+            ->once()
+            ->andReturn([
+                'url' => 'https://res.cloudinary.com/demo/image/upload/room.png',
+                'public_id' => 'villacorz/services/room',
+            ]);
+
+        $response = $this->actingAs($admin)->post("/api/services/{$service->id}", [
+            '_method' => 'PUT',
+            'name' => 'Room 1',
+            'description' => 'A room for guests.',
+            'price' => 3000,
+            'status' => 'active',
+            'images' => [$this->fakePng('room.png')],
+            'image_order' => ['new:0'],
+            'primary_image' => 'new:0',
+            'image_order_present' => '1',
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.images.0.public_id', 'villacorz/services/room')
+            ->assertJsonPath('data.images.0.is_primary', true);
+
+        $this->assertDatabaseHas('service_images', [
+            'service_id' => $service->id,
+            'public_id' => 'villacorz/services/room',
+            'is_primary' => true,
+            'sort_order' => 0,
+        ]);
+    }
+
     public function test_update_removes_unused_images_and_cleans_them_up_in_cloudinary(): void
     {
         $admin = $this->makeUser('admin');

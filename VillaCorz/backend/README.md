@@ -46,6 +46,12 @@ command. Laravel's scheduler must be running for these emails to be delivered:
 use `php artisan schedule:work` locally, or configure the server to run
 `php artisan schedule:run` every minute.
 
+## Offer image uploads
+
+The Docker service accepts up to ten images per offer at 5 MB each. Keep
+`docker/uploads.ini` and the Nginx request-body limit aligned with those
+application limits when changing the offer image size or count.
+
 ## Laravel Sponsors
 
 We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).

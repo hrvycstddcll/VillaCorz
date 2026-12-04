@@ -481,6 +481,10 @@ const OfferFormModal = ({
                     setGeneralError(
                         'You do not have permission to manage offers.',
                     )
+                } else if (error.response?.status === 413) {
+                    setGeneralError(
+                        'The selected images are too large for one upload. Choose smaller images or upload fewer at a time.',
+                    )
                 } else {
                     setGeneralError(
                         data?.message ??
