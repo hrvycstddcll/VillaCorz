@@ -498,3 +498,39 @@ section[id] {
   scroll-margin-top: 6rem;
 }
 
+.home-hero-container {
+  container-name: home-hero;
+  container-type: inline-size;
+}
+
+.home-cta-group {
+  flex-direction: column;
+}
+
+@container home-hero (min-width: 520px) {
+  .home-cta-group {
+    flex-direction: row;
+  }
+
+  .home-cta-group > button {
+    width: auto;
+  }
+}
+
+.home-update-preview {
+  position: relative;
+  z-index: 20;
+  width: min(22rem, calc(100% - 1.5rem));
+  margin: 1.25rem auto 0;
+}
+
+@container home-hero (min-width: 1200px) {
+  .home-update-preview {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    width: min(22rem, calc(100% - 3rem));
+    margin: 0;
+  }
+}
+

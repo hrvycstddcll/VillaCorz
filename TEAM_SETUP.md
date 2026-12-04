@@ -124,6 +124,9 @@ C:\xampp\mysql\bin\mysql.exe -u root villacorz_db < database/villacorz_db.sql
 You can also import `VillaCorz/database/villacorz_db.sql` through phpMyAdmin
 or HeidiSQL. The dump already creates the database, tables, and the mock
 accounts listed below.
+The `users.email` unique key uses the case-insensitive `utf8mb4_unicode_ci`
+collation, so the dump also imports into XAMPP's MariaDB without MySQL-only
+functional-index syntax.
 
 From `VillaCorz/backend`, create a local environment file from the example:
 

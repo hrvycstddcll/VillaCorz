@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
 import DirectionalButton from '../ui/InteractiveComponents/DirectionalButton'
+import HomeUpdates from '../updates/HomeUpdates'
 import { useAuth } from '../../../services/useAuth'
 
 const backgroundVideo =
@@ -77,7 +78,7 @@ const HomePage = () => {
         <section
             ref={rootRef}
             id="home"
-            className="relative flex min-h-svh w-full items-center justify-center overflow-hidden bg-black pb-28 pt-16 sm:pb-24 sm:pt-20"
+            className="home-hero-container relative flex min-h-svh w-full flex-col items-center justify-center overflow-hidden bg-black pb-28 pt-16 sm:pb-24 sm:pt-20"
         >
             <div
                 className="absolute inset-0 bg-cover bg-center"
@@ -111,7 +112,6 @@ const HomePage = () => {
                 className="absolute inset-0 bg-linear-to-b from-black/20 via-black/10 to-black/70"
                 aria-hidden="true"
             />
-
             <div className="relative z-10 flex w-full flex-col items-center justify-center gap-8 px-3 py-10 sm:gap-10 sm:px-6 sm:py-12">
                 <div className="flex w-full flex-col items-center justify-center">
                     <div
@@ -127,7 +127,7 @@ const HomePage = () => {
                     </div>
 
                     <h1
-                        className="mt-4 w-full max-w-full font-brittany text-center text-[clamp(1.5rem,8vw,5.5rem)] leading-tight text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.45)] sm:mt-6 sm:text-5xl md:text-6xl lg:text-8xl"
+                        className="mt-4 w-full max-w-full font-brittany text-center text-[clamp(1.5rem,8cqi,5.5rem)] leading-tight text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.45)] sm:mt-6"
                         data-hero
                     >
                         VillaCorz Beach House
@@ -137,7 +137,7 @@ const HomePage = () => {
                         className="mt-8 flex w-full flex-col items-center justify-center sm:mt-12"
                         data-hero
                     >
-                        <p className="text-center font-poppins text-[clamp(1.125rem,4vw,1.875rem)] uppercase leading-snug text-white tracking-[0.15em]">
+                        <p className="text-center font-poppins text-[clamp(1.125rem,4cqi,1.875rem)] uppercase leading-snug text-white tracking-[0.15em]">
                             Your Cozy Getaway by the Sea.
                         </p>
                         <p className="mt-3 max-w-137.5 text-center font-poppins text-xs leading-relaxed text-white/85 sm:text-sm">
@@ -149,14 +149,14 @@ const HomePage = () => {
                 </div>
 
                 <div
-                    className="flex w-full flex-col items-center justify-center gap-3 min-[420px]:flex-row sm:gap-6"
+                    className="home-cta-group flex w-full items-center justify-center gap-3 sm:gap-6"
                     data-hero
                 >
                     <DirectionalButton
                         fillColor="#006dfc"
                         textColor="#ffffff"
                         onClick={() => navigate('/#about')}
-                        className="w-full max-w-xs border-2 border-white bg-transparent px-4 py-3 font-poppins font-bold text-white sm:w-auto sm:px-8 sm:py-4"
+                        className="w-full max-w-xs border-2 border-white bg-transparent px-4 py-3 font-poppins font-bold text-white sm:px-8 sm:py-4"
                     >
                         EXPLORE
                     </DirectionalButton>
@@ -165,12 +165,14 @@ const HomePage = () => {
                         fillColor="#006dfc"
                         textColor="#ffffff"
                         onClick={() => navigate(primaryButton.destination)}
-                        className="w-full max-w-xs border-2 border-white bg-white px-4 py-3 font-poppins font-bold text-[#006dfc] sm:w-auto sm:px-8 sm:py-4"
+                        className="w-full max-w-xs border-2 border-white bg-white px-4 py-3 font-poppins font-bold text-[#006dfc] sm:px-8 sm:py-4"
                     >
                         {primaryButton.label}
                     </DirectionalButton>
                 </div>
             </div>
+
+            <HomeUpdates />
         </section>
     )
 }
