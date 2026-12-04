@@ -218,7 +218,7 @@ describe('StayDateTimeFields', () => {
         expect(screen.queryByText(/2 paid days · 22h occupancy each/)).toBeNull()
         expect(onUnavailableDate).toHaveBeenCalledWith(blocked)
         expect(
-            screen.getByText('Your selected range includes a booked date.'),
+            screen.getByText('Your stay includes a booked date. Choose different dates.'),
         ).toBeInTheDocument()
     })
 

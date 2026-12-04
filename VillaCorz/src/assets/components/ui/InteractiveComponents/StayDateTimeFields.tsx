@@ -247,7 +247,7 @@ const StayDateTimeFields = ({
 
         if (blocked) {
             onUnavailableDate?.(blocked)
-            setRangeError('Your selected range includes a booked date.')
+            setRangeError('Your stay includes a booked date. Choose different dates.')
             return
         }
 

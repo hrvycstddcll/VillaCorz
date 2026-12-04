@@ -119,6 +119,7 @@ export default function Services({
     const availabilityTo = blockedWindow.to
     const [blockedDatesRetry, setBlockedDatesRetry] = useState(0)
     const updateStayFields = (patch: Partial<StayDateFields>) => {
+        // Keep selected rooms/guests intact when dates change (only dates/recheck state change).
         setStayFields((current) => ({ ...current, ...patch }))
         showNotice('')
         setAvailabilityByServiceId({})
@@ -421,9 +422,9 @@ export default function Services({
                 if (!active || isAbortError(error)) return
                 setBlockedDatesByServiceId({})
                 setBlockedDatesCheckedFor(null)
-                setBlockedDatesError(
-                    'Unable to verify booked dates right now. Please try again.',
-                )
+                    setBlockedDatesError(
+                        'Couldn’t check booked dates right now. Please try again.',
+                    )
             })
 
         return () => {
@@ -525,7 +526,7 @@ export default function Services({
                     setAvailabilityError(
                         status === 422
                             ? 'Check-in time has passed. Choose a later date or time.'
-                            : 'Unable to verify room availability right now. Please try again.',
+                            : 'Couldn’t verify room availability right now. Please try again.',
                     )
                 })
                 .finally(() => {
@@ -595,7 +596,7 @@ export default function Services({
             ? `${unavailableSelectedStays.map((stay) => stay.title).join(', ')} already booked for these dates. Remove or replace the selected stay.`
             : '') ||
         (unavailableSelectedDates.length > 0
-            ? 'One of your selected dates is already booked. Choose another date.'
+            ? 'One of your selected dates is booked. Choose another date.'
             : '')
 
     const sortRoomsByAvailability = (rooms: Stay[]) => {
@@ -1073,7 +1074,9 @@ export default function Services({
     }
 
     const handleUnavailableDate = (date: string) => {
-        showNotice(`${date} is already booked for this stay. Choose another date.`)
+        showNotice(
+            `${date} is already booked for this stay. Choose another date.`,
+        )
     }
 
     const isFocusedRoomOverview =
