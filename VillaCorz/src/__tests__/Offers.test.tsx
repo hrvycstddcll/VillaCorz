@@ -135,6 +135,38 @@ it('archives an offer from its card', async () => {
     )
 })
 
+it('opens offer actions above the trigger when space below is limited', async () => {
+    const list = await renderOffers()
+    const card = within(list).getByRole('listitem', { name: 'Room B summary' })
+    const summary = within(card)
+        .getByText('Room B actions', { selector: 'span' })
+        .closest('summary')
+
+    if (!summary) {
+        throw new Error('Offer actions trigger was not rendered.')
+    }
+
+    const menu = summary.parentElement?.querySelector<HTMLElement>(
+        '[data-offer-actions-menu]',
+    )
+
+    if (!menu) {
+        throw new Error('Offer actions menu was not rendered.')
+    }
+
+    vi.spyOn(summary, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, window.innerHeight - 44, 44, 44),
+    )
+    vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 192, 142),
+    )
+
+    fireEvent.click(summary)
+
+    await waitFor(() => expect(menu).toHaveClass('bottom-full', 'mb-1'))
+    expect(card).not.toHaveClass('overflow-hidden')
+})
+
 it('confirms deletion from an offer card', async () => {
     vi.mocked(deleteService).mockResolvedValue({ data: { data: {} } } as never)
     const list = await renderOffers()

@@ -95,6 +95,106 @@ const offerStatus = (service: Service) => {
     return 'Active'
 }
 
+type OfferActionsMenuProps = {
+    service: Service
+    archived: boolean
+    onCheckAvailability: () => void
+    onArchive: () => void
+    onDelete: () => void
+}
+
+const OfferActionsMenu = ({
+    service,
+    archived,
+    onCheckAvailability,
+    onArchive,
+    onDelete,
+}: OfferActionsMenuProps) => {
+    const [opensAbove, setOpensAbove] = useState(false)
+
+    return (
+        <details
+            className="relative shrink-0"
+            onToggle={(event) => {
+                const details = event.currentTarget
+
+                if (!details.open) {
+                    setOpensAbove(false)
+                    return
+                }
+
+                const summary = details.querySelector('summary')
+                const menu = details.querySelector<HTMLElement>(
+                    '[data-offer-actions-menu]',
+                )
+
+                if (!summary || !menu) return
+
+                const summaryRect = summary.getBoundingClientRect()
+                const menuHeight = menu.getBoundingClientRect().height
+                const spaceBelow = window.innerHeight - summaryRect.bottom
+                const spaceAbove = summaryRect.top
+
+                setOpensAbove(
+                    spaceBelow < menuHeight + 8 && spaceAbove > spaceBelow,
+                )
+            }}
+        >
+            <summary
+                aria-label={`${service.name} actions`}
+                className={`grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-slate-700 transition hover:border-[#0066FF]/40 hover:bg-[#0066FF]/5 hover:text-[#0058df] [&::-webkit-details-marker]:hidden ${focusRing}`}
+            >
+                <MoreVertical className="size-5" aria-hidden="true" />
+                <span className="sr-only">{service.name} actions</span>
+            </summary>
+            <div
+                data-offer-actions-menu
+                className={`absolute end-0 z-50 max-h-[calc(100dvh-1rem)] w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg ${
+                    opensAbove ? 'bottom-full mb-1' : 'top-full mt-1'
+                }`}
+            >
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.currentTarget.closest('details')?.removeAttribute('open')
+                        onCheckAvailability()
+                    }}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-start text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
+                >
+                    <CalendarDays className="size-4" aria-hidden="true" />
+                    Check availability
+                </button>
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.currentTarget.closest('details')?.removeAttribute('open')
+                        onArchive()
+                    }}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-start text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
+                >
+                    {archived ? (
+                        <RotateCcw className="size-4" aria-hidden="true" />
+                    ) : (
+                        <Archive className="size-4" aria-hidden="true" />
+                    )}
+                    {archived ? 'Restore offer' : 'Archive offer'}
+                </button>
+                <button
+                    type="button"
+                    onClick={(event) => {
+                        event.currentTarget.closest('details')?.removeAttribute('open')
+                        onDelete()
+                    }}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-start text-sm font-medium text-rose-700 hover:bg-rose-50 ${focusRing}`}
+                >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    Delete offer
+                </button>
+            </div>
+        </details>
+    )
+}
+
 const Offers = () => {
     const [searchParams, setSearchParams] = useSearchParams()
     const filter = (filters.some((item) => item.value === searchParams.get('status'))
@@ -562,9 +662,9 @@ const Offers = () => {
                                             key={service.id}
                                             role="listitem"
                                             aria-label={`${service.name} summary`}
-                                            className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-[#0066FF]/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
+                                            className="flex min-w-0 flex-col rounded-2xl border border-[rgba(0,0,0,0.06)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-[#0066FF]/25 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
                                         >
-                                            <div className="relative h-40 bg-slate-100 sm:h-44">
+                                            <div className="relative h-40 overflow-hidden rounded-t-2xl bg-slate-100 sm:h-44">
                                                 <button
                                                     type="button"
                                                     onClick={() => setSelectedOverview(service)}
@@ -623,59 +723,22 @@ const Offers = () => {
                                                             {money(Number(service.price))}
                                                         </p>
                                                     </div>
-                                                    <details className="relative shrink-0">
-                                                        <summary
-                                                            aria-label={`${service.name} actions`}
-                                                            className={`grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-slate-200 text-slate-700 transition hover:border-[#0066FF]/40 hover:bg-[#0066FF]/5 hover:text-[#0058df] [&::-webkit-details-marker]:hidden ${focusRing}`}
-                                                        >
-                                                            <MoreVertical className="size-5" aria-hidden="true" />
-                                                            <span className="sr-only">
-                                                                {service.name} actions
-                                                            </span>
-                                                        </summary>
-                                                        <div className="absolute right-0 top-full z-30 mt-1 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-                                                            <button
-                                                                type="button"
-                                                                onClick={(event) => {
-                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
-                                                                    setSelectedCalendar(service)
-                                                                }}
-                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
-                                                            >
-                                                                <CalendarDays className="size-4" aria-hidden="true" />
-                                                                Check availability
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(event) => {
-                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
-                                                                    void archiveService(
-                                                                        service,
-                                                                        archived ? 'active' : 'inactive',
-                                                                    )
-                                                                }}
-                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 ${focusRing}`}
-                                                            >
-                                                                {archived ? (
-                                                                    <RotateCcw className="size-4" aria-hidden="true" />
-                                                                ) : (
-                                                                    <Archive className="size-4" aria-hidden="true" />
-                                                                )}
-                                                                {archived ? 'Restore offer' : 'Archive offer'}
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={(event) => {
-                                                                    event.currentTarget.closest('details')?.removeAttribute('open')
-                                                                    setDeletingService(service)
-                                                                }}
-                                                                className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 ${focusRing}`}
-                                                            >
-                                                                <Trash2 className="size-4" aria-hidden="true" />
-                                                                Delete offer
-                                                            </button>
-                                                        </div>
-                                                    </details>
+                                                    <OfferActionsMenu
+                                                        service={service}
+                                                        archived={archived}
+                                                        onCheckAvailability={() =>
+                                                            setSelectedCalendar(service)
+                                                        }
+                                                        onArchive={() =>
+                                                            void archiveService(
+                                                                service,
+                                                                archived ? 'active' : 'inactive',
+                                                            )
+                                                        }
+                                                        onDelete={() =>
+                                                            setDeletingService(service)
+                                                        }
+                                                    />
                                                 </div>
                                             </div>
                                         </article>
