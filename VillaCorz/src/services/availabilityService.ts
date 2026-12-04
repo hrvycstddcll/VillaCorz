@@ -36,6 +36,12 @@ export type BlockedDates = {
     unavailable_windows?: BlockingInterval[]
 }
 
+export type BlockedDatesByService = {
+    as_of: string
+    basis: string
+    unavailable_dates: Record<string, string[]>
+}
+
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 const TURNOVER_MS = 2 * HOUR_MS
@@ -94,6 +100,16 @@ export const getBlockedDates = (
         `/services/${serviceId}/blocked-dates`,
         { params: { from, to }, signal },
     )
+
+export const getBlockedDatesByService = (
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+) =>
+    api.get<ApiEnvelope<BlockedDatesByService>>('/services/blocked-dates', {
+        params: { from, to },
+        signal,
+    })
 
 export const wholeVillaIsBooked = (
     rooms: ServiceAvailability[],

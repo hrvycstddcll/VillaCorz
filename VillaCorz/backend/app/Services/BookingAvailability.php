@@ -114,6 +114,44 @@ class BookingAvailability
     }
 
     /**
+     * Unavailable calendar dates for every active service from one booking query.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function unavailableDatesByService(
+        CarbonImmutable $from,
+        CarbonImmutable $to,
+    ): array {
+        $services = Service::query()
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get(['id', 'kind']);
+        $exclusiveServiceId = $this->exclusiveServiceId();
+        $intervals = $this->blockingIntervalsForWindow($from, $to);
+        $datesByService = [];
+
+        foreach ($services as $service) {
+            $dates = [];
+
+            foreach ($intervals as $interval) {
+                if (! $this->intervalBlocksService($interval, $service, $exclusiveServiceId)) {
+                    continue;
+                }
+
+                foreach ($this->datesForInterval($interval) as $date) {
+                    $dates[$date] = true;
+                }
+            }
+
+            $serviceDates = array_keys($dates);
+            sort($serviceDates);
+            $datesByService[(string) $service->id] = $serviceDates;
+        }
+
+        return $datesByService;
+    }
+
+    /**
      * Exact blocking windows for one service inside a calendar window.
      *
      * @return array<int, array<string, mixed>>

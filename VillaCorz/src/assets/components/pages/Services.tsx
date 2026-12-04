@@ -28,7 +28,7 @@ import {
 } from '../../../lib/stayDateTime'
 import {
     getAvailabilityForRange,
-    getBlockedDates,
+    getBlockedDatesByService,
     wholeVillaIsBooked,
 } from '../../../services/availabilityService'
 import { getServices } from '../../../services/serviceService'
@@ -375,46 +375,27 @@ export default function Services({
                 window.setTimeout(resolve, ms)
             })
         const loadBlockedDates = async () => {
-            const entries: Array<readonly [string, string[]]> = []
-
-            for (const service of services) {
-                let lastError: unknown
-
-                for (let attempt = 0; attempt < 2; attempt += 1) {
-                    try {
-                        const response = await getBlockedDates(
-                            service.id,
-                            availabilityFrom,
-                            availabilityTo,
-                            controller.signal,
-                        )
-                        entries.push([
-                            String(service.id),
-                            response.data.data.unavailable_dates,
-                        ] as const)
-                        lastError = null
-                        break
-                    } catch (error) {
-                        if (isAbortError(error)) throw error
-                        lastError = error
-                        if (attempt === 0) {
-                            await delay(400)
-                        }
-                    }
-                }
-
-                if (lastError) {
-                    throw lastError
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                try {
+                    const response = await getBlockedDatesByService(
+                        availabilityFrom,
+                        availabilityTo,
+                        controller.signal,
+                    )
+                    return response.data.data.unavailable_dates
+                } catch (error) {
+                    if (isAbortError(error) || attempt === 1) throw error
+                    await delay(400)
                 }
             }
 
-            return Object.fromEntries(entries)
+            throw new Error('Unable to load booked dates.')
         }
 
         void loadBlockedDates()
-            .then((entries) => {
+            .then((datesByService) => {
                 if (!active) return
-                setBlockedDatesByServiceId(entries)
+                setBlockedDatesByServiceId(datesByService)
                 setBlockedDatesError('')
                 setBlockedDatesCheckedFor(blockedDatesKey)
             })
@@ -422,9 +403,9 @@ export default function Services({
                 if (!active || isAbortError(error)) return
                 setBlockedDatesByServiceId({})
                 setBlockedDatesCheckedFor(null)
-                    setBlockedDatesError(
-                        'Couldn’t check booked dates right now. Please try again.',
-                    )
+                setBlockedDatesError(
+                    'Couldn’t check booked dates right now. Please try again.',
+                )
             })
 
         return () => {

@@ -108,6 +108,8 @@ Route::get('/updates', [SiteUpdateController::class, 'index']);
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/services/availability', [AvailabilityController::class, 'range'])
     ->middleware('throttle:30,1');
+Route::get('/services/blocked-dates', [AvailabilityController::class, 'blockedDatesForAllServices'])
+    ->middleware('throttle:30,1');
 Route::get('/services/{service}/blocked-dates', [AvailabilityController::class, 'blockedDates'])
     ->middleware('throttle:30,1');
 Route::get('/services/{id}', [ServiceController::class, 'show']);

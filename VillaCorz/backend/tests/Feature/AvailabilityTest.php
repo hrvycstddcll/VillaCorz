@@ -188,6 +188,24 @@ class AvailabilityTest extends TestCase
             ->assertJsonPath('data.unavailable_windows.0.check_in', StayTime::parseLocal($date, '10:00')->toIso8601String());
     }
 
+    public function test_blocked_dates_for_all_services_uses_one_calendar_response(): void
+    {
+        $room = $this->makeRoomService(['name' => 'Room 1']);
+        $secondRoom = $this->makeRoomService(['name' => 'Room 2']);
+        $villa = $this->makeVillaService();
+        $date = now()->setTimezone(StayTime::TIMEZONE)->addDay()->toDateString();
+        $this->seedBooking($villa, $date, 'confirmed');
+
+        $this->getJson('/api/services/blocked-dates?'.http_build_query([
+            'from' => $date,
+            'to' => now()->setTimezone(StayTime::TIMEZONE)->addDays(7)->toDateString(),
+        ]))
+            ->assertOk()
+            ->assertJsonPath("data.unavailable_dates.{$room->id}.0", $date)
+            ->assertJsonPath("data.unavailable_dates.{$secondRoom->id}.0", $date)
+            ->assertJsonPath("data.unavailable_dates.{$villa->id}.0", $date);
+    }
+
     public function test_a_booked_room_blocks_the_whole_villa(): void
     {
         $room = $this->makeRoomService(['name' => 'Room 5']);

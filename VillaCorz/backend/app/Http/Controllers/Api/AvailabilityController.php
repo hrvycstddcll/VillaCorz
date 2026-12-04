@@ -53,6 +53,41 @@ class AvailabilityController extends Controller
         Service $service,
         BookingAvailability $availability,
     ): JsonResponse {
+        [$from, $to] = $this->dateWindow($request);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'as_of' => now()->toIso8601String(),
+                'basis' => 'confirmed and active pending reservations',
+                'service_id' => (int) $service->id,
+                'unavailable_dates' => $availability->unavailableDates($service, $from, $to),
+                'unavailable_windows' => $availability->blockedWindowsForService($service, $from, $to),
+            ],
+        ]);
+    }
+
+    public function blockedDatesForAllServices(
+        Request $request,
+        BookingAvailability $availability,
+    ): JsonResponse {
+        [$from, $to] = $this->dateWindow($request);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'as_of' => now()->toIso8601String(),
+                'basis' => 'confirmed and active pending reservations',
+                'unavailable_dates' => $availability->unavailableDatesByService($from, $to),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    private function dateWindow(Request $request): array
+    {
         $validated = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -67,15 +102,6 @@ class AvailabilityController extends Controller
             ]);
         }
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'as_of' => now()->toIso8601String(),
-                'basis' => 'confirmed and active pending reservations',
-                'service_id' => (int) $service->id,
-                'unavailable_dates' => $availability->unavailableDates($service, $from, $to),
-                'unavailable_windows' => $availability->blockedWindowsForService($service, $from, $to),
-            ],
-        ]);
+        return [$from, $to];
     }
 }

@@ -15,7 +15,10 @@ import {
 } from 'react-router-dom'
 import Services from '../assets/components/pages/Services'
 import { AuthContext, type AuthContextType } from '../services/AuthContextValue'
-import { getAvailabilityForRange, getBlockedDates } from '../services/availabilityService'
+import {
+    getAvailabilityForRange,
+    getBlockedDatesByService,
+} from '../services/availabilityService'
 import { getServices } from '../services/serviceService'
 
 vi.mock('../services/serviceService', () => ({
@@ -30,7 +33,7 @@ vi.mock('../services/availabilityService', async () => {
     return {
         ...actual,
         getAvailabilityForRange: vi.fn(),
-        getBlockedDates: vi.fn(),
+        getBlockedDatesByService: vi.fn(),
     }
 })
 
@@ -160,9 +163,28 @@ describe('Services availability flows', () => {
                 },
             },
         } as never)
-        vi.mocked(getBlockedDates).mockResolvedValue({
-            data: { data: { unavailable_dates: [] } },
+        vi.mocked(getBlockedDatesByService).mockResolvedValue({
+            data: { data: { unavailable_dates: { '1': [] } } },
         } as never)
+    })
+
+    it('loads blocked dates for all rooms with one request', async () => {
+        vi.mocked(getServices).mockResolvedValue({
+            data: {
+                success: true,
+                data: [service, { ...service, id: 2, name: 'Garden Room' }],
+            },
+        } as never)
+
+        render(
+            <MemoryRouter>
+                <Services />
+            </MemoryRouter>,
+        )
+
+        await waitFor(() =>
+            expect(getBlockedDatesByService).toHaveBeenCalledTimes(1),
+        )
     })
 
     it('keeps the room photo carousel navigable across the full gallery', async () => {
