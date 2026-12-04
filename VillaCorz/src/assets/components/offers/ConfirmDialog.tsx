@@ -1,15 +1,24 @@
-import { useEffect } from 'react'
+import { useEffect, useId, type ReactNode } from 'react'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
+
+export type ConfirmDialogSummaryItem = {
+    label: string
+    value: ReactNode
+    mono?: boolean
+}
 
 type ConfirmDialogProps = {
     title: string
-    description: string
+    description: ReactNode
     confirmLabel: string
     cancelLabel?: string
     loadingLabel?: string
     confirmVariant?: 'danger' | 'primary'
     loading?: boolean
     error?: string
+    icon?: ReactNode
+    summary?: ConfirmDialogSummaryItem[]
+    details?: ReactNode
     onCancel: () => void
     onConfirm: () => void
 }
@@ -26,9 +35,15 @@ const ConfirmDialog = ({
     confirmVariant = 'danger',
     loading = false,
     error,
+    icon,
+    summary,
+    details,
     onCancel,
     onConfirm,
 }: ConfirmDialogProps) => {
+    const id = useId()
+    const titleId = `${id}-title`
+    const descriptionId = `${id}-description`
     const confirmButtonTone =
         confirmVariant === 'primary'
             ? 'bg-[#006dfc] hover:bg-[#005bd3]'
@@ -53,7 +68,7 @@ const ConfirmDialog = ({
 
     return (
         <div
-            className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[3px] sm:items-center sm:p-4"
+            className="fixed inset-0 z-[130] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[3px] sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !loading) {
                     onCancel()
@@ -63,8 +78,9 @@ const ConfirmDialog = ({
             <section
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="confirm-dialog-title"
-                aria-describedby="confirm-dialog-description"
+                aria-labelledby={titleId}
+                aria-describedby={descriptionId}
+                aria-busy={loading}
                 className="max-h-[min(90dvh,40rem)] w-full min-w-0 max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.22)] sm:p-6"
             >
                 <div className="flex justify-end">
@@ -78,7 +94,7 @@ const ConfirmDialog = ({
                         <X className="size-4" aria-hidden="true" />
                     </button>
                 </div>
-                <div className="flex justify-center -mt-2 mb-2">
+                <div className="-mt-2 mb-2 flex justify-center">
                     <span
                         className={`grid size-11 shrink-0 place-items-center rounded-full ${
                             confirmVariant === 'primary'
@@ -86,22 +102,57 @@ const ConfirmDialog = ({
                                 : 'bg-rose-50 text-rose-600'
                         }`}
                     >
-                        <AlertTriangle className="size-5" aria-hidden="true" />
+                        {icon ?? (
+                            <AlertTriangle
+                                className="size-5"
+                                aria-hidden="true"
+                            />
+                        )}
                     </span>
                 </div>
 
                 <h2
-                    id="confirm-dialog-title"
+                    id={titleId}
                     className="mt-4 font-jakarta-serif text-xl font-bold text-[#003079] sm:text-2xl"
                 >
                     {title}
                 </h2>
                 <p
-                    id="confirm-dialog-description"
-                    className="mt-2 text-sm leading-6 text-slate-600 font-jakarta-serif"
+                    id={descriptionId}
+                    className="mt-2 font-jakarta-serif text-sm leading-6 text-slate-600"
                 >
                     {description}
                 </p>
+
+                {summary && summary.length > 0 && (
+                    <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70 px-3">
+                        {summary.map((item) => (
+                            <div
+                                key={item.label}
+                                className="flex items-start justify-between gap-3 py-2.5"
+                            >
+                                <dt className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                                    {item.label}
+                                </dt>
+                                <dd
+                                    className={`min-w-0 break-words text-right text-sm font-medium text-slate-800 ${
+                                        item.mono
+                                            ? 'font-mono text-xs tabular-nums'
+                                            : ''
+                                    }`}
+                                >
+                                    {item.value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                {details && (
+                    <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">
+                        {details}
+                    </div>
+                )}
 
                 {error && (
                     <p
@@ -128,7 +179,10 @@ const ConfirmDialog = ({
                         className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${confirmButtonTone} ${focusRing}`}
                     >
                         {loading && (
-                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                            <Loader2
+                                className="size-4 animate-spin"
+                                aria-hidden="true"
+                            />
                         )}
                         {loading ? loadingLabel : confirmLabel}
                     </button>

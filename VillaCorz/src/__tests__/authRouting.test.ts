@@ -13,6 +13,32 @@ describe('getPostAuthDestination', () => {
         })
     })
 
+    it('returns customers to their booking and preserves its route state', () => {
+        const bookingState = {
+            booking: {
+                checkIn: '2027-01-10T14:00:00+08:00',
+                checkOut: '2027-01-11T12:00:00+08:00',
+                paidDays: 1,
+                rooms: [{ stayId: '1', adults: 2, kids: 0 }],
+            },
+        }
+
+        expect(
+            getPostAuthDestination(
+                { role: 'customer' },
+                {
+                    from: {
+                        pathname: '/services',
+                        state: bookingState,
+                    },
+                },
+            ),
+        ).toEqual({
+            pathname: '/services',
+            state: bookingState,
+        })
+    })
+
     it('does not read role from an undefined user', () => {
         expect(getPostAuthDestination(undefined, null)).toEqual({ pathname: '/' })
     })

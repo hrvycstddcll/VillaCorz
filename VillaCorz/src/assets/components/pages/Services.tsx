@@ -14,6 +14,7 @@ import GuestDetailsStep, {
 } from '../services/GuestDetailsStep'
 import ConfirmationStep from '../services/ConfirmationStep'
 import RoomSelectionRow from '../services/RoomSelectionRow'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import { getReservationPrice } from '../../../lib/reservation'
 import {
     fieldsFromStay,
@@ -34,6 +35,7 @@ import { getServices } from '../../../services/serviceService'
 import { getActivities } from '../../../services/activityService'
 import { createBooking } from '../../../services/bookingService'
 import { getApiErrorMessage } from '../../../lib/apiError'
+import { money } from '../../../lib/format'
 import { AuthContext } from '../../../services/AuthContextValue'
 import type {
     Activity,
@@ -193,6 +195,8 @@ export default function Services({
     const [contactPhone, setContactPhone] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [submitError, setSubmitError] = useState('')
+    const [confirmOpen, setConfirmOpen] = useState(false)
+    const [confirmError, setConfirmError] = useState('')
     const idempotencyKeyRef = useRef<string | null>(null)
 
     useEffect(() => {
@@ -788,6 +792,7 @@ export default function Services({
         guestCounts.adults >= assignedRooms.length &&
         blockedReason === ''
     const guestDetailsReady =
+        Boolean(user) &&
         datesAndRoomsReady &&
         Boolean(
             contactPhone &&
@@ -798,9 +803,11 @@ export default function Services({
         )
     const maxAccessibleStep = !datesAndRoomsReady
         ? 1
-        : guestDetailsReady
-          ? 4
-          : 3
+        : !user
+          ? 2
+          : guestDetailsReady
+            ? 4
+            : 3
     const currentStep = Math.min(requestedStep, maxAccessibleStep)
     const completedSteps = [
         ...(datesAndRoomsReady ? [1] : []),
@@ -818,6 +825,27 @@ export default function Services({
         previousMaxAccessibleStep.current = maxAccessibleStep
     }, [maxAccessibleStep])
 
+    const requestBookingAccount = () => {
+        const bookingState = {
+            booking: {
+                checkIn,
+                checkOut,
+                paidDays,
+                rooms: roomGuests,
+            },
+            addOns: selectedAddOns,
+        } satisfies ServicesRouteState
+
+        navigate('/auth?mode=login', {
+            state: {
+                from: {
+                    pathname: '/services',
+                    state: bookingState,
+                },
+            },
+        })
+    }
+
     const goToStep = (target: number) => {
         const destination = Math.min(
             BOOKING_STEPS.length,
@@ -825,6 +853,10 @@ export default function Services({
         )
 
         if (destination > maxAccessibleStep) {
+            if (datesAndRoomsReady && !user) {
+                requestBookingAccount()
+                return
+            }
             if (!dateAvailabilityReady) {
                 showNotice(
                     stayWindow.error ||
@@ -857,6 +889,11 @@ export default function Services({
     }
 
     const handleReadyForConfirmation = (normalizedPhone: string) => {
+        if (!user) {
+            requestBookingAccount()
+            return
+        }
+
         setContactPhone(normalizedPhone)
         setRequestedStep(4)
         setSubmitError('')
@@ -878,7 +915,12 @@ export default function Services({
         setGuest(next)
     }
 
-    const confirmBooking = async () => {
+    const confirmBooking = () => {
+        if (!user) {
+            requestBookingAccount()
+            return
+        }
+
         if (!datesAndRoomsReady) {
             showNotice(
                 blockedReason || 'Choose at least one available room before confirming.',
@@ -891,12 +933,24 @@ export default function Services({
             setRequestedStep(3)
             return
         }
+
+        setConfirmError('')
+        setConfirmOpen(true)
+    }
+
+    const submitBooking = async () => {
+        if (!user) {
+            requestBookingAccount()
+            return
+        }
+
         if (!idempotencyKeyRef.current) {
             idempotencyKeyRef.current = window.crypto.randomUUID()
         }
 
         setSubmitting(true)
         setSubmitError('')
+        setConfirmError('')
 
         try {
             const response = await createBooking(
@@ -925,12 +979,12 @@ export default function Services({
 
             navigate(`/payment/${response.data.data.reference}`)
         } catch (error) {
-            setSubmitError(
-                getApiErrorMessage(
-                    error,
-                    'Unable to create your booking. Please try again.',
-                ),
+            const message = getApiErrorMessage(
+                error,
+                'Unable to create your booking. Please try again.',
             )
+            setSubmitError(message)
+            setConfirmError(message)
         } finally {
             setSubmitting(false)
         }
@@ -1339,6 +1393,56 @@ export default function Services({
                 }
             />
         )}
+
+            {confirmOpen && (
+                <ConfirmDialog
+                    title="Confirm this booking?"
+                    description="Review the stay details below. Confirming creates the reservation and takes you to the payment step."
+                    confirmLabel="Confirm booking"
+                    loadingLabel="Creating booking…"
+                    confirmVariant="primary"
+                    loading={submitting}
+                    error={confirmError}
+                    summary={[
+                        {
+                            label: 'Check-in',
+                            value: formatStayDateTime(checkIn),
+                        },
+                        {
+                            label: 'Check-out',
+                            value: formatStayDateTime(checkOut),
+                        },
+                        {
+                            label: 'Length',
+                            value: formatPaidDays(paidDays),
+                        },
+                        {
+                            label: 'Rooms',
+                            value: `${assignedRooms.length} selected`,
+                        },
+                        ...(selectedAddOns.length > 0
+                            ? [
+                                  {
+                                      label: 'Add-ons',
+                                      value: `${selectedAddOns.length} selected`,
+                                  },
+                              ]
+                            : []),
+                        {
+                            label: 'Total',
+                            value: money(bookingTotal),
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!submitting) {
+                            setConfirmOpen(false)
+                            setConfirmError('')
+                        }
+                    }}
+                    onConfirm={() => void submitBooking()}
+                />
+            )}
         </>
     )
 }

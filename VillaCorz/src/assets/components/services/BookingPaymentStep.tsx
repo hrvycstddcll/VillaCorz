@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { getApiErrorMessage } from '../../../lib/apiError'
+import { money } from '../../../lib/format'
 import { cancelBooking, getBooking } from '../../../services/bookingService'
 import { getPaymentStatus } from '../../../services/paymentService'
 import type { Booking } from '../../../services/types'
 import PaymentSuccessView from '../pages/PaymentSuccessView'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import StateModal from '../ui/ModalComponents/StateModal'
 
 const POLL_INTERVAL_MS = 2500
@@ -92,6 +94,8 @@ export default function BookingPaymentStep({
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [cancelling, setCancelling] = useState(false)
+    const [cancelOpen, setCancelOpen] = useState(false)
+    const [cancelError, setCancelError] = useState('')
 
     const load = useCallback(async () => {
         const response = await getBooking(reference)
@@ -204,20 +208,15 @@ export default function BookingPaymentStep({
     }, [reference, status, view])
 
     const handleCancel = async () => {
-        if (
-            !booking ||
-            !window.confirm('Cancel this booking? This cannot be undone.')
-        ) {
-            return
-        }
+        if (!booking) return
 
         setCancelling(true)
-        setError('')
+        setCancelError('')
         try {
             await cancelBooking(reference)
             onDone()
         } catch (requestError) {
-            setError(
+            setCancelError(
                 getApiErrorMessage(
                     requestError,
                     'Unable to cancel this booking.',
@@ -289,7 +288,14 @@ export default function BookingPaymentStep({
                 onRefresh={() => {
                     void handleRefresh()
                 }}
-                onCancel={view.canCancel ? handleCancel : undefined}
+                onCancel={
+                    view.canCancel
+                        ? () => {
+                              setCancelError('')
+                              setCancelOpen(true)
+                          }
+                        : undefined
+                }
                 isCancelling={cancelling}
             />
         )
@@ -297,13 +303,55 @@ export default function BookingPaymentStep({
 
     const isSuccess = view?.status === 'success'
 
+    const cancelDialog = cancelOpen && view && (
+        <ConfirmDialog
+            title="Cancel this booking?"
+            description="The reservation is cancelled immediately and cannot be restored. Refund eligibility depends on your payment status and the cancellation policy."
+            confirmLabel="Cancel booking"
+            loadingLabel="Cancelling…"
+            loading={cancelling}
+            error={cancelError}
+            summary={[
+                {
+                    label: 'Reference',
+                    value: view.bookingId,
+                    mono: true,
+                },
+                {
+                    label: 'Check-in',
+                    value: view.checkIn,
+                },
+                {
+                    label: 'Total',
+                    value: money(view.total),
+                    mono: true,
+                },
+            ]}
+            onCancel={() => {
+                if (!cancelling) {
+                    setCancelOpen(false)
+                    setCancelError('')
+                }
+            }}
+            onConfirm={() => void handleCancel()}
+        />
+    )
+
     if (isSuccess) {
-        return <div className="mx-auto w-full max-w-5xl">{content}</div>
+        return (
+            <>
+                <div className="mx-auto w-full max-w-5xl">{content}</div>
+                {cancelDialog}
+            </>
+        )
     }
 
     return (
-        <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-5">
-            {content}
-        </div>
+        <>
+            <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.04)] sm:p-5">
+                {content}
+            </div>
+            {cancelDialog}
+        </>
     )
 }

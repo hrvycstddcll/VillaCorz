@@ -14,6 +14,7 @@ import {
     adminModalPanelClassName,
 } from '../ui/ModalComponents/adminModalStyles'
 import { AmenityTag } from '../ui/AmenityTag'
+import ConfirmDialog from './ConfirmDialog'
 
 type AmenityManagerProps = {
     amenities: Amenity[]
@@ -49,10 +50,13 @@ const AmenityManager = ({
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
     const [busyId, setBusyId] = useState<number | null>(null)
+    const [deletingAmenity, setDeletingAmenity] = useState<Amenity | null>(null)
+    const [deleteError, setDeleteError] = useState('')
+    const [deleting, setDeleting] = useState(false)
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !saving) onClose()
+            if (event.key === 'Escape' && !saving && !deletingAmenity) onClose()
         }
         const previousOverflow = document.body.style.overflow
         document.body.style.overflow = 'hidden'
@@ -62,7 +66,7 @@ const AmenityManager = ({
             document.body.style.overflow = previousOverflow
             window.removeEventListener('keydown', onKeyDown)
         }
-    }, [onClose, saving])
+    }, [deletingAmenity, onClose, saving])
 
     const resetForm = () => {
         setName('')
@@ -113,24 +117,28 @@ const AmenityManager = ({
         }
     }
 
-    const handleDelete = async (amenity: Amenity) => {
-        setError('')
+    const handleDelete = async (amenity: Amenity): Promise<boolean> => {
+        setDeleteError('')
         setBusyId(amenity.id)
+        setDeleting(true)
 
         try {
             await deleteAmenity(amenity.id)
             onUpdated(amenities.filter((item) => item.id !== amenity.id))
 
             if (editing?.id === amenity.id) resetForm()
-        } catch (deleteError) {
-            setError(
+            return true
+        } catch (failure) {
+            setDeleteError(
                 getErrorMessage(
-                    deleteError,
+                    failure,
                     'Unable to delete the amenity. Please try again.',
                 ),
             )
+            return false
         } finally {
             setBusyId(null)
+            setDeleting(false)
         }
     }
 
@@ -141,8 +149,9 @@ const AmenityManager = ({
     }
 
     return (
-        <div
-            className={`${adminModalOverlayClassName} z-[120]`}
+        <>
+            <div
+                className={`${adminModalOverlayClassName} z-[120]`}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget && !saving) onClose()
             }}
@@ -294,7 +303,10 @@ const AmenityManager = ({
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => void handleDelete(amenity)}
+                                            onClick={() => {
+                                                setDeleteError('')
+                                                setDeletingAmenity(amenity)
+                                            }}
                                             disabled={saving || busyId === amenity.id}
                                             aria-label={`Delete ${amenity.name}`}
                                             className={`inline-grid size-11 place-items-center rounded-lg text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 ${focusRing}`}
@@ -309,6 +321,35 @@ const AmenityManager = ({
                 </div>
             </section>
         </div>
+
+            {deletingAmenity && (
+                <ConfirmDialog
+                    title={`Delete “${deletingAmenity.name}”?`}
+                    description="This removes the amenity from the catalog and from every offer that uses it. This action cannot be undone."
+                    confirmLabel="Delete amenity"
+                    loadingLabel="Deleting…"
+                    loading={deleting}
+                    error={deleteError}
+                    summary={[
+                        {
+                            label: 'Amenity',
+                            value: deletingAmenity.name,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!deleting) {
+                            setDeletingAmenity(null)
+                            setDeleteError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleDelete(deletingAmenity).then((ok) => {
+                            if (ok) setDeletingAmenity(null)
+                        })
+                    }}
+                />
+            )}
+        </>
     )
 }
 

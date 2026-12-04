@@ -217,6 +217,9 @@ const Offers = () => {
     const [deletingService, setDeletingService] = useState<Service | null>(null)
     const [deleteError, setDeleteError] = useState('')
     const [deleting, setDeleting] = useState(false)
+    const [archiveTarget, setArchiveTarget] = useState<Service | null>(null)
+    const [archiveError, setArchiveError] = useState('')
+    const [archiving, setArchiving] = useState(false)
     const [selectedCalendar, setSelectedCalendar] = useState<Service | null>(null)
     const [selectedOverview, setSelectedOverview] = useState<Service | null>(null)
 
@@ -316,7 +319,12 @@ const Offers = () => {
         void loadData()
     }
 
-    const archiveService = async (service: Service, status: Service['status']) => {
+    const archiveService = async (
+        service: Service,
+        status: Service['status'],
+    ): Promise<boolean> => {
+        setArchiving(true)
+        setArchiveError('')
         try {
             await updateServiceStatus(service, status)
             setNotice({
@@ -324,11 +332,14 @@ const Offers = () => {
                 message: status === 'inactive' ? `${service.name} archived.` : `${service.name} restored.`,
             })
             await loadData()
+            return true
         } catch (updateFailure) {
-            setNotice({
-                tone: 'error',
-                message: getErrorMessage(updateFailure, 'Unable to update offer status.'),
-            })
+            setArchiveError(
+                getErrorMessage(updateFailure, 'Unable to update offer status.'),
+            )
+            return false
+        } finally {
+            setArchiving(false)
         }
     }
 
@@ -729,12 +740,10 @@ const Offers = () => {
                                                         onCheckAvailability={() =>
                                                             setSelectedCalendar(service)
                                                         }
-                                                        onArchive={() =>
-                                                            void archiveService(
-                                                                service,
-                                                                archived ? 'active' : 'inactive',
-                                                            )
-                                                        }
+                                                        onArchive={() => {
+                                                            setArchiveError('')
+                                                            setArchiveTarget(service)
+                                                        }}
                                                         onDelete={() =>
                                                             setDeletingService(service)
                                                         }
@@ -778,6 +787,72 @@ const Offers = () => {
                 />
             )}
 
+            {archiveTarget && (
+                <ConfirmDialog
+                    title={
+                        archiveTarget.status === 'inactive'
+                            ? `Restore “${archiveTarget.name}”?`
+                            : `Archive “${archiveTarget.name}”?`
+                    }
+                    description={
+                        archiveTarget.status === 'inactive'
+                            ? 'This makes the offer visible to customers again. Existing bookings remain unchanged.'
+                            : 'This hides the offer from customers and removes it from booking selection. Existing bookings keep their snapshot, and you can restore it later.'
+                    }
+                    confirmLabel={
+                        archiveTarget.status === 'inactive'
+                            ? 'Restore offer'
+                            : 'Archive offer'
+                    }
+                    loadingLabel={
+                        archiveTarget.status === 'inactive'
+                            ? 'Restoring…'
+                            : 'Archiving…'
+                    }
+                    confirmVariant={
+                        archiveTarget.status === 'inactive'
+                            ? 'primary'
+                            : 'danger'
+                    }
+                    loading={archiving}
+                    error={archiveError}
+                    icon={
+                        archiveTarget.status === 'inactive' ? (
+                            <RotateCcw className="size-5" aria-hidden="true" />
+                        ) : (
+                            <Archive className="size-5" aria-hidden="true" />
+                        )
+                    }
+                    summary={[
+                        {
+                            label: 'Type',
+                            value: archiveTarget.kind,
+                        },
+                        {
+                            label: 'Base price',
+                            value: money(Number(archiveTarget.price)),
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!archiving) {
+                            setArchiveTarget(null)
+                            setArchiveError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void archiveService(
+                            archiveTarget,
+                            archiveTarget.status === 'inactive'
+                                ? 'active'
+                                : 'inactive',
+                        ).then((ok) => {
+                            if (ok) setArchiveTarget(null)
+                        })
+                    }}
+                />
+            )}
+
             {deletingService && (
                 <ConfirmDialog
                     title={`Delete “${deletingService.name}”?`}
@@ -786,6 +861,17 @@ const Offers = () => {
                     loadingLabel="Deleting…"
                     loading={deleting}
                     error={deleteError}
+                    summary={[
+                        {
+                            label: 'Type',
+                            value: deletingService.kind,
+                        },
+                        {
+                            label: 'Base price',
+                            value: money(Number(deletingService.price)),
+                            mono: true,
+                        },
+                    ]}
                     onCancel={() => {
                         if (!deleting) {
                             setDeletingService(null)

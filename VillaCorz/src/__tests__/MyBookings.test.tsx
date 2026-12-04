@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MyBookings from '../assets/components/pages/MyBookings'
-import { getBookings } from '../services/bookingService'
+import { cancelBooking, getBookings } from '../services/bookingService'
 
 vi.mock('../services/bookingService', () => ({
     getBookings: vi.fn(),
@@ -102,6 +102,29 @@ describe('MyBookings', () => {
         expect(
             screen.getByRole('button', { name: /cancel booking/i }),
         ).toBeInTheDocument()
+    })
+
+    it('asks for confirmation before cancelling a booking', async () => {
+        vi.mocked(cancelBooking).mockResolvedValue({} as never)
+        renderBookings([makeBooking('VC-BOOKED-3', 'booked', addDays(20))])
+
+        await screen.findByText('VC-BOOKED-3')
+        fireEvent.click(
+            screen.getByRole('button', { name: /cancel booking/i }),
+        )
+
+        expect(cancelBooking).not.toHaveBeenCalled()
+
+        const dialog = await screen.findByRole('dialog', {
+            name: /cancel this booking/i,
+        })
+        fireEvent.click(
+            within(dialog).getByRole('button', { name: 'Cancel booking' }),
+        )
+
+        await waitFor(() =>
+            expect(cancelBooking).toHaveBeenCalledWith('VC-BOOKED-3'),
+        )
     })
 
     it('falls back to nights when an older booking has no paid_days', async () => {

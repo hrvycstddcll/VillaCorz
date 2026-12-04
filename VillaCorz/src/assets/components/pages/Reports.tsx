@@ -38,6 +38,7 @@ import AdminSearchInput from '../admin/AdminSearchInput'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import AdminStatStrip from '../admin/AdminStatStrip'
 import AdminTable, { type AdminTableColumn } from '../admin/AdminTable'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import RevenueComparison from '../admin/RevenueComparison'
 
 const pageSize = 20
@@ -75,6 +76,17 @@ type ReportResult = {
     page: number
     lastPage: number
 }
+type PendingReportAction =
+    | { kind: 'approve-cancellation'; row: AdminReportRow }
+    | { kind: 'reject-cancellation'; row: AdminReportRow }
+    | { kind: 'mark-refunded'; row: AdminReportRow }
+    | { kind: 'refund-payment'; row: AdminReportRow }
+    | {
+          kind: 'review-status'
+          row: AdminReportRow
+          nextStatus: 'published' | 'hidden'
+      }
+    | { kind: 'remove-schedule'; schedule: AdminReportSchedule }
 
 const focusRing =
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc]'
@@ -171,6 +183,17 @@ const Reports = () => {
     const [showComparison, setShowComparison] = useState(false)
     const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({})
     const [refundAmounts, setRefundAmounts] = useState<Record<number, string>>({})
+    const [pendingAction, setPendingAction] =
+        useState<PendingReportAction | null>(null)
+    const [actionError, setActionError] = useState('')
+    const [scheduleDeletingId, setScheduleDeletingId] = useState<number | null>(
+        null,
+    )
+
+    const openAction = (action: PendingReportAction) => {
+        setActionError('')
+        setPendingAction(action)
+    }
 
     const requestKey = [
         report,
@@ -376,92 +399,113 @@ const Reports = () => {
         }
     }
 
-    const handleApproveCancellation = async (row: AdminReportRow) => {
+    const handleApproveCancellation = async (
+        row: AdminReportRow,
+    ): Promise<boolean> => {
         setActionBusyId(row.id)
-        setExportError('')
+        setActionError('')
         try {
             await approveCancellationRequest(row.id, {
                 decision_notes: decisionNotes[row.id]?.trim() || undefined,
                 refund_amount: refundAmounts[row.id] ? Number(refundAmounts[row.id]) : undefined,
             })
             setRefreshKey((current) => current + 1)
+            return true
         } catch {
-            setExportError('Unable to approve this cancellation request.')
+            setActionError('Unable to approve this cancellation request.')
+            return false
         } finally {
             setActionBusyId(null)
         }
     }
 
-    const handleRejectCancellation = async (row: AdminReportRow) => {
+    const handleRejectCancellation = async (
+        row: AdminReportRow,
+    ): Promise<boolean> => {
         setActionBusyId(row.id)
-        setExportError('')
+        setActionError('')
         try {
             await rejectCancellationRequest(row.id, {
                 decision_notes: decisionNotes[row.id]?.trim() || undefined,
             })
             setRefreshKey((current) => current + 1)
+            return true
         } catch {
-            setExportError('Unable to reject this cancellation request.')
+            setActionError('Unable to reject this cancellation request.')
+            return false
         } finally {
             setActionBusyId(null)
         }
     }
 
-    const handleMarkRefunded = async (row: AdminReportRow) => {
+    const handleMarkRefunded = async (
+        row: AdminReportRow,
+    ): Promise<boolean> => {
         const amount = refundAmounts[row.id] || String(row.meta?.refund_amount ?? row.meta?.payment_amount ?? '')
-        if (!amount) {
-            setExportError('Refund amount is required.')
-            return
+        if (!amount || Number(amount) <= 0) {
+            setActionError('Refund amount is required.')
+            return false
         }
         setActionBusyId(row.id)
-        setExportError('')
+        setActionError('')
         try {
             await markCancellationRefunded(row.id, {
                 refund_amount: Number(amount),
                 refund_notes: decisionNotes[row.id]?.trim() || undefined,
             })
             setRefreshKey((current) => current + 1)
+            return true
         } catch {
-            setExportError('Unable to mark this refund as completed.')
+            setActionError('Unable to mark this refund as completed.')
+            return false
         } finally {
             setActionBusyId(null)
         }
     }
 
-    const handleRefundPayment = async (row: AdminReportRow) => {
+    const handleRefundPayment = async (
+        row: AdminReportRow,
+    ): Promise<boolean> => {
         const amount = refundAmounts[row.id] || String(row.meta?.refundable_amount ?? row.meta?.net_amount ?? row.meta?.payment_amount ?? row.amount ?? '')
         const reference = String(row.meta?.payment_reference ?? row.reference ?? '')
         if (!reference) {
-            setExportError('Payment reference is missing.')
-            return
+            setActionError('Payment reference is missing.')
+            return false
         }
         if (!amount || Number(amount) <= 0) {
-            setExportError('Refund amount is required.')
-            return
+            setActionError('Refund amount is required.')
+            return false
         }
         setActionBusyId(row.id)
-        setExportError('')
+        setActionError('')
         try {
             await refundPayment(reference, {
                 amount: Number(amount),
                 notes: decisionNotes[row.id]?.trim() || undefined,
             })
             setRefreshKey((current) => current + 1)
+            return true
         } catch {
-            setExportError('Unable to refund this payment.')
+            setActionError('Unable to refund this payment.')
+            return false
         } finally {
             setActionBusyId(null)
         }
     }
 
-    const handleReviewStatus = async (id: number, nextStatus: 'published' | 'hidden') => {
-        setActionBusyId(id)
-        setExportError('')
+    const handleReviewStatus = async (
+        row: AdminReportRow,
+        nextStatus: 'published' | 'hidden',
+    ): Promise<boolean> => {
+        setActionBusyId(row.id)
+        setActionError('')
         try {
-            await setReviewStatus(id, nextStatus)
+            await setReviewStatus(row.id, nextStatus)
             setRefreshKey((current) => current + 1)
+            return true
         } catch {
-            setExportError('Unable to update review status.')
+            setActionError('Unable to update review status.')
+            return false
         } finally {
             setActionBusyId(null)
         }
@@ -513,12 +557,18 @@ const Reports = () => {
         }
     }
 
-    const removeSchedule = async (id: number) => {
+    const removeSchedule = async (id: number): Promise<boolean> => {
+        setScheduleDeletingId(id)
+        setActionError('')
         try {
             await deleteReportSchedule(id)
             setSchedules((current) => current.filter((schedule) => schedule.id !== id))
+            return true
         } catch {
-            setScheduleError('Unable to cancel this scheduled export.')
+            setActionError('Unable to cancel this scheduled export.')
+            return false
+        } finally {
+            setScheduleDeletingId(null)
         }
     }
 
@@ -641,12 +691,12 @@ const Reports = () => {
                             <div className="flex justify-end gap-2">
                                 {row.status === 'pending' && (
                                     <>
-                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleApproveCancellation(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Approve</button>
-                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleRejectCancellation(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Reject</button>
+                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => openAction({ kind: 'approve-cancellation', row })} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Approve</button>
+                                        <button type="button" disabled={actionBusyId === row.id} onClick={() => openAction({ kind: 'reject-cancellation', row })} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Reject</button>
                                     </>
                                 )}
                                 {row.status === 'approved' && row.meta?.refund_status === 'refund_pending' && (
-                                    <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleMarkRefunded(row)} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>Mark refunded</button>
+                                    <button type="button" disabled={actionBusyId === row.id} onClick={() => openAction({ kind: 'mark-refunded', row })} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>Mark refunded</button>
                                 )}
                             </div>
                         ),
@@ -661,10 +711,10 @@ const Reports = () => {
                           render: (row: AdminReportRow) => (
                               <div className="flex justify-end gap-2">
                                   {row.status !== 'published' && (
-                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleReviewStatus(row.id, 'published')} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Publish</button>
+                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => openAction({ kind: 'review-status', row, nextStatus: 'published' })} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-emerald-700 disabled:opacity-50 ${focusRing}`}>Publish</button>
                                   )}
                                   {row.status !== 'hidden' && (
-                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => void handleReviewStatus(row.id, 'hidden')} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Hide</button>
+                                      <button type="button" disabled={actionBusyId === row.id} onClick={() => openAction({ kind: 'review-status', row, nextStatus: 'hidden' })} className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 ${focusRing}`}>Hide</button>
                                   )}
                               </div>
                           ),
@@ -683,7 +733,12 @@ const Reports = () => {
                                     <button
                                         type="button"
                                         disabled={actionBusyId === row.id}
-                                        onClick={() => void handleRefundPayment(row)}
+                                        onClick={() =>
+                                            openAction({
+                                                kind: 'refund-payment',
+                                                row,
+                                            })
+                                        }
                                         className={`min-h-11 rounded-sm px-2 text-[10px] font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}
                                     >
                                         Refund
@@ -821,6 +876,275 @@ const Reports = () => {
         { value: '', label: 'All' },
         ...statusOptions,
     ]
+
+    const pendingDialog = (() => {
+        if (!pendingAction) return null
+
+        if (pendingAction.kind === 'remove-schedule') {
+            const { schedule } = pendingAction
+            return (
+                <ConfirmDialog
+                    title="Cancel scheduled export?"
+                    description="This stops future emails for this schedule. Reports already sent are not affected."
+                    confirmLabel="Cancel schedule"
+                    loadingLabel="Cancelling…"
+                    loading={scheduleDeletingId === schedule.id}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Report',
+                            value: humanize(schedule.report),
+                        },
+                        {
+                            label: 'Frequency',
+                            value: humanize(schedule.frequency),
+                        },
+                        {
+                            label: 'Email',
+                            value: schedule.email,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (scheduleDeletingId === null) {
+                            setPendingAction(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void removeSchedule(schedule.id).then((ok) => {
+                            if (ok) setPendingAction(null)
+                        })
+                    }}
+                />
+            )
+        }
+
+        const { row } = pendingAction
+        const refundAmount =
+            refundAmounts[row.id] ||
+            String(
+                row.meta?.refund_amount ??
+                    row.meta?.refundable_amount ??
+                    row.meta?.net_amount ??
+                    row.meta?.payment_amount ??
+                    row.amount ??
+                    '',
+            )
+
+        if (pendingAction.kind === 'approve-cancellation') {
+            return (
+                <ConfirmDialog
+                    title="Approve cancellation request?"
+                    description="This approves the guest's cancellation. If a refund amount is set, it will be recorded as pending until you mark it refunded."
+                    confirmLabel="Approve cancellation"
+                    loadingLabel="Approving…"
+                    confirmVariant="primary"
+                    loading={actionBusyId === row.id}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Reference',
+                            value: row.reference,
+                            mono: true,
+                        },
+                        {
+                            label: 'Guest',
+                            value: row.label,
+                        },
+                        ...(refundAmount && Number(refundAmount) > 0
+                            ? [
+                                  {
+                                      label: 'Refund',
+                                      value: money(Number(refundAmount)),
+                                      mono: true,
+                                  },
+                              ]
+                            : []),
+                    ]}
+                    onCancel={() => {
+                        if (actionBusyId === null) {
+                            setPendingAction(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleApproveCancellation(row).then((ok) => {
+                            if (ok) setPendingAction(null)
+                        })
+                    }}
+                />
+            )
+        }
+
+        if (pendingAction.kind === 'reject-cancellation') {
+            return (
+                <ConfirmDialog
+                    title="Reject cancellation request?"
+                    description="The booking stays active and the guest is not refunded. Add decision notes before confirming if you want to explain why."
+                    confirmLabel="Reject request"
+                    loadingLabel="Rejecting…"
+                    loading={actionBusyId === row.id}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Reference',
+                            value: row.reference,
+                            mono: true,
+                        },
+                        {
+                            label: 'Guest',
+                            value: row.label,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (actionBusyId === null) {
+                            setPendingAction(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleRejectCancellation(row).then((ok) => {
+                            if (ok) setPendingAction(null)
+                        })
+                    }}
+                />
+            )
+        }
+
+        if (pendingAction.kind === 'mark-refunded') {
+            return (
+                <ConfirmDialog
+                    title="Mark refund as completed?"
+                    description="Confirm that the refund was actually sent to the guest. This updates the cancellation and payment records."
+                    confirmLabel="Mark completed"
+                    loadingLabel="Updating…"
+                    loading={actionBusyId === row.id}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Reference',
+                            value: row.reference,
+                            mono: true,
+                        },
+                        {
+                            label: 'Refund amount',
+                            value: refundAmount
+                                ? money(Number(refundAmount))
+                                : '-',
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (actionBusyId === null) {
+                            setPendingAction(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleMarkRefunded(row).then((ok) => {
+                            if (ok) setPendingAction(null)
+                        })
+                    }}
+                />
+            )
+        }
+
+        if (pendingAction.kind === 'refund-payment') {
+            const reference = String(
+                row.meta?.payment_reference ?? row.reference ?? '',
+            )
+            return (
+                <ConfirmDialog
+                    title="Refund this payment?"
+                    description="This sends the refund through the payment provider. Only continue after verifying the guest and amount."
+                    confirmLabel="Refund payment"
+                    loadingLabel="Refunding…"
+                    loading={actionBusyId === row.id}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Payment',
+                            value: reference || '-',
+                            mono: true,
+                        },
+                        {
+                            label: 'Refund amount',
+                            value: refundAmount
+                                ? money(Number(refundAmount))
+                                : '-',
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (actionBusyId === null) {
+                            setPendingAction(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleRefundPayment(row).then((ok) => {
+                            if (ok) setPendingAction(null)
+                        })
+                    }}
+                />
+            )
+        }
+
+        const publishing = pendingAction.nextStatus === 'published'
+        return (
+            <ConfirmDialog
+                title={
+                    publishing
+                        ? 'Publish this review?'
+                        : 'Hide this review?'
+                }
+                description={
+                    publishing
+                        ? 'The review becomes visible on the public site again.'
+                        : 'The review is removed from the public site but kept in your records. You can publish it again later.'
+                }
+                confirmLabel={publishing ? 'Publish review' : 'Hide review'}
+                loadingLabel={publishing ? 'Publishing…' : 'Hiding…'}
+                confirmVariant={publishing ? 'primary' : 'danger'}
+                loading={actionBusyId === row.id}
+                error={actionError}
+                summary={[
+                    {
+                        label: 'Reference',
+                        value: row.reference,
+                        mono: true,
+                    },
+                    {
+                        label: 'Guest',
+                        value: row.label,
+                    },
+                    ...(row.amount != null
+                        ? [
+                              {
+                                  label: 'Rating',
+                                  value: `${row.amount}/5`,
+                                  mono: true,
+                              },
+                          ]
+                        : []),
+                ]}
+                onCancel={() => {
+                    if (actionBusyId === null) {
+                        setPendingAction(null)
+                        setActionError('')
+                    }
+                }}
+                onConfirm={() => {
+                    void handleReviewStatus(
+                        row,
+                        pendingAction.nextStatus,
+                    ).then((ok) => {
+                        if (ok) setPendingAction(null)
+                    })
+                }}
+            />
+        )
+    })()
 
     return (
         <main className="min-h-screen bg-white pb-12 text-slate-900">
@@ -1335,7 +1659,12 @@ const Reports = () => {
                                             </span>
                                             <button
                                                 type="button"
-                                                onClick={() => void removeSchedule(schedule.id)}
+                                                onClick={() =>
+                                                    openAction({
+                                                        kind: 'remove-schedule',
+                                                        schedule,
+                                                    })
+                                                }
                                                 className={`min-h-11 rounded-lg px-2 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 ${focusRing}`}
                                             >
                                                 Cancel
@@ -1348,6 +1677,8 @@ const Reports = () => {
                     </section>
                 </div>
             )}
+
+            {pendingDialog}
         </main>
     )
 }

@@ -1,11 +1,13 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../../lib/apiError'
+import { money } from '../../../lib/format'
 import { cancelBooking, getBooking } from '../../../services/bookingService'
 import { getPaymentStatus, getPublicPaymentStatus } from '../../../services/paymentService'
 import type { Booking, PaymentPublicStatus } from '../../../services/types'
 import { useAuth } from '../../../services/useAuth'
 import StateModal from '../ui/ModalComponents/StateModal'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import PaymentSuccessView from './PaymentSuccessView'
 
 const POLL_INTERVAL_MS = 2500
@@ -95,6 +97,8 @@ const Payment = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [cancelling, setCancelling] = useState(false)
+    const [cancelOpen, setCancelOpen] = useState(false)
+    const [cancelError, setCancelError] = useState('')
 
     const applyPublicStatus = useCallback((data: PaymentPublicStatus) => {
         const bookingData = data.booking
@@ -306,52 +310,95 @@ const Payment = () => {
     }
 
     const handleCancel = async () => {
-        if (!reference || !booking || !user || !window.confirm('Cancel this booking? This cannot be undone.')) {
-            return
-        }
+        if (!reference || !booking || !user) return
 
         setCancelling(true)
-        setError('')
+        setCancelError('')
         try {
             await cancelBooking(reference)
             navigate('/bookings', { replace: true })
         } catch (requestError) {
-            setError(getApiErrorMessage(requestError, 'Unable to cancel this booking.'))
+            setCancelError(
+                getApiErrorMessage(requestError, 'Unable to cancel this booking.'),
+            )
         } finally {
             setCancelling(false)
         }
     }
 
     return (
-        <PaymentSuccessView
-            status={view.status}
-            guestName={view.guestName}
-            email={view.email}
-            phoneNumber={view.phoneNumber}
-            bookingId={view.bookingId}
-            qrValue={view.qrValue}
-            returnUrl={`${window.location.origin}/payment/${view.bookingId}`}
-            checkIn={view.checkIn}
-            checkOut={view.checkOut}
-            paidDays={view.paidDays}
-            nights={view.nights}
-            rooms={view.rooms}
-            addOns={view.addOns}
-            total={view.total}
-            error={error}
-            onConfirm={() => {
-                if (view.status === 'success') {
-                    navigate(user ? '/services' : '/')
-                } else if (user) {
-                    navigate(-1)
-                } else {
-                    navigate('/')
+        <>
+            <PaymentSuccessView
+                status={view.status}
+                guestName={view.guestName}
+                email={view.email}
+                phoneNumber={view.phoneNumber}
+                bookingId={view.bookingId}
+                qrValue={view.qrValue}
+                returnUrl={`${window.location.origin}/payment/${view.bookingId}`}
+                checkIn={view.checkIn}
+                checkOut={view.checkOut}
+                paidDays={view.paidDays}
+                nights={view.nights}
+                rooms={view.rooms}
+                addOns={view.addOns}
+                total={view.total}
+                error={error}
+                onConfirm={() => {
+                    if (view.status === 'success') {
+                        navigate(user ? '/services' : '/')
+                    } else if (user) {
+                        navigate(-1)
+                    } else {
+                        navigate('/')
+                    }
+                }}
+                onRefresh={() => { void handleRefresh() }}
+                onCancel={
+                    view.canCancel && user
+                        ? () => {
+                              setCancelError('')
+                              setCancelOpen(true)
+                          }
+                        : undefined
                 }
-            }}
-            onRefresh={() => { void handleRefresh() }}
-            onCancel={view.canCancel && user ? handleCancel : undefined}
-            isCancelling={cancelling}
-        />
+                isCancelling={cancelling}
+            />
+
+            {cancelOpen && (
+                <ConfirmDialog
+                    title="Cancel this booking?"
+                    description="The reservation is cancelled immediately and cannot be restored. Refund eligibility depends on your payment status and the cancellation policy."
+                    confirmLabel="Cancel booking"
+                    loadingLabel="Cancelling…"
+                    loading={cancelling}
+                    error={cancelError}
+                    summary={[
+                        {
+                            label: 'Reference',
+                            value: view.bookingId,
+                            mono: true,
+                        },
+                        {
+                            label: 'Check-in',
+                            value: view.checkIn,
+                        },
+                        {
+                            label: 'Total',
+                            value: money(view.total),
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!cancelling) {
+                            setCancelOpen(false)
+                            setCancelError('')
+                        }
+                    }}
+                    onConfirm={() => void handleCancel()}
+                />
+            )}
+        </>
     )
 }
 

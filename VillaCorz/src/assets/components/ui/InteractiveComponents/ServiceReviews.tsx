@@ -10,6 +10,7 @@ import {
 } from '../../../../services/serviceService'
 import { useAuth } from '../../../../services/useAuth'
 import type { ServiceReview } from '../../../../services/types'
+import ConfirmDialog from '../../offers/ConfirmDialog'
 
 type Props = {
     serviceId: number
@@ -188,6 +189,9 @@ const ServiceReviews = ({ serviceId, averageRating, reviewsCount, onReviewChange
     const [previews, setPreviews] = useState<string[]>([])
     const [submitting, setSubmitting] = useState(false)
     const [formError, setFormError] = useState('')
+    const [deleteTarget, setDeleteTarget] = useState<ServiceReview | null>(null)
+    const [deleteError, setDeleteError] = useState('')
+    const [deleting, setDeleting] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const myReview = useMemo(
@@ -292,14 +296,19 @@ const ServiceReviews = ({ serviceId, averageRating, reviewsCount, onReviewChange
         }
     }
 
-    const handleDelete = async (review: ServiceReview) => {
-        if (!window.confirm('Delete this review?')) return
+    const handleDelete = async (review: ServiceReview): Promise<boolean> => {
+        setDeleteError('')
+        setDeleting(true)
         try {
             await deleteServiceReview(review.id)
             await loadReviews(page)
             onReviewChange?.()
+            return true
         } catch {
-            setError('Unable to delete review.')
+            setDeleteError('Unable to delete review.')
+            return false
+        } finally {
+            setDeleting(false)
         }
     }
 
@@ -431,7 +440,10 @@ const ServiceReviews = ({ serviceId, averageRating, reviewsCount, onReviewChange
                             key={review.id}
                             review={review}
                             canManage={user?.role === 'admin' || review.user_id === user?.id}
-                            onDelete={() => void handleDelete(review)}
+                            onDelete={() => {
+                                setDeleteError('')
+                                setDeleteTarget(review)
+                            }}
                         />
                     ))}
                 </ul>
@@ -459,6 +471,47 @@ const ServiceReviews = ({ serviceId, averageRating, reviewsCount, onReviewChange
                         Next
                     </button>
                 </div>
+            )}
+
+            {deleteTarget && (
+                <ConfirmDialog
+                    title="Delete this review?"
+                    description="The review and its photos are permanently removed for everyone. This action cannot be undone."
+                    confirmLabel="Delete review"
+                    loadingLabel="Deleting…"
+                    loading={deleting}
+                    error={deleteError}
+                    summary={[
+                        {
+                            label: 'Author',
+                            value: deleteTarget.author || 'Guest',
+                        },
+                        {
+                            label: 'Rating',
+                            value: `${deleteTarget.rating}/5`,
+                            mono: true,
+                        },
+                        ...(deleteTarget.title
+                            ? [
+                                  {
+                                      label: 'Title',
+                                      value: deleteTarget.title,
+                                  },
+                              ]
+                            : []),
+                    ]}
+                    onCancel={() => {
+                        if (!deleting) {
+                            setDeleteTarget(null)
+                            setDeleteError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleDelete(deleteTarget).then((ok) => {
+                            if (ok) setDeleteTarget(null)
+                        })
+                    }}
+                />
             )}
         </section>
     )

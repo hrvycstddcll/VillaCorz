@@ -15,6 +15,7 @@ import AccountPasswordInput from '../ui/FormComponents/AccountPasswordInput'
 import BackButton from '../ui/InteractiveComponents/BackButton'
 import PhoneNumberInput from '../ui/FormComponents/PhoneNumberInput'
 import PhoneVerifyModal from '../ui/ModalComponents/PhoneVerifyModal'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import { useAuth } from '../../../services/useAuth'
 import { formatPhoneNumber, normalizePhoneNumber } from '../../../lib/phoneNumber'
 import {
@@ -67,6 +68,8 @@ const AccountSettings = () => {
     const [phoneError, setPhoneError] = useState('')
     const [phoneStatus, setPhoneStatus] = useState('')
     const [phoneBusyId, setPhoneBusyId] = useState<number | null>(null)
+    const [removeTarget, setRemoveTarget] = useState<UserPhoneNumber | null>(null)
+    const [removeError, setRemoveError] = useState('')
     const [isAddingPhone, setIsAddingPhone] = useState(false)
 
     const [verifyTarget, setVerifyTarget] = useState<UserPhoneNumber | null>(null)
@@ -163,15 +166,10 @@ const AccountSettings = () => {
         }
     }
 
-    const handleRemovePhone = async (phone: UserPhoneNumber) => {
-        if (
-            !window.confirm(
-                `Remove ${formatPhoneNumber(phone.phone_number)} from your account?`,
-            )
-        ) {
-            return
-        }
-
+    const handleRemovePhone = async (
+        phone: UserPhoneNumber,
+    ): Promise<boolean> => {
+        setRemoveError('')
         setPhoneError('')
         setPhoneStatus('')
         setPhoneBusyId(phone.id)
@@ -180,10 +178,12 @@ const AccountSettings = () => {
             const response = await deleteAccountPhoneNumber(phone.id)
             setUser(response.data.user)
             setPhoneStatus('Phone number removed.')
+            return true
         } catch (error) {
-            setPhoneError(
+            setRemoveError(
                 apiMessage(error, 'Unable to remove this phone number. Please try again.'),
             )
+            return false
         } finally {
             setPhoneBusyId(null)
         }
@@ -480,7 +480,10 @@ const AccountSettings = () => {
                                             )}
                                             <button
                                                 type="button"
-                                                onClick={() => handleRemovePhone(phone)}
+                                                onClick={() => {
+                                                    setRemoveError('')
+                                                    setRemoveTarget(phone)
+                                                }}
                                                 disabled={phoneBusyId === phone.id}
                                                 className={`${smallButton} text-rose-700 hover:border-rose-200 hover:bg-rose-50`}
                                             >
@@ -629,6 +632,43 @@ const AccountSettings = () => {
                     onResend={handleResendCode}
                     onVerify={() => {
                         void handleVerifyCode()
+                    }}
+                />
+            )}
+
+            {removeTarget && (
+                <ConfirmDialog
+                    title="Remove this phone number?"
+                    description="The number is removed from your account immediately. This action cannot be undone, but you can add and verify it again later."
+                    confirmLabel="Remove number"
+                    loadingLabel="Removing…"
+                    loading={phoneBusyId === removeTarget.id}
+                    error={removeError}
+                    summary={[
+                        {
+                            label: 'Number',
+                            value: formatPhoneNumber(removeTarget.phone_number),
+                            mono: true,
+                        },
+                        {
+                            label: 'Status',
+                            value: removeTarget.is_primary
+                                ? 'Primary'
+                                : removeTarget.verified_at
+                                  ? 'Verified'
+                                  : 'Not verified',
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (phoneBusyId === null) {
+                            setRemoveTarget(null)
+                            setRemoveError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void handleRemovePhone(removeTarget).then((ok) => {
+                            if (ok) setRemoveTarget(null)
+                        })
                     }}
                 />
             )}

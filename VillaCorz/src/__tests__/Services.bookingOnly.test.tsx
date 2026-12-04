@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import {
+    fireEvent,
+    render as testingLibraryRender,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react'
+import {
+    MemoryRouter,
+    Route,
+    Routes,
+    useLocation,
+} from 'react-router-dom'
 import Services from '../assets/components/pages/Services'
+import { AuthContext, type AuthContextType } from '../services/AuthContextValue'
 import { getAvailabilityForRange, getBlockedDates } from '../services/availabilityService'
 import { getServices } from '../services/serviceService'
 
@@ -24,6 +37,51 @@ vi.mock('../services/availabilityService', async () => {
 vi.mock('../assets/components/ui/InteractiveComponents/ServiceReviews', () => ({
     default: () => null,
 }))
+
+const testAuthContext: AuthContextType = {
+    user: {
+        id: 1,
+        firstname: '',
+        lastname: '',
+        email: '',
+        role: 'customer',
+        phone_numbers: [
+            {
+                id: 1,
+                phone_number: '9123456789',
+                is_primary: true,
+                verified_at: null,
+            },
+        ],
+    },
+    loading: false,
+    refreshUser: vi.fn().mockResolvedValue(undefined),
+    setUser: vi.fn(),
+    logout: vi.fn().mockResolvedValue(undefined),
+}
+
+const render = (ui: ReactNode) =>
+    testingLibraryRender(
+        <AuthContext.Provider value={testAuthContext}>
+            {ui}
+        </AuthContext.Provider>,
+    )
+
+const renderWithoutAccount = (ui: ReactNode) =>
+    testingLibraryRender(
+        <AuthContext.Provider value={{ ...testAuthContext, user: null }}>
+            {ui}
+        </AuthContext.Provider>,
+    )
+
+const AuthDestination = () => {
+    const location = useLocation()
+    return (
+        <output data-testid="auth-destination">
+            {JSON.stringify(location.state)}
+        </output>
+    )
+}
 
 vi.mock(
     '../assets/components/ui/ModalComponents/CancellationPolicyModal',
@@ -78,6 +136,14 @@ const prefilledBooking = {
     checkOut: '2027-01-11T12:00:00+08:00',
     paidDays: 1,
     rooms: [{ stayId: '1', adults: 2, kids: 0 }],
+}
+
+const prefilledAddOn = {
+    activity_id: 7,
+    name: 'Kayak rental',
+    price: 500,
+    image_url: null,
+    quantity: 1,
 }
 
 
@@ -177,6 +243,53 @@ describe('Services availability flows', () => {
         expect(
             await screen.findByRole('heading', { name: 'Make your stay yours' }),
         ).toBeInTheDocument()
+    })
+
+    it('requires an account before Guest Details and preserves the booking for login', async () => {
+        renderWithoutAccount(
+            <MemoryRouter
+                initialEntries={[
+                    {
+                        pathname: '/services',
+                        state: {
+                            booking: prefilledBooking,
+                            addOns: [prefilledAddOn],
+                        },
+                    },
+                ]}
+            >
+                <Routes>
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/auth" element={<AuthDestination />} />
+                </Routes>
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('heading', { name: 'Make your stay yours' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Step 3 Guest Details, locked',
+            }),
+        ).toBeDisabled()
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Guest Details' }),
+        )
+
+        const authState = JSON.parse(
+            (await screen.findByTestId('auth-destination')).textContent ?? '{}',
+        )
+        expect(authState.from.pathname).toBe('/services')
+        expect(authState.from.state.booking).toEqual({
+            ...prefilledBooking,
+            checkIn: new Date(prefilledBooking.checkIn).toISOString(),
+            checkOut: new Date(prefilledBooking.checkOut).toISOString(),
+        })
+        expect(authState.from.state.addOns).toEqual([prefilledAddOn])
+        expect(screen.queryByRole('heading', { name: 'Booking Details' }))
+            .not.toBeInTheDocument()
     })
 
     it('uses one booking-wide guest count instead of per-room guest selectors', async () => {
@@ -489,9 +602,6 @@ describe('Services availability flows', () => {
         fireEvent.change(screen.getByLabelText(/Email/), {
             target: { value: 'demo@example.test' },
         })
-        fireEvent.change(screen.getByLabelText('Phone number'), {
-            target: { value: '9123456789' },
-        })
         fireEvent.click(screen.getByRole('checkbox'))
 
         const guestForm = screen.getByLabelText(/Email/).closest('form')
@@ -682,7 +792,7 @@ describe('Services availability flows', () => {
     })
 
     it('lets a guest add dates first and choose an available room inline on the homepage', async () => {
-        render(
+        renderWithoutAccount(
             <MemoryRouter>
                 <Services bookingOnly />
             </MemoryRouter>,

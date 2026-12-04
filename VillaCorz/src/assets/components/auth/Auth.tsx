@@ -290,7 +290,24 @@ const Auth = () => {
     const [remember, setRemember] = useState(() => verification?.remember ?? false)
 
     const isRegistering = mode === 'register'
+    const isBookingRedirect =
+        (
+            location.state as {
+                from?: {
+                    pathname?: string
+                }
+            } | null
+        )?.from?.pathname === '/services'
     const storedVerification = isRegistering && !verification ? loadPendingVerification() : null
+
+    const navigateAfterAuth = (authenticatedUser: User | undefined) => {
+        const destination = getPostAuthDestination(
+            authenticatedUser,
+            location.state,
+        )
+        const { state, ...path } = destination
+        navigate(path, { replace: true, state })
+    }
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -312,10 +329,7 @@ const Auth = () => {
                     const authenticatedUser = response.data?.user as User | undefined
 
                     setUser(authenticatedUser ?? null)
-                    navigate(
-                        getPostAuthDestination(authenticatedUser, location.state),
-                        { replace: true },
-                    )
+                    navigateAfterAuth(authenticatedUser)
                     return
                 } catch (error) {
                     const data = axios.isAxiosError(error)
@@ -412,7 +426,7 @@ const Auth = () => {
     const switchForm = () => {
         setSearchParams({
             mode: mode === 'login' ? 'register' : 'login',
-        })
+        }, { state: location.state })
         setLoginEmail('')
         setFeedback('')
     }
@@ -429,6 +443,14 @@ const Auth = () => {
                         : 'auth-fade-in-left'
                         }`}
                 >
+                    {isBookingRedirect && (
+                        <p
+                            role="status"
+                            className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"
+                        >
+                            Sign in or create an account to continue your booking.
+                        </p>
+                    )}
                     {isRegistering ? (
                         <FormRegister
                             onSwitch={switchForm}
@@ -477,13 +499,16 @@ const Auth = () => {
                         setAuthToken(token, verification.remember, tokenExpiresAt)
                         setUser(user)
                         setVerification(null)
-                        navigate(getPostAuthDestination(user, location.state), { replace: true })
+                        navigateAfterAuth(user)
                     }}
                     onExistingAccount={(existingEmail) => {
                         clearPendingVerification()
                         setLoginEmail(existingEmail)
                         setVerification(null)
-                        setSearchParams({ mode: 'login' })
+                        setSearchParams(
+                            { mode: 'login' },
+                            { state: location.state },
+                        )
                         setFeedback('An account with this email already exists. Please log in.')
                         setFeedbackType('error')
                     }}

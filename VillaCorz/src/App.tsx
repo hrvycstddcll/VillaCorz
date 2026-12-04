@@ -214,6 +214,7 @@ function AuthRoute() {
             } | null
         )?.from
         const returnToBooking =
+            from?.pathname === '/services' ||
             from?.pathname === '/reservation' ||
             from?.pathname?.startsWith('/payment')
 

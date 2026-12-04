@@ -19,6 +19,7 @@ import {
 import type { Booking, BookingRoom, CancellationRequest } from '../../../services/types'
 import BookingRoomsModal from '../ui/ModalComponents/BookingRoomsModal'
 import CancelRequestModal from '../ui/ModalComponents/CancelRequestModal'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
 
@@ -350,6 +351,8 @@ const MyBookings = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [cancelling, setCancelling] = useState<string | null>(null)
+    const [cancelTarget, setCancelTarget] = useState<Booking | null>(null)
+    const [cancelError, setCancelError] = useState('')
     const [roomsModal, setRoomsModal] = useState<BookingRoom[] | null>(null)
     const [requestModalRef, setRequestModalRef] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState<'all' | 'booked' | 'cancelled' | 'completed'>('all')
@@ -406,19 +409,20 @@ const MyBookings = () => {
         [visibleBookings, visibleCount],
     )
 
-    const handleCancel = async (reference: string) => {
-        if (!window.confirm('Cancel this booking? This cannot be undone.')) return
+    const handleCancel = async (reference: string): Promise<boolean> => {
         setCancelling(reference)
-        setError('')
+        setCancelError('')
         try {
             await cancelBooking(reference)
             setBookings((current) =>
                 current.filter((booking) => booking.reference !== reference),
             )
+            return true
         } catch (requestError) {
-            setError(
+            setCancelError(
                 getApiErrorMessage(requestError, 'Unable to cancel this booking.'),
             )
+            return false
         } finally {
             setCancelling(null)
         }
@@ -683,7 +687,10 @@ const MyBookings = () => {
                                     cancellationClosed(booking) &&
                                     !booking.cancellation_request
                                 }
-                                onCancel={() => void handleCancel(booking.reference)}
+                                onCancel={() => {
+                                    setCancelError('')
+                                    setCancelTarget(booking)
+                                }}
                                 onOpenRooms={() => setRoomsModal(booking.rooms)}
                                 onReview={() => goToReview(booking)}
                                 onContinuePayment={() =>
@@ -713,6 +720,46 @@ const MyBookings = () => {
                     <BookingRoomsModal
                         rooms={roomsModal}
                         onClose={() => setRoomsModal(null)}
+                    />
+                )}
+
+                {cancelTarget && (
+                    <ConfirmDialog
+                        title="Cancel this booking?"
+                        description="The reservation is cancelled immediately and cannot be restored. Refund eligibility depends on your payment status and the cancellation policy."
+                        confirmLabel="Cancel booking"
+                        loadingLabel="Cancelling…"
+                        loading={cancelling === cancelTarget.reference}
+                        error={cancelError}
+                        summary={[
+                            {
+                                label: 'Reference',
+                                value: cancelTarget.reference,
+                                mono: true,
+                            },
+                            {
+                                label: 'Check-in',
+                                value: formatDate(cancelTarget.check_in),
+                            },
+                            {
+                                label: 'Total',
+                                value: money(Number(cancelTarget.total)),
+                                mono: true,
+                            },
+                        ]}
+                        onCancel={() => {
+                            if (cancelling === null) {
+                                setCancelTarget(null)
+                                setCancelError('')
+                            }
+                        }}
+                        onConfirm={() => {
+                            void handleCancel(cancelTarget.reference).then(
+                                (ok) => {
+                                    if (ok) setCancelTarget(null)
+                                },
+                            )
+                        }}
                     />
                 )}
 

@@ -23,6 +23,7 @@ import type {
     SiteUpdateInput,
 } from '../../../features/updates/api/updatesApi'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import ConfirmDialog from '../offers/ConfirmDialog'
 
 type UpdatesManagerProps = {
     onClose: () => void
@@ -50,6 +51,10 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
     const [editing, setEditing] = useState<SiteUpdate | null>(null)
     const [submitting, setSubmitting] = useState(false)
     const [busyUpdateId, setBusyUpdateId] = useState<number | null>(null)
+    const [statusTarget, setStatusTarget] = useState<SiteUpdate | null>(null)
+    const [deleteTarget, setDeleteTarget] = useState<SiteUpdate | null>(null)
+    const [actionError, setActionError] = useState('')
+    const [actionBusy, setActionBusy] = useState(false)
 
     const loadUpdates = useCallback(async () => {
         setLoading(true)
@@ -73,7 +78,14 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !submitting) onClose()
+            if (
+                event.key === 'Escape' &&
+                !submitting &&
+                !statusTarget &&
+                !deleteTarget
+            ) {
+                onClose()
+            }
         }
         const previousOverflow = document.body.style.overflow
         document.body.style.overflow = 'hidden'
@@ -83,7 +95,7 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
             document.body.style.overflow = previousOverflow
             window.removeEventListener('keydown', handleKeyDown)
         }
-    }, [onClose, submitting])
+    }, [deleteTarget, onClose, statusTarget, submitting])
 
     const resetForm = () => {
         setEditing(null)
@@ -132,9 +144,12 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
         }
     }
 
-    const togglePublished = async (update: SiteUpdate) => {
+    const togglePublished = async (
+        update: SiteUpdate,
+    ): Promise<boolean> => {
         setBusyUpdateId(update.id)
-        setLoadError('')
+        setActionBusy(true)
+        setActionError('')
         setNotice('')
 
         try {
@@ -144,20 +159,22 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
             )
             setNotice(response.data.message ?? 'Update status changed.')
             await loadUpdates()
+            return true
         } catch (error) {
-            setLoadError(
+            setActionError(
                 getApiErrorMessage(error, 'Unable to change the update status.'),
             )
+            return false
         } finally {
             setBusyUpdateId(null)
+            setActionBusy(false)
         }
     }
 
-    const removeUpdate = async (update: SiteUpdate) => {
-        if (!window.confirm(`Permanently delete “${update.title}”?`)) return
-
+    const removeUpdate = async (update: SiteUpdate): Promise<boolean> => {
         setBusyUpdateId(update.id)
-        setLoadError('')
+        setActionBusy(true)
+        setActionError('')
         setNotice('')
 
         try {
@@ -165,20 +182,31 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
             setNotice(response.data.message ?? 'Update deleted.')
             if (editing?.id === update.id) resetForm()
             await loadUpdates()
+            return true
         } catch (error) {
-            setLoadError(
+            setActionError(
                 getApiErrorMessage(error, 'Unable to delete this update.'),
             )
+            return false
         } finally {
             setBusyUpdateId(null)
+            setActionBusy(false)
         }
     }
 
     return (
-        <div
-            className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
+        <>
+            <div
+                className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
             onMouseDown={(event) => {
-                if (event.target === event.currentTarget && !submitting) onClose()
+                if (
+                    event.target === event.currentTarget &&
+                    !submitting &&
+                    !statusTarget &&
+                    !deleteTarget
+                ) {
+                    onClose()
+                }
             }}
         >
             <section
@@ -430,7 +458,10 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => void togglePublished(update)}
+                                                onClick={() => {
+                                                    setActionError('')
+                                                    setStatusTarget(update)
+                                                }}
                                                 disabled={busyUpdateId === update.id}
                                                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[#0058df] hover:bg-blue-50 disabled:opacity-50 ${focusRing}`}
                                             >
@@ -445,7 +476,10 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => void removeUpdate(update)}
+                                                onClick={() => {
+                                                    setActionError('')
+                                                    setDeleteTarget(update)
+                                                }}
                                                 disabled={busyUpdateId === update.id}
                                                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 ${focusRing}`}
                                             >
@@ -461,6 +495,107 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                 </div>
             </section>
         </div>
+
+            {statusTarget && (
+                <ConfirmDialog
+                    title={
+                        statusTarget.is_published
+                            ? `Hide “${statusTarget.title}”?`
+                            : `Publish “${statusTarget.title}”?`
+                    }
+                    description={
+                        statusTarget.is_published
+                            ? 'This removes the post from the public home page. You can publish it again at any time.'
+                            : 'This makes the post visible on the public home page immediately.'
+                    }
+                    confirmLabel={
+                        statusTarget.is_published
+                            ? 'Hide from site'
+                            : 'Publish post'
+                    }
+                    loadingLabel={
+                        statusTarget.is_published
+                            ? 'Hiding…'
+                            : 'Publishing…'
+                    }
+                    confirmVariant={
+                        statusTarget.is_published ? 'danger' : 'primary'
+                    }
+                    loading={actionBusy}
+                    error={actionError}
+                    icon={
+                        statusTarget.is_published ? (
+                            <EyeOff className="size-5" aria-hidden="true" />
+                        ) : (
+                            <Eye className="size-5" aria-hidden="true" />
+                        )
+                    }
+                    summary={[
+                        {
+                            label: 'Post type',
+                            value:
+                                statusTarget.category === 'offer'
+                                    ? 'Special offer'
+                                    : 'Announcement',
+                        },
+                        {
+                            label: 'Visibility',
+                            value: statusTarget.is_published
+                                ? 'Published'
+                                : 'Draft',
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!actionBusy) {
+                            setStatusTarget(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void togglePublished(statusTarget).then((ok) => {
+                            if (ok) setStatusTarget(null)
+                        })
+                    }}
+                />
+            )}
+
+            {deleteTarget && (
+                <ConfirmDialog
+                    title={`Delete “${deleteTarget.title}”?`}
+                    description="This permanently removes the post and its cover image. This action cannot be undone."
+                    confirmLabel="Delete permanently"
+                    loadingLabel="Deleting…"
+                    loading={actionBusy}
+                    error={actionError}
+                    summary={[
+                        {
+                            label: 'Post type',
+                            value:
+                                deleteTarget.category === 'offer'
+                                    ? 'Special offer'
+                                    : 'Announcement',
+                        },
+                        {
+                            label: 'Status',
+                            value: deleteTarget.is_published
+                                ? 'Published'
+                                : 'Draft',
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!actionBusy) {
+                            setDeleteTarget(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void removeUpdate(deleteTarget).then((ok) => {
+                            if (ok) setDeleteTarget(null)
+                        })
+                    }}
+                />
+            )}
+        </>
     )
 }
 

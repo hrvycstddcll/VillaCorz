@@ -130,6 +130,9 @@ it('archives an offer from its card', async () => {
     fireEvent.click(within(card).getByText('Room B actions', { selector: 'span' }))
     fireEvent.click(within(card).getByRole('button', { name: 'Archive offer' }))
 
+    const dialog = await screen.findByRole('dialog', { name: /archive/i })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Archive offer' }))
+
     await waitFor(() =>
         expect(updateServiceStatus).toHaveBeenCalledWith(services[1], 'inactive'),
     )

@@ -79,6 +79,9 @@ it('keeps status and delete actions in the three-dot menu', async () => {
     expect(within(card).getByRole('button', { name: 'Delete activity' })).toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: 'Disable activity' }))
 
+    const dialog = await screen.findByRole('dialog', { name: /disable/i })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disable activity' }))
+
     await waitFor(() =>
         expect(updateActivityStatus).toHaveBeenCalledWith(1, false),
     )

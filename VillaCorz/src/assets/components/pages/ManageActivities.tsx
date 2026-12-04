@@ -21,6 +21,7 @@ import {
 } from '../../../services/activityService'
 import type { Activity, ActivityPayload } from '../../../services/types'
 import AdminSearchInput from '../admin/AdminSearchInput'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import BackButton from '../ui/InteractiveComponents/BackButton'
 import {
     adminModalBodyClassName,
@@ -280,6 +281,9 @@ const ManageActivities = () => {
     const [editing, setEditing] = useState<Activity | null>(null)
     const [modalOpen, setModalOpen] = useState(false)
     const [busyId, setBusyId] = useState<number | null>(null)
+    const [statusTarget, setStatusTarget] = useState<Activity | null>(null)
+    const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null)
+    const [actionError, setActionError] = useState('')
     const [search, setSearch] = useState('')
 
     const load = useCallback(
@@ -350,8 +354,9 @@ const ManageActivities = () => {
         )
     }, [activities, search])
 
-    const toggleStatus = async (activity: Activity) => {
+    const toggleStatus = async (activity: Activity): Promise<boolean> => {
         setBusyId(activity.id)
+        setActionError('')
         try {
             const response = await updateActivityStatus(
                 activity.id,
@@ -370,29 +375,23 @@ const ManageActivities = () => {
                         ? 'Activity disabled. It is hidden from customers.'
                         : 'Activity enabled. It is now visible to customers.'),
             })
+            return true
         } catch (toggleError) {
-            setNotice({
-                tone: 'error',
-                message: getApiErrorMessage(
+            setActionError(
+                getApiErrorMessage(
                     toggleError,
                     'Unable to update the activity status.',
                 ),
-            })
+            )
+            return false
         } finally {
             setBusyId(null)
         }
     }
 
-    const remove = async (activity: Activity) => {
-        if (
-            !window.confirm(
-                `Delete "${activity.name}"? Existing bookings keep their snapshot, but customers will no longer see it.`,
-            )
-        ) {
-            return
-        }
-
+    const remove = async (activity: Activity): Promise<boolean> => {
         setBusyId(activity.id)
+        setActionError('')
         try {
             await deleteActivity(activity.id)
             setActivities((current) =>
@@ -402,14 +401,15 @@ const ManageActivities = () => {
                 tone: 'success',
                 message: `${activity.name} was deleted.`,
             })
+            return true
         } catch (deleteError) {
-            setNotice({
-                tone: 'error',
-                message: getApiErrorMessage(
+            setActionError(
+                getApiErrorMessage(
                     deleteError,
                     'Unable to delete the activity.',
                 ),
-            })
+            )
+            return false
         } finally {
             setBusyId(null)
         }
@@ -676,7 +676,8 @@ const ManageActivities = () => {
                                             disabled={busyId === activity.id}
                                             onClick={(event) => {
                                                 event.currentTarget.closest('details')?.removeAttribute('open')
-                                                void toggleStatus(activity)
+                                                setActionError('')
+                                                setStatusTarget(activity)
                                             }}
                                             className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 ${focusRing}`}
                                         >
@@ -692,7 +693,8 @@ const ManageActivities = () => {
                                             disabled={busyId === activity.id}
                                             onClick={(event) => {
                                                 event.currentTarget.closest('details')?.removeAttribute('open')
-                                                void remove(activity)
+                                                setActionError('')
+                                                setDeleteTarget(activity)
                                             }}
                                             className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 ${focusRing}`}
                                         >
@@ -714,6 +716,95 @@ const ManageActivities = () => {
                     onSaved={(message) => {
                         setNotice({ tone: 'success', message })
                         void load({ silent: true })
+                    }}
+                />
+            )}
+
+            {statusTarget && (
+                <ConfirmDialog
+                    title={
+                        statusTarget.is_active
+                            ? `Disable “${statusTarget.name}”?`
+                            : `Enable “${statusTarget.name}”?`
+                    }
+                    description={
+                        statusTarget.is_active
+                            ? 'This hides the activity from the booking stepper. Guests who already booked it keep their snapshot, and you can enable it again later.'
+                            : 'This makes the activity available to guests in the booking stepper again.'
+                    }
+                    confirmLabel={
+                        statusTarget.is_active
+                            ? 'Disable activity'
+                            : 'Enable activity'
+                    }
+                    loadingLabel={
+                        statusTarget.is_active ? 'Disabling…' : 'Enabling…'
+                    }
+                    confirmVariant={
+                        statusTarget.is_active ? 'danger' : 'primary'
+                    }
+                    loading={busyId === statusTarget.id}
+                    error={actionError}
+                    icon={
+                        statusTarget.is_active ? (
+                            <EyeOff className="size-5" aria-hidden="true" />
+                        ) : (
+                            <Eye className="size-5" aria-hidden="true" />
+                        )
+                    }
+                    summary={[
+                        {
+                            label: 'Price',
+                            value: `${money(Number(statusTarget.price))} / head`,
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (busyId === null) {
+                            setStatusTarget(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void toggleStatus(statusTarget).then((ok) => {
+                            if (ok) setStatusTarget(null)
+                        })
+                    }}
+                />
+            )}
+
+            {deleteTarget && (
+                <ConfirmDialog
+                    title={`Delete “${deleteTarget.name}”?`}
+                    description="This permanently removes the activity and its stored image. Existing bookings keep their snapshot, but customers will no longer see it."
+                    confirmLabel="Delete permanently"
+                    loadingLabel="Deleting…"
+                    loading={busyId === deleteTarget.id}
+                    error={actionError}
+                    icon={<Trash2 className="size-5" aria-hidden="true" />}
+                    summary={[
+                        {
+                            label: 'Price',
+                            value: `${money(Number(deleteTarget.price))} / head`,
+                            mono: true,
+                        },
+                        {
+                            label: 'Status',
+                            value: deleteTarget.is_active
+                                ? 'Enabled'
+                                : 'Disabled',
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (busyId === null) {
+                            setDeleteTarget(null)
+                            setActionError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void remove(deleteTarget).then((ok) => {
+                            if (ok) setDeleteTarget(null)
+                        })
                     }}
                 />
             )}

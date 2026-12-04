@@ -65,6 +65,7 @@ it('shows the server reason when an in-use amenity cannot be deleted', async () 
     )
 
     fireEvent.click(screen.getByRole('button', { name: /delete karaoke/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete amenity/i }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('used by 2 offer(s)')

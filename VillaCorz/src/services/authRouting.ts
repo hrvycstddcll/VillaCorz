@@ -16,10 +16,16 @@ const isAdminUser = (user: unknown): boolean =>
 export const getPostAuthDestination = (
     user: unknown,
     state: unknown,
-): { pathname: string; search?: string; hash?: string } => {
+): { pathname: string; search?: string; hash?: string; state?: unknown } => {
     const requested = (state as PostAuthLocationState | null)?.from
     const path = requested?.pathname
-    const customerPrefixes = ['/reservation', '/payment', '/bookings', '/settings']
+    const customerPrefixes = [
+        '/services',
+        '/reservation',
+        '/payment',
+        '/bookings',
+        '/settings',
+    ]
     const adminPrefixes = [...customerPrefixes, '/dashboard', '/websiteManager', '/manageOffers', '/reports']
     const prefixes = isAdminUser(user) ? adminPrefixes : customerPrefixes
     const canRestore = path
@@ -31,6 +37,9 @@ export const getPostAuthDestination = (
             pathname: path,
             search: requested?.search,
             hash: requested?.hash,
+            ...(requested?.state !== undefined
+                ? { state: requested.state }
+                : {}),
         }
     }
 

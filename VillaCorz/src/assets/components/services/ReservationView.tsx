@@ -4,6 +4,7 @@ import type { RoomGuests } from '../ui/InteractiveComponents/ServicesFooter'
 import PhoneNumberInput from '../ui/FormComponents/PhoneNumberInput'
 import SavePhoneModal from '../ui/ModalComponents/SavePhoneModal'
 import CancellationPolicyModal from '../ui/ModalComponents/CancellationPolicyModal'
+import ConfirmDialog from '../offers/ConfirmDialog'
 import GlideSelect from '../ui/ReactBits/GlideSelect'
 import { money } from '../../../lib/format'
 import { getApiErrorMessage } from '../../../lib/apiError'
@@ -58,6 +59,9 @@ export function ReservationView({
     const [savePhoneError, setSavePhoneError] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [submitError, setSubmitError] = useState('')
+    const [confirmOpen, setConfirmOpen] = useState(false)
+    const [confirmNumber, setConfirmNumber] = useState('')
+    const [confirmError, setConfirmError] = useState('')
     const detailsFormRef = useRef<HTMLFormElement>(null)
     const paymentMethodDialogRef = useRef<HTMLElement>(null)
     const bookingKeyRef = useRef<string>('')
@@ -165,11 +169,27 @@ export function ReservationView({
             minute: '2-digit',
         })
 
-    const proceedWithBooking = async (number: string) => {
+    const proceedWithBooking = (number: string) => {
         const normalized = normalizePhoneNumber(number)
 
         if (!normalized) {
             setSubmitError(
+                'Enter a valid 10-digit PH mobile number starting with 9.',
+            )
+            return
+        }
+
+        setSubmitError('')
+        setConfirmError('')
+        setConfirmNumber(normalized)
+        setConfirmOpen(true)
+    }
+
+    const submitReservation = async (number: string) => {
+        const normalized = normalizePhoneNumber(number)
+
+        if (!normalized) {
+            setConfirmError(
                 'Enter a valid 10-digit PH mobile number starting with 9.',
             )
             return
@@ -181,7 +201,7 @@ export function ReservationView({
         )
 
         if (selectedRooms.length === 0) {
-            setSubmitError('Choose a room before continuing to payment.')
+            setConfirmError('Choose a room before continuing to payment.')
             return
         }
 
@@ -191,6 +211,7 @@ export function ReservationView({
 
         setIsSubmitting(true)
         setSubmitError('')
+        setConfirmError('')
 
         try {
             const response = await createBooking(
@@ -215,12 +236,12 @@ export function ReservationView({
 
             navigate(`/payment/${response.data.data.reference}`)
         } catch (error) {
-            setSubmitError(
-                getApiErrorMessage(
-                    error,
-                    'Unable to create your booking. Please try again.',
-                ),
+            const message = getApiErrorMessage(
+                error,
+                'Unable to create your booking. Please try again.',
             )
+            setSubmitError(message)
+            setConfirmError(message)
         } finally {
             setIsSubmitting(false)
         }
@@ -259,7 +280,7 @@ export function ReservationView({
             return
         }
 
-        await proceedWithBooking(normalized)
+        proceedWithBooking(normalized)
     }
 
     const savePhoneAndContinue = async () => {
@@ -272,7 +293,7 @@ export function ReservationView({
             const response = await addAccountPhoneNumber(savePromptNumber)
             setUser(response.data.user)
             setSavePromptNumber('')
-            await proceedWithBooking(savePromptNumber)
+            proceedWithBooking(savePromptNumber)
         } catch (error) {
             setSavePhoneError(
                 getApiErrorMessage(
@@ -723,6 +744,54 @@ export function ReservationView({
                     }}
                     onContinue={() => {
                         void savePhoneAndContinue()
+                    }}
+                />
+            )}
+
+            {confirmOpen && (
+                <ConfirmDialog
+                    title="Confirm this reservation?"
+                    description="Review the stay details below. Confirming creates the reservation and takes you to the payment step."
+                    confirmLabel="Confirm reservation"
+                    loadingLabel="Creating booking…"
+                    confirmVariant="primary"
+                    loading={isSubmitting}
+                    error={confirmError}
+                    summary={[
+                        {
+                            label: 'Check-in',
+                            value: dateLabel(checkIn),
+                        },
+                        {
+                            label: 'Check-out',
+                            value: dateLabel(checkOut),
+                        },
+                        {
+                            label: 'Length',
+                            value: formatPaidDays(stayWindow.paidDays),
+                        },
+                        {
+                            label: 'Rooms',
+                            value: `${assignedRooms.length} selected`,
+                        },
+                        {
+                            label: 'Payment',
+                            value: paymentMethod,
+                        },
+                        {
+                            label: 'Total',
+                            value: money(total),
+                            mono: true,
+                        },
+                    ]}
+                    onCancel={() => {
+                        if (!isSubmitting) {
+                            setConfirmOpen(false)
+                            setConfirmError('')
+                        }
+                    }}
+                    onConfirm={() => {
+                        void submitReservation(confirmNumber)
                     }}
                 />
             )}
