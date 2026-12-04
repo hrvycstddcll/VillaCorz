@@ -12,25 +12,34 @@ use App\Models\ServiceReviewImage;
 use App\Models\User;
 use App\Support\StayPolicy;
 use Database\Seeders\Concerns\AllocatesNonOverlappingStays;
+use Database\Seeders\Concerns\HasReviewSeedImages;
 use Database\Seeders\Concerns\SeedsRealisticDemoData;
 use Illuminate\Database\Seeder;
 
 class DemoReviewSeeder extends Seeder
 {
     use AllocatesNonOverlappingStays;
+    use HasReviewSeedImages;
     use SeedsRealisticDemoData;
 
     private const REVIEWS_PER_ROOM = 6;
 
-    private const COMMENTS = [
-        ['Relaxing stay by the water', 'The room was clean, comfortable, and exactly what we needed for a quiet weekend. Check-in was smooth and the staff were helpful.'],
-        ['Great value and location', 'We enjoyed how close everything was to the beach. The room was well maintained and the air conditioning worked perfectly.'],
-        ['Comfortable family stay', 'Our family had enough space to relax after a long day. The beds were comfortable and the place felt safe and peaceful.'],
-        ['Clean and well prepared', 'The room smelled fresh, linens were clean, and the amenities matched the listing. We would book this room again.'],
-        ['Smooth booking experience', 'From reservation to checkout, everything was straightforward. The room was ready when we arrived and looked just like the photos.'],
-        ['Peaceful overnight stay', 'It was quiet at night and we slept well. The staff responded quickly when we had a small request.'],
-        ['Good for group trips', 'The layout worked well for our group. We appreciated the clean bathroom and the convenient parking area.'],
-        ['Would recommend', 'The room was simple but comfortable, with everything we needed for a short beach trip. Overall a very good experience.'],
+    private const REVIEWS = [
+        ['Sulit for a barkada trip', 'We booked two rooms for six people and it worked out well. The aircon was cold, may TV and private CR, and parking was easy. Staff were very accommodating.', 5],
+        ['Malinis and maaliwalas', 'The room smelled clean when we arrived, and the beds were comfortable. Walking distance lang to the shore, so we watched the sunset before dinner.', 5],
+        ['Perfect for our family', 'We stayed with my parents and two kids. There was enough space for everyone, and the aircon kept the room cool even at noon. The kids loved the beach.', 5],
+        ['Nice stay, slow wifi', 'The room was clean and the staff were friendly. The wifi was a bit slow in the evening, but everything else was fine. We would still come back.', 4],
+        ['Easy booking and check-in', 'Booked online and paid via GCash. The confirmation came quickly, and check-in took only a few minutes. The room looked exactly like the photos.', 5],
+        ['Quiet and relaxing', 'We wanted a quiet weekend and got exactly that. The place was peaceful at night, and the staff checked on us without being intrusive. The private CR was a big plus.', 5],
+        ['Great for our team outing', 'We rented several rooms for a small team outing. The common area was spacious enough for dinner, and the rooms stayed cool. Everyone had a comfortable night.', 5],
+        ['Worth the drive', 'The location is a bit far from the main road, but it was worth it. The beach was clean, the room was tidy, and the whole place felt safe.', 5],
+        ['Good value, ask for towels', 'The room was comfortable and the aircon worked well. We had to ask for extra towels, but the staff brought them right away. Good value for the price.', 4],
+        ['I would book this room again', 'Simple but very clean, and the bed was surprisingly comfortable. The free parking and strong water pressure were nice touches. We had a relaxing stay.', 5],
+        ['Celebrated my mom\'s birthday here', 'The staff helped us set up a small surprise for my mom. The room was clean and the common area was perfect for dinner. Thank you for taking care of us.', 5],
+        ['Chill beach weekend', 'We spent most of the day by the water and came back to a cool, clean room. The shower had good pressure and the bed was comfortable. Exactly what we needed.', 5],
+        ['Came back after last year', 'This was our second stay and it still feels well kept. The room was clean, the aircon was cold, and the beach was just a short walk away. We will return.', 5],
+        ['Good for a quick escape', 'We only stayed one night but it was enough to recharge. Check-in was fast, the bed was comfortable, and the surroundings were quiet. Sulit ang bayad.', 5],
+        ['Friendly staff, clean rooms', 'The staff greeted us warmly and even helped carry our bags. The room was spotless, and the private CR was clean. We felt at home during our stay.', 5],
     ];
 
     public function run(): void
@@ -40,14 +49,11 @@ class DemoReviewSeeder extends Seeder
         if ($rooms->isEmpty() || $customers->isEmpty()) return;
 
         $occupied = $this->occupiedStayWindows();
-        $imagePool = [
-            'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
-            'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
-            'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80',
-            'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=80',
-        ];
+        $reviewImages = $this->reviewSeedImages();
 
         foreach ($rooms as $roomIndex => $room) {
+            $roomImages = $reviewImages[$room->name] ?? [];
+
             for ($slot = 0; $slot < self::REVIEWS_PER_ROOM; $slot++) {
                 $customer = $customers[($roomIndex * 2 + $slot) % $customers->count()];
                 $paidDays = 1 + ($slot % 2);
@@ -57,8 +63,7 @@ class DemoReviewSeeder extends Seeder
                 $reference = $this->demoRef('VC-REV', $room->id.'-'.$customer->id.'-'.$slot);
                 $booking = $this->ensurePaidCompletedBooking($customer, $room, $reference, $checkIn, $checkOut, $paidDays, $slot);
 
-                [$title, $comment] = self::COMMENTS[($roomIndex + $slot) % count(self::COMMENTS)];
-                $rating = $slot % 7 === 0 ? 4 : 5;
+                [$title, $comment, $rating] = self::REVIEWS[($roomIndex * self::REVIEWS_PER_ROOM + $slot) % count(self::REVIEWS)];
                 $review = ServiceReview::updateOrCreate(
                     ['user_id' => $customer->id, 'service_id' => $room->id],
                     ['booking_id' => $booking->id, 'rating' => $rating, 'title' => $title, 'comment' => $comment, 'status' => 'published']
@@ -67,12 +72,13 @@ class DemoReviewSeeder extends Seeder
                 ServiceReview::whereKey($review->id)->update(['created_at' => $reviewAt, 'updated_at' => $reviewAt]);
 
                 ServiceReviewImage::where('service_review_id', $review->id)->delete();
-                if ($slot < 2) {
-                    $url = $imagePool[($roomIndex + $slot) % count($imagePool)];
+                $image = $roomImages[$slot] ?? null;
+
+                if ($image !== null) {
                     ServiceReviewImage::create([
                         'service_review_id' => $review->id,
-                        'image_url' => $url,
-                        'public_id' => 'seed/reviews/'.strtolower($reference).'-'.($slot + 1),
+                        'image_url' => $image['url'],
+                        'public_id' => $image['public_id'],
                         'sort_order' => 0,
                     ]);
                 }
