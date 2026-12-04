@@ -725,12 +725,10 @@ export default function Services({
             return
         }
 
-        const selectedRoomCount = selectedRoomIds.length
-        if (guestCounts.adults < selectedRoomCount + 1) {
-            showNotice('Add one adult for each room before selecting another room.')
-            return
-        }
-
+        setGuestCounts((current) => ({
+            ...current,
+            adults: Math.max(current.adults, selectedRoomIds.length + 1),
+        }))
         setRoomGuestSelection((current) => [
             ...current.filter((room) => room.stayId !== null),
             { stayId: stay.id, adults: 1, kids: 0 },

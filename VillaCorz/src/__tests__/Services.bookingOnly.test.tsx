@@ -165,6 +165,68 @@ describe('Services availability flows', () => {
         } as never)
     })
 
+    it('keeps the room photo carousel navigable across the full gallery', async () => {
+        const photos = [
+            'https://example.test/room-1.jpg',
+            'https://example.test/room-2.jpg',
+            'https://example.test/room-3.jpg',
+        ]
+        vi.mocked(getServices).mockResolvedValue({
+            data: {
+                success: true,
+                data: [
+                    {
+                        ...service,
+                        images: photos.map((image_url, index) => ({
+                            id: index + 1,
+                            service_id: 1,
+                            image_url,
+                            public_id: `room-${index + 1}`,
+                            is_primary: index === 0,
+                            sort_order: index,
+                            created_at: '',
+                            updated_at: '',
+                        })),
+                    },
+                ],
+            },
+        } as never)
+
+        render(
+            <MemoryRouter>
+                <Services />
+            </MemoryRouter>,
+        )
+
+        fireEvent.click(
+            await screen.findByRole('button', {
+                name: 'View Ocean Room photos and details',
+            }),
+        )
+        expect(
+            await screen.findByRole('img', { name: 'Ocean Room photo 1 of 3' }),
+        ).toHaveAttribute('src', photos[0])
+
+        fireEvent.click(screen.getByRole('button', { name: 'Next Ocean Room photo' }))
+        expect(
+            screen.getByRole('img', { name: 'Ocean Room photo 2 of 3' }),
+        ).toHaveAttribute('src', photos[1])
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Previous Ocean Room photo' }),
+        )
+        expect(
+            screen.getByRole('img', { name: 'Ocean Room photo 1 of 3' }),
+        ).toHaveAttribute('src', photos[0])
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Previous Ocean Room photo' }),
+        )
+        expect(
+            screen.getByRole('img', { name: 'Ocean Room photo 3 of 3' }),
+        ).toHaveAttribute('src', photos[2])
+    })
+
     it('preserves a prefilled stay when navigating back from Add-ons', async () => {
         render(
             <MemoryRouter

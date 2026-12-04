@@ -32,8 +32,8 @@ const clickDrawerDate = (
 }
 
 const initialFields: StayDateFields = fieldsFromStay(
-    phtDateTimeToIso('2026-12-01', '10:00'),
-    phtDateTimeToIso('2026-12-03', '08:00'),
+    phtDateTimeToIso('2026-12-20', '10:00'),
+    phtDateTimeToIso('2026-12-22', '08:00'),
     2,
 )
 
@@ -147,7 +147,7 @@ describe('BookingCalendarPanel', () => {
         expect(
             within(drawer).getByRole('heading', { name: 'Rooms & guests' }),
         ).toBeInTheDocument()
-        expect(within(drawer).getByLabelText('Check-in date')).toHaveValue('2026-12-01')
+        expect(within(drawer).getByLabelText('Check-in date')).toHaveValue('2026-12-20')
         expect(within(drawer).getByLabelText('Check-in time')).toHaveValue('10:00')
         expect(within(drawer).getByText('Select check-in date')).toBeInTheDocument()
         expect(within(drawer).getByText('Check-out (derived)')).toBeInTheDocument()
@@ -198,17 +198,28 @@ describe('BookingCalendarPanel', () => {
         render(<Harness />)
 
         const drawer = await openDrawer()
-        clickDrawerDate(drawer, '2026-12-01')
+        clickDrawerDate(drawer, '2026-12-20')
         expect(
             within(drawer).getByText('Select check-out date'),
         ).toBeInTheDocument()
 
-        clickDrawerDate(drawer, '2026-12-04')
+        clickDrawerDate(drawer, '2026-12-23')
 
         expect(
             within(drawer).getByText('Select check-in date'),
         ).toBeInTheDocument()
         expect(within(drawer).getAllByText(/3 paid days/).length).toBeGreaterThan(0)
+    })
+
+    it('treats a same-date double tap as a one paid day stay', async () => {
+        render(<Harness />)
+
+        const drawer = await openDrawer()
+        clickDrawerDate(drawer, '2026-12-20')
+        clickDrawerDate(drawer, '2026-12-20')
+
+        expect(within(drawer).getAllByText(/1 paid day/).length).toBeGreaterThan(0)
+        expect(within(drawer).getByLabelText('Check-in date')).toHaveValue('2026-12-20')
     })
 
     it('continues the reservation from the modal', async () => {

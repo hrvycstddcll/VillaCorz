@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS `activity_logs` (
   CONSTRAINT `activity_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=1040 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table villacorz_db.activity_logs: ~71 rows (approximately)
+-- Dumping data for table villacorz_db.activity_logs: ~68 rows (approximately)
 INSERT INTO `activity_logs` (`id`, `user_id`, `action`, `subject_type`, `subject_id`, `description`, `properties`, `ip_address`, `user_agent`, `created_at`) VALUES
 	(969, 1, 'login', 'App\\Models\\Booking', 1, 'Seeded administrator activity.', '{"seed": true, "slot": 1}', '127.0.0.1', 'DemoReseedSeeder', '2026-11-30 23:00:00'),
 	(970, 4, 'registered', 'App\\Models\\User', 4, 'Seeded administrator activity.', '{"seed": true, "slot": 2}', '127.0.0.1', 'DemoReseedSeeder', '2026-11-30 00:07:00'),
@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS `bookings` (
   CONSTRAINT `bookings_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=10873 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table villacorz_db.bookings: ~682 rows (approximately)
+-- Dumping data for table villacorz_db.bookings: ~679 rows (approximately)
 INSERT INTO `bookings` (`id`, `user_id`, `reference`, `contact_name`, `contact_email`, `contact_phone`, `check_in`, `check_out`, `nights`, `paid_days`, `legacy_check_out`, `legacy_nights`, `legacy_subtotal`, `legacy_total`, `adults`, `kids`, `subtotal`, `total`, `currency`, `status`, `payment_method`, `expires_at`, `confirmed_at`, `completed_at`, `confirmation_email_sent_at`, `idempotency_key`, `request_hash`, `created_at`, `updated_at`) VALUES
 	(10043, 3, 'VC-REVIEW-R3-U3', 'Maria Santos', 'maria.santos@demo.villacorz.test', NULL, '2026-11-23 02:00:00', '2026-11-25 00:00:00', 2, 2, NULL, NULL, NULL, NULL, 2, 0, 6000.00, 6000.00, 'PHP', 'confirmed', 'GCash', NULL, '2026-11-18 18:00:00', '2026-11-24 16:00:00', NULL, 'seed-review-proof-179', '18f08d695a1c783ac03cbe857697c916c1c36675072463cb934b13f6f8e8a8a7', '2026-11-18 18:00:00', '2026-11-18 18:00:00'),
 	(10044, 4, 'VC-REVIEW-R3-U4', 'Juan Dela Cruz', 'juan.delacruz@demo.villacorz.test', NULL, '2026-11-20 02:00:00', '2026-11-22 00:00:00', 2, 2, NULL, NULL, NULL, NULL, 2, 0, 6000.00, 6000.00, 'PHP', 'confirmed', 'GCash', NULL, '2026-11-15 18:00:00', '2026-11-21 16:00:00', NULL, 'seed-review-proof-180', '0a8966f9546f3152b90afcbc7f7c393aea10df688eea27a9ac618851bf60c311', '2026-11-15 18:00:00', '2026-11-15 18:00:00'),
@@ -944,7 +944,7 @@ CREATE TABLE IF NOT EXISTS `booking_rooms` (
   CONSTRAINT `booking_rooms_service_id_foreign` FOREIGN KEY (`service_id`) REFERENCES `services` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=10873 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table villacorz_db.booking_rooms: ~682 rows (approximately)
+-- Dumping data for table villacorz_db.booking_rooms: ~679 rows (approximately)
 INSERT INTO `booking_rooms` (`id`, `booking_id`, `service_id`, `service_name`, `kind`, `adults`, `kids`, `additional_heads`, `weekday_price`, `weekend_price`, `additional_head_weekday_price`, `additional_head_weekend_price`, `additional_head_total`, `line_total`, `legacy_line_total`, `legacy_additional_head_total`, `created_at`, `updated_at`) VALUES
 	(10043, 10043, 3, 'Room 1', 'room', 2, 0, 0, 3000.00, 3000.00, 0.00, 0.00, 0.00, 6000.00, NULL, NULL, '2026-11-30 20:46:43', '2026-11-30 20:46:43'),
 	(10044, 10044, 3, 'Room 1', 'room', 2, 0, 0, 3000.00, 3000.00, 0.00, 0.00, 0.00, 6000.00, NULL, NULL, '2026-11-30 20:46:43', '2026-11-30 20:46:43'),
@@ -1861,7 +1861,7 @@ CREATE TABLE IF NOT EXISTS `page_views` (
   KEY `page_views_created_at_path_index` (`created_at`,`path`)
 ) ENGINE=InnoDB AUTO_INCREMENT=125123 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table villacorz_db.page_views: ~12,557 rows (approximately)
+-- Dumping data for table villacorz_db.page_views: ~12,235 rows (approximately)
 INSERT INTO `page_views` (`id`, `path`, `session_hash`, `referrer`, `created_at`) VALUES
 	(111646, '/services/5', 'e1099f8b535f0c0dc0a87db3f1b1be66370abd9b9be35aabe7c3012d7657e701', NULL, '2024-12-31 16:42:00'),
 	(111647, '/services/5', '5b0b304f923f1038aa6358470e2fce018e1e6c5ec8e20c8dc758f39418697d1a', NULL, '2025-01-01 06:49:00'),
@@ -15379,7 +15379,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
   CONSTRAINT `payments_booking_id_foreign` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=10313 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Dumping data for table villacorz_db.payments: ~642 rows (approximately)
+-- Dumping data for table villacorz_db.payments: ~639 rows (approximately)
 INSERT INTO `payments` (`id`, `booking_id`, `reference`, `provider`, `method`, `amount`, `currency`, `status`, `idempotency_key`, `qr_token_hash`, `qr_url`, `qr_expires_at`, `paid_at`, `metadata`, `created_at`, `updated_at`) VALUES
 	(9523, 10083, 'PAY-VC-DEMO-R3-U3', 'demo', 'GCash', 6000.00, 'PHP', 'paid', 'demo-vc-demo-r3-u3', '5d791040aa7deaa05b70ec5cd068564b244d7c895ede4759a41f9325f1854027', 'http://192.168.18.25:8000/pay/seed-demo-token-vc-demo-r3-u3', '2026-11-30 21:46:45', '2026-10-07 02:10:00', NULL, '2026-10-07 02:00:00', '2026-10-07 02:00:00'),
 	(9524, 10084, 'PAY-VC-DEMO-R3-U5', 'demo', 'GCash', 6000.00, 'PHP', 'paid', 'demo-vc-demo-r3-u5', '63f82435ba53d96768625c7621033b89ec6a66c862e3244381fac1dbd2de1e69', 'http://192.168.18.25:8000/pay/seed-demo-token-vc-demo-r3-u5', '2026-11-30 21:46:45', '2026-10-08 02:10:00', NULL, '2026-10-08 02:00:00', '2026-10-08 02:00:00'),
@@ -17089,7 +17089,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `role` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'customer',
   `phone_number` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `users_email_unique` (`email`)
+  UNIQUE KEY `users_email_unique` (`email`),
+  UNIQUE KEY `users_email_lower_unique` ((lower(`email`)))
 ) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Dumping data for table villacorz_db.users: ~14 rows (approximately)

@@ -196,11 +196,36 @@ const StayDateTimeFields = ({
             return
         }
 
-        if (
-            selectionStage === 'start' ||
-            !fields.checkInDate ||
-            value <= fields.checkInDate
-        ) {
+        if (selectionStage === 'start' || !fields.checkInDate) {
+            beginSelection(value)
+            return
+        }
+
+        if (value === fields.checkInDate) {
+            const checkoutDate = addPhtDays(value, 1)
+            const nextPaidDays = paidDaysFromCheckoutDate(
+                fields.checkInDate,
+                fields.checkInTime,
+                checkoutDate,
+            )
+            const blocked = paidDayStartDates(fields, nextPaidDays).find(isUnavailable)
+
+            if (blocked) {
+                onUnavailableDate?.(blocked)
+                setRangeError('Your selected range includes a booked date.')
+                return
+            }
+
+            setMonthOffset(0)
+            setSelectionStage('end')
+            setSelectedCheckoutDate(checkoutDate)
+            setHasSelectedCheckout(true)
+            setRangeError('')
+            onChange({ paidDays: nextPaidDays })
+            return
+        }
+
+        if (value < fields.checkInDate) {
             beginSelection(value)
             return
         }

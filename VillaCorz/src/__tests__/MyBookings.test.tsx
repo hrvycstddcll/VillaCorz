@@ -104,6 +104,53 @@ describe('MyBookings', () => {
         ).toBeInTheDocument()
     })
 
+    it('lets guests reopen tickets for paid bookings but not refunded bookings', async () => {
+        const paidBooking = {
+            ...makeBooking('VC-PAID-TICKET', 'booked', addDays(20)),
+            payment: {
+                reference: 'PAY-PAID-TICKET',
+                provider: 'demo',
+                method: 'GCash',
+                amount: '5000.00',
+                currency: 'PHP',
+                status: 'paid' as const,
+                qr_url: 'http://localhost/pay/paid-ticket',
+                qr_expires_at: null,
+                paid_at: new Date().toISOString(),
+                is_expired: false,
+            },
+        }
+        const refundedBooking = {
+            ...makeBooking('VC-REFUNDED-TICKET', 'booked', addDays(20)),
+            payment: {
+                reference: 'PAY-REFUNDED-TICKET',
+                provider: 'demo',
+                method: 'GCash',
+                amount: '5000.00',
+                currency: 'PHP',
+                status: 'refunded' as const,
+                qr_url: 'http://localhost/pay/refunded-ticket',
+                qr_expires_at: null,
+                paid_at: new Date().toISOString(),
+                is_expired: false,
+            },
+        }
+
+        renderBookings([paidBooking, refundedBooking])
+
+        await screen.findByText('VC-PAID-TICKET')
+        expect(screen.getAllByRole('button', { name: 'View ticket' })).toHaveLength(1)
+
+        fireEvent.click(screen.getByRole('button', { name: 'View ticket' }))
+
+        expect(
+            screen.getByRole('region', { name: 'Your reservation ticket' }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Save ticket as PNG' }),
+        ).toBeEnabled()
+    })
+
     it('asks for confirmation before cancelling a booking', async () => {
         vi.mocked(cancelBooking).mockResolvedValue({} as never)
         renderBookings([makeBooking('VC-BOOKED-3', 'booked', addDays(20))])

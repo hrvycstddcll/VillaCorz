@@ -500,8 +500,8 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                 <ConfirmDialog
                     title={
                         statusTarget.is_published
-                            ? `Hide “${statusTarget.title}”?`
-                            : `Publish “${statusTarget.title}”?`
+                            ? `Hide "${statusTarget.title}"`
+                            : `Publish "${statusTarget.title}"`
                     }
                     description={
                         statusTarget.is_published
@@ -515,8 +515,8 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                     }
                     loadingLabel={
                         statusTarget.is_published
-                            ? 'Hiding…'
-                            : 'Publishing…'
+                            ? 'Hiding...'
+                            : 'Publishing...'
                     }
                     confirmVariant={
                         statusTarget.is_published ? 'danger' : 'primary'

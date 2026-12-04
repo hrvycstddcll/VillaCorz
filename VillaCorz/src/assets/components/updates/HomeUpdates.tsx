@@ -139,13 +139,18 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
             if (event.key === 'Escape') onClose()
         }
 
+        const previousOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
         window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
+        return () => {
+            document.body.style.overflow = previousOverflow
+            window.removeEventListener('keydown', handleKeyDown)
+        }
     }, [onClose])
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[2147483647] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6"
+            className="fixed inset-0 z-[130] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose()
             }}
@@ -153,15 +158,15 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
             <article
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby={`site-update-title-${update.id}`}
-                aria-describedby={`site-update-content-${update.id}`}
-                className="my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-2xl"
+                aria-labelledby={`site-update-title-`}
+                aria-describedby={`site-update-content-`}
+                className="flex max-h-[min(92dvh,48rem)] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl"
             >
-                <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
-                    <div>
+                <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+                    <div className="min-w-0">
                         <p className="text-sm font-bold">VillaCorz Beach House</p>
                         <p className="mt-0.5 text-xs text-slate-500">
-                            {date} · Public
+                            {date} � Public
                         </p>
                     </div>
                     <button
@@ -174,33 +179,35 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
                     </button>
                 </header>
 
-                {update.image_url && (
-                    <img
-                        src={update.image_url}
-                        alt={update.title}
-                        className="max-h-[55dvh] w-full object-contain bg-slate-100"
-                    />
-                )}
-
-                <div className="p-5 sm:p-7">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0066ff]">
-                        {update.category === 'offer' ? 'Special offer' : 'Announcement'}
-                    </p>
-                    <h2
-                        id={`site-update-title-${update.id}`}
-                        className="mt-2 text-2xl font-bold leading-tight sm:text-3xl"
-                    >
-                        {update.title}
-                    </h2>
-                    <p
-                        id={`site-update-content-${update.id}`}
-                        className="mt-4 whitespace-pre-wrap text-base leading-7 text-slate-700"
-                    >
-                        {update.content}
-                    </p>
-                    {update.category === 'offer' && (
-                        <ViewServicesLink className="mt-5 min-h-11 rounded-xl bg-blue-50 px-3" />
+                <div className="min-h-0 overflow-y-auto overscroll-contain">
+                    {update.image_url && (
+                        <img
+                            src={update.image_url}
+                            alt={update.title}
+                            className="max-h-[55dvh] w-full bg-slate-100 object-contain"
+                        />
                     )}
+
+                    <div className="p-5 sm:p-7">
+                        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#0066ff]">
+                            {update.category === 'offer' ? 'Special offer' : 'Announcement'}
+                        </p>
+                        <h2
+                            id={`site-update-title-`}
+                            className="mt-2 text-2xl font-bold leading-tight sm:text-3xl"
+                        >
+                            {update.title}
+                        </h2>
+                        <p
+                            id={`site-update-content-`}
+                            className="mt-4 whitespace-pre-wrap text-base leading-7 text-slate-700"
+                        >
+                            {update.content}
+                        </p>
+                        {update.category === 'offer' && (
+                            <ViewServicesLink className="mt-5 min-h-11 rounded-xl bg-blue-50 px-3" />
+                        )}
+                    </div>
                 </div>
             </article>
         </div>,
