@@ -83,7 +83,11 @@ or payment timestamps.
 
 ### Start all local services
 From `VillaCorz`, launch the frontend, Laravel backend, and forecasting service
-in separate terminal windows:
+in separate terminal windows. The launcher generates a Laravel key if needed
+and applies pending migrations before starting the services. The forecasting
+service is optional; without Python, the dashboard uses its PHP forecast
+fallback.
+
 ```powershell
 npm run start
 ```

@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PhoneNumberController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\ServiceReviewController;
+use App\Http\Controllers\Api\SiteUpdateController;
 use App\Http\Controllers\Api\SystemStatusController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -96,6 +97,7 @@ Route::get('/payments/{reference}/public-status', [PaymentController::class, 'pu
 
 // Public activity (add-ons) catalog
 Route::get('/activities', [ActivityController::class, 'index']);
+Route::get('/updates', [SiteUpdateController::class, 'index']);
 
 // Public service routes
 Route::get('/services', [ServiceController::class, 'index']);
@@ -135,6 +137,12 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::patch('/admin/activities/{activity}/status', [ActivityController::class, 'updateStatus']);
     Route::delete('/admin/activities/{activity}', [ActivityController::class, 'destroy']);
 
+    Route::get('/admin/updates', [SiteUpdateController::class, 'adminIndex']);
+    Route::post('/admin/updates', [SiteUpdateController::class, 'store']);
+    Route::post('/admin/updates/{siteUpdate}', [SiteUpdateController::class, 'update']);
+    Route::patch('/admin/updates/{siteUpdate}/status', [SiteUpdateController::class, 'updateStatus']);
+    Route::delete('/admin/updates/{siteUpdate}', [SiteUpdateController::class, 'destroy']);
+
     Route::get('/activity-logs/summary', [ActivityLogController::class, 'summary']);
     Route::get('/activity-logs/export', [ActivityLogController::class, 'export']);
     Route::get('/activity-logs', [ActivityLogController::class, 'index']);
@@ -150,6 +158,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
         ->middleware('throttle:10,1');
 
     Route::get('/dashboard', [DashboardController::class, 'summary']);
+    Route::get('/dashboard/action-center', [DashboardController::class, 'actionCenterSummary']);
     Route::get('/dashboard/forecast', [DashboardController::class, 'forecast']);
     Route::post('/dashboard/graph-insight', DashboardGraphInsightController::class)
         ->middleware('throttle:30,1');

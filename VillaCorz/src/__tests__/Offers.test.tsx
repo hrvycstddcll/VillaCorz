@@ -101,6 +101,12 @@ const press = (element: HTMLElement) => {
     })
 }
 
+it('provides an admin entry point for publishing website updates', async () => {
+    await renderOffers()
+
+    expect(screen.getByRole('button', { name: 'Post update' })).toBeInTheDocument()
+})
+
 it('opens an offer overview from its card and keeps editing inside the overview', async () => {
     const list = await renderOffers()
     const card = within(list).getByRole('listitem', { name: 'Villa A summary' })

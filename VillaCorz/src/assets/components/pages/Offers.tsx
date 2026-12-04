@@ -12,6 +12,7 @@ import {
     CircleAlert,
     ImageOff,
     ListChecks,
+    Megaphone,
     MoreVertical,
     Pencil,
     Plus,
@@ -42,6 +43,7 @@ import { adminSegmentTheme } from '../ui/ReactBits/adminSegmentTheme'
 import AmenityManager from '../offers/AmenityManager'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import OfferFormModal from '../offers/OfferFormModal'
+import UpdatesManager from '../updates/UpdatesManager'
 
 type OfferFilter = 'all' | 'active' | 'inactive' | 'promotion'
 type OfferSort = 'name' | 'bookings' | 'revenue' | 'rating'
@@ -109,6 +111,7 @@ const Offers = () => {
     const [error, setError] = useState('')
     const [notice, setNotice] = useState<Notice | null>(null)
     const [formOpen, setFormOpen] = useState(false)
+    const [updatesManagerOpen, setUpdatesManagerOpen] = useState(false)
     const [amenityManagerOpen, setAmenityManagerOpen] = useState(false)
     const [editingService, setEditingService] = useState<Service | null>(null)
     const [deletingService, setDeletingService] = useState<Service | null>(null)
@@ -321,6 +324,14 @@ const Offers = () => {
                 </section>
 
                 <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:justify-end">
+                    <button
+                        type="button"
+                        onClick={() => setUpdatesManagerOpen(true)}
+                        className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0066FF]/35 bg-[#0066FF]/5 px-4 py-2.5 text-sm font-semibold text-[#0058df] shadow-sm transition hover:border-[#0066FF]/60 hover:bg-[#0066FF]/10 active:scale-[0.98] sm:w-auto ${focusRing}`}
+                    >
+                        <Megaphone className="size-4" aria-hidden="true" />
+                        Post update
+                    </button>
                     <Link
                         to="/manageActivities"
                         className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#0066FF]/35 bg-[#0066FF]/5 px-4 py-2.5 text-sm font-semibold text-[#0058df] shadow-sm transition hover:border-[#0066FF]/60 hover:bg-[#0066FF]/10 active:scale-[0.98] sm:w-auto ${focusRing}`}
@@ -689,6 +700,10 @@ const Offers = () => {
                         setDeletingService(service)
                     }}
                 />
+            )}
+
+            {updatesManagerOpen && (
+                <UpdatesManager onClose={() => setUpdatesManagerOpen(false)} />
             )}
 
             {amenityManagerOpen && (

@@ -29,7 +29,6 @@ dist-ssr
 *.db
 *.db-journal
 
-# Local-only helper scripts (never commit)
-/start.ps1
+# Local-only helper files
 /.tunnel-url.txt
 .neon
