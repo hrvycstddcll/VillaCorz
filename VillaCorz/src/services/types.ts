@@ -597,7 +597,7 @@ export type RevenueComparisonPeriod = {
 
 export type RevenueComparisonResponse = {
     current: RevenueComparisonPeriod
-    previous: RevenueComparisonPeriod
+    previous?: RevenueComparisonPeriod
 }
 
 export type AdminReportSchedule = {

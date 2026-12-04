@@ -3,10 +3,15 @@ import { LoaderCircle, Sparkles, TrendingDown, TrendingUp } from 'lucide-react'
 import { sendAssistantMessage } from '../../../services/assistantService'
 import { getRevenueComparison } from '../../../services/dashboardService'
 import type {
+    RevenueComparisonPeriod,
     RevenueComparisonResponse,
 } from '../../../services/types'
 import { money } from '../../../lib/format'
-// AdminCard removed: RevenueComparison renders inside Reports' comparison disclosure.
+import {
+    buildRevenueComparisonInsight,
+    buildRevenueViewInsight,
+    formatRevenuePeriod,
+} from '../../../lib/revenueComparisonInsight'
 import DashboardLineChart, {
     type DashboardChartPoint,
     type DashboardChartSeries,
@@ -28,6 +33,8 @@ type ComparisonState = {
     applied: PeriodPair
     requestVersion: number
 }
+
+type ComparisonMode = 'view' | 'compare'
 
 const dayMilliseconds = 24 * 60 * 60 * 1000
 const focusRing =
@@ -80,7 +87,7 @@ const formatDate = (value: string) => {
 }
 
 const formatPeriod = ({ from, to }: DatePeriod) =>
-    `${formatDate(from)} --- ${formatDate(to)}`
+    formatRevenuePeriod({ from, to })
 
 const isSamePeriodPair = (left: PeriodPair, right: PeriodPair) =>
     left.current.from === right.current.from &&
@@ -98,38 +105,85 @@ const signedPercent = (current: number, previous: number) => {
     return ((current - previous) / Math.abs(previous)) * 100
 }
 
+const averageValue = (period: RevenueComparisonPeriod) =>
+    period.paid_count > 0 ? period.revenue / period.paid_count : 0
+
 const seriesForChart = (
     data: RevenueComparisonResponse,
+    mode: ComparisonMode,
 ): DashboardChartPoint[] =>
     data.current.series.map((point, index) => {
-        const previousPoint = data.previous.series[index]
+        const previousPoint =
+            mode === 'compare' ? data.previous?.series[index] : undefined
+
         return {
             label: numberFormatter.format(index + 1),
-            fullLabel: `Day ${index + 1} -- ${formatDate(point.date)} vs ${formatDate(previousPoint.date)}`,
+            fullLabel: previousPoint
+                ? `Day ${index + 1} - ${formatDate(point.date)} vs ${formatDate(previousPoint.date)}`
+                : `Day ${index + 1} - ${formatDate(point.date)}`,
             values: {
                 current: point.revenue,
-                previous: previousPoint.revenue,
+                ...(previousPoint ? { previous: previousPoint.revenue } : {}),
             },
         }
     })
 
 const chartSeries = (
+    mode: ComparisonMode,
     currentPeriod: DatePeriod,
     previousPeriod: DatePeriod,
-): DashboardChartSeries[] => [
-    {
-        key: 'current',
-        label: `Period A -- ${formatPeriod(currentPeriod)}`,
-        color: '#006dfc',
-        strokeWidth: 2,
-    },
-    {
-        key: 'previous',
-        label: `Period B -- ${formatPeriod(previousPeriod)}`,
-        color: '#94a3b8',
-        strokeDasharray: '5 5',
-    },
-]
+): DashboardChartSeries[] => {
+    if (mode === 'view') {
+        return [
+            {
+                key: 'current',
+                label: `Paid revenue - ${formatPeriod(currentPeriod)}`,
+                color: '#006dfc',
+                strokeWidth: 2,
+            },
+        ]
+    }
+
+    return [
+        {
+            key: 'current',
+            label: `Period A - ${formatPeriod(currentPeriod)}`,
+            color: '#006dfc',
+            strokeWidth: 2,
+        },
+        {
+            key: 'previous',
+            label: `Period B - ${formatPeriod(previousPeriod)}`,
+            color: '#94a3b8',
+            strokeDasharray: '5 5',
+        },
+    ]
+}
+
+const verdictTone = (verdict?: string) => {
+    if (verdict === 'good') {
+        return {
+            text: 'text-emerald-700',
+            badge: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        }
+    }
+    if (verdict === 'bad') {
+        return {
+            text: 'text-rose-700',
+            badge: 'border-rose-200 bg-rose-50 text-rose-800',
+        }
+    }
+    if (verdict === 'mixed') {
+        return {
+            text: 'text-amber-700',
+            badge: 'border-amber-200 bg-amber-50 text-amber-800',
+        }
+    }
+    return {
+        text: 'text-slate-700',
+        badge: 'border-slate-200 bg-slate-50 text-slate-700',
+    }
+}
 
 const PeriodFields = ({
     label,
@@ -164,6 +218,7 @@ const PeriodFields = ({
 )
 
 const RevenueComparison = () => {
+    const [mode, setMode] = useState<ComparisonMode>('compare')
     const [state, setState] = useState<ComparisonState>(() => {
         const periods = makePeriodPair(30)
         return { draft: periods, applied: periods, requestVersion: 0 }
@@ -179,10 +234,23 @@ const RevenueComparison = () => {
     const { draft, applied, requestVersion } = state
     const currentDays = daysInPeriod(draft.current)
     const previousDays = daysInPeriod(draft.previous)
-    const canCompare = isMatchingPeriodPair(draft)
+    const canApply =
+        mode === 'compare'
+            ? isMatchingPeriodPair(draft)
+            : currentDays > 0 && currentDays <= 366
 
-    const points = useMemo(() => (data ? seriesForChart(data) : []), [data])
-    const series = chartSeries(applied.current, applied.previous)
+    const points = useMemo(
+        () => (data ? seriesForChart(data, mode) : []),
+        [data, mode],
+    )
+    const series = chartSeries(mode, applied.current, applied.previous)
+    const insight =
+        mode === 'compare' && data?.previous
+            ? buildRevenueComparisonInsight(data.current, data.previous)
+            : null
+    const viewInsight =
+        mode === 'view' && data ? buildRevenueViewInsight(data.current) : null
+    const tone = verdictTone(insight?.verdict)
 
     useEffect(() => {
         const controller = new AbortController()
@@ -193,8 +261,12 @@ const RevenueComparison = () => {
             {
                 current_from: applied.current.from,
                 current_to: applied.current.to,
-                previous_from: applied.previous.from,
-                previous_to: applied.previous.to,
+                ...(mode === 'compare'
+                    ? {
+                          previous_from: applied.previous.from,
+                          previous_to: applied.previous.to,
+                      }
+                    : {}),
             },
             controller.signal,
         )
@@ -203,7 +275,11 @@ const RevenueComparison = () => {
             })
             .catch(() => {
                 if (active && !controller.signal.aborted) {
-                    setError('Unable to load paid revenue for these dates. Please retry.')
+                    setError(
+                        mode === 'compare'
+                            ? 'Unable to load paid revenue for these dates. Please retry.'
+                            : 'Unable to load paid revenue for this period. Please retry.',
+                    )
                 }
             })
             .finally(() => {
@@ -214,7 +290,7 @@ const RevenueComparison = () => {
             active = false
             controller.abort()
         }
-    }, [applied, requestVersion, retryVersion])
+    }, [applied, mode, requestVersion, retryVersion])
 
     useEffect(
         () => () => {
@@ -247,6 +323,12 @@ const RevenueComparison = () => {
         setLoading(true)
     }
 
+    const changeMode = (next: ComparisonMode) => {
+        if (next === mode) return
+        prepareComparisonRequest()
+        setMode(next)
+    }
+
     const applyPeriods = (periods: PeriodPair) => {
         prepareComparisonRequest()
         setState((current) => ({
@@ -258,7 +340,7 @@ const RevenueComparison = () => {
     }
 
     const applyDraft = () => {
-        if (!canCompare) return
+        if (!canApply) return
         prepareComparisonRequest()
         setState((current) => ({
             ...current,
@@ -282,16 +364,22 @@ const RevenueComparison = () => {
         try {
             const response = await sendAssistantMessage({
                 message:
-                    'Briefly compare the paid revenue in the main report window and selected_comparison. State both date windows, the revenue difference, and percentage change when it can be calculated. Do not infer causes, profit, or forecasts.',
+                    mode === 'compare'
+                        ? 'Write a short admin insight for this paid-revenue comparison. Start with "We can see..." and state both date windows, amounts, difference, and percentage. Explicitly say whether the result is good, bad, mixed, or unclear for paid revenue. Explain the possible driver using only paid transaction count and average paid transaction value, say what it may mean, and end with 1-2 concrete recommended next steps. Mark causes as possible and do not claim profit or forecast.'
+                        : 'Write a short admin summary for the selected paid-revenue period. State the date window, total paid revenue, paid transaction count, and average paid transaction value. Do not claim a trend, cause, or whether the period is good or bad because no comparison was selected. End with one neutral operational next step.',
                 context: {
                     page: 'reports',
                     report: 'revenue',
                     from: applied.current.from,
                     to: applied.current.to,
-                    comparison: {
-                        from: applied.previous.from,
-                        to: applied.previous.to,
-                    },
+                    ...(mode === 'compare'
+                        ? {
+                              comparison: {
+                                  from: applied.previous.from,
+                                  to: applied.previous.to,
+                              },
+                          }
+                        : {}),
                 },
                 history: [],
             })
@@ -301,7 +389,7 @@ const RevenueComparison = () => {
             }
         } catch {
             if (run === aiRun.current) {
-                setAiError('AI could not describe this comparison. Please try again.')
+                setAiError('AI could not summarize this revenue view. Please try again.')
             }
         } finally {
             if (run === aiRun.current) setAiLoading(false)
@@ -309,94 +397,130 @@ const RevenueComparison = () => {
     }
 
     const currentRevenue = data?.current.revenue ?? 0
-    const previousRevenue = data?.previous.revenue ?? 0
+    const previousRevenue = data?.previous?.revenue ?? 0
     const difference = currentRevenue - previousRevenue
-    const percent = signedPercent(currentRevenue, previousRevenue)
-    const differenceColor =
-        difference > 0
-            ? 'text-emerald-700'
-            : difference < 0
-              ? 'text-rose-700'
-              : 'text-slate-700'
+    const percent =
+        mode === 'compare' ? signedPercent(currentRevenue, previousRevenue) : null
     const trendLabel =
         percent === null
-            ? 'No prior paid revenue'
+            ? currentRevenue > 0 && previousRevenue === 0
+                ? 'New paid revenue'
+                : 'No percentage baseline'
             : percent === 0
-              ? 'No change'
+              ? '0.0%'
               : `${percent > 0 ? '+' : ''}${percent.toFixed(1)}%`
     const validationMessage =
-        currentDays === 0 || previousDays === 0
-            ? 'Choose valid start and end dates for both periods.'
-            : currentDays > 366 || previousDays > 366
+        currentDays === 0
+            ? 'Choose valid start and end dates.'
+            : currentDays > 366
               ? 'Each period can include up to 366 days.'
-              : currentDays !== previousDays
-                ? 'Both periods need the same number of days for an apples-to-apples comparison.'
-                : ''
+              : mode === 'compare' && (previousDays === 0 || previousDays > 366)
+                ? 'Choose valid start and end dates for Period B.'
+                : mode === 'compare' && currentDays !== previousDays
+                  ? 'Both periods need the same number of days for an apples-to-apples comparison.'
+                  : ''
 
     return (
         <div className="min-w-0">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                     <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                        Paid transactions ? PHP
+                        Paid transactions · PHP
                     </p>
                     <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-                        Compare paid revenue across two equal-length date windows. This is collected
-                        revenue, not profit.
+                        {mode === 'compare'
+                            ? 'Compare paid revenue across two equal-length date windows. This is collected revenue, not profit.'
+                            : 'View paid revenue for one date window. This is collected revenue, not profit.'}
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-2" aria-label="Comparison presets">
-                    {presets.map((days) => {
-                        const preset = makePeriodPair(days)
-                        return (
+                <div className="flex flex-col gap-3 sm:items-end">
+                    <div
+                        className="inline-flex rounded-lg border border-[rgba(0,0,0,0.08)] bg-slate-50 p-1"
+                        role="group"
+                        aria-label="Revenue view mode"
+                    >
+                        {[
+                            { value: 'view', label: 'View only' },
+                            { value: 'compare', label: 'Compare periods' },
+                        ].map((option) => (
                             <button
-                                key={days}
+                                key={option.value}
                                 type="button"
-                                aria-pressed={isSamePeriodPair(draft, preset)}
-                                onClick={() => applyPeriods(preset)}
-                                className={`min-h-11 rounded-lg border px-3 text-xs font-semibold transition-colors ${focusRing} ${
-                                    isSamePeriodPair(draft, preset)
-                                        ? 'border-[#0066FF]/30 bg-[#0066FF]/5 text-[#0057c9]'
-                                        : 'border-[rgba(0,0,0,0.08)] bg-white text-slate-600 hover:bg-slate-50'
+                                aria-pressed={mode === option.value}
+                                onClick={() => changeMode(option.value as ComparisonMode)}
+                                className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${focusRing} ${
+                                    mode === option.value
+                                        ? 'bg-white text-slate-900 shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
-                                {days} days
+                                {option.label}
                             </button>
-                        )
-                    })}
+                        ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2" aria-label="Comparison presets">
+                        {presets.map((days) => {
+                            const preset = makePeriodPair(days)
+                            return (
+                                <button
+                                    key={days}
+                                    type="button"
+                                    aria-pressed={isSamePeriodPair(draft, preset)}
+                                    onClick={() => applyPeriods(preset)}
+                                    className={`min-h-11 rounded-lg border px-3 text-xs font-semibold transition-colors ${focusRing} ${
+                                        isSamePeriodPair(draft, preset)
+                                            ? 'border-[#0066FF]/30 bg-[#0066FF]/5 text-[#0057c9]'
+                                            : 'border-[rgba(0,0,0,0.08)] bg-white text-slate-600 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    {days} days
+                                </button>
+                            )
+                        })}
+                    </div>
                 </div>
             </div>
 
-            <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 rounded-xl bg-slate-50/70 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+            <div
+                className={`mt-5 grid min-w-0 grid-cols-1 gap-4 rounded-xl bg-slate-50/70 p-4 ${
+                    mode === 'compare'
+                        ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]'
+                        : 'lg:grid-cols-[minmax(0,1fr)_auto]'
+                } lg:items-end`}
+            >
                 <PeriodFields
                     label="Period A"
                     period={draft.current}
                     onChange={(field, value) => updateDraft('current', field, value)}
                 />
-                <PeriodFields
-                    label="Period B"
-                    period={draft.previous}
-                    onChange={(field, value) => updateDraft('previous', field, value)}
-                />
+                {mode === 'compare' && (
+                    <PeriodFields
+                        label="Period B"
+                        period={draft.previous}
+                        onChange={(field, value) => updateDraft('previous', field, value)}
+                    />
+                )}
                 <button
                     type="button"
                     onClick={applyDraft}
-                    disabled={!canCompare || loading}
+                    disabled={!canApply || loading}
                     className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0057c9] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                 >
                     {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-                    Compare
+                    {mode === 'compare' ? 'Compare' : 'View period'}
                 </button>
                 <p className="text-xs leading-5 text-slate-500 lg:col-span-3">
                     {validationMessage ||
-                        `Each period contains ${numberFormatter.format(currentDays)} days. Choose matching windows for a fair trend comparison.`}
+                        (mode === 'compare'
+                            ? `Each period contains ${numberFormatter.format(currentDays)} days. Choose matching windows for a fair trend comparison.`
+                            : `The selected period contains ${numberFormatter.format(currentDays)} days.`)}
                 </p>
             </div>
 
             {loading ? (
                 <div role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm text-slate-500">
                     <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                    Loading paid revenue---
+                    Loading paid revenue...
                 </div>
             ) : error ? (
                 <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
@@ -406,41 +530,62 @@ const RevenueComparison = () => {
                         onClick={retryComparison}
                         className={`min-h-11 rounded-lg border border-[rgba(0,0,0,0.08)] px-4 text-sm font-semibold hover:bg-slate-50 ${focusRing}`}
                     >
-                        Retry comparison
+                        Retry
                     </button>
                 </div>
             ) : data ? (
                 <>
-                    <div className="mt-6 grid grid-cols-1 gap-5 border-b border-[rgba(0,0,0,0.06)] pb-5 sm:grid-cols-3">
-                        <PeriodMetric
-                            label={`Period A -- ${formatPeriod(applied.current)}`}
-                            amount={data.current.revenue}
-                            paidCount={data.current.paid_count}
-                        />
-                        <div className="sm:px-5 sm:text-center">
-                            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                                Change
-                            </p>
-                            <div className={`mt-1 inline-flex items-center gap-1.5 font-mono text-2xl font-semibold tabular-nums ${differenceColor}`}>
-                                {difference > 0 ? (
-                                    <TrendingUp className="size-5" aria-hidden="true" />
-                                ) : difference < 0 ? (
-                                    <TrendingDown className="size-5" aria-hidden="true" />
-                                ) : null}
-                                <span>{trendLabel}</span>
+                    {mode === 'compare' && data.previous ? (
+                        <div className="mt-6 grid grid-cols-1 gap-5 border-b border-[rgba(0,0,0,0.06)] pb-5 sm:grid-cols-3">
+                            <PeriodMetric
+                                label={`Period A - ${formatPeriod(applied.current)}`}
+                                amount={data.current.revenue}
+                                paidCount={data.current.paid_count}
+                            />
+                            <div className="sm:px-5 sm:text-center">
+                                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                    Result
+                                </p>
+                                <div className={`mt-1 inline-flex items-center gap-1.5 font-mono text-2xl font-semibold tabular-nums ${tone.text}`}>
+                                    {difference > 0 ? (
+                                        <TrendingUp className="size-5" aria-hidden="true" />
+                                    ) : difference < 0 ? (
+                                        <TrendingDown className="size-5" aria-hidden="true" />
+                                    ) : null}
+                                    <span>{trendLabel}</span>
+                                </div>
+                                <span className={`mt-2 inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold ${tone.badge}`}>
+                                    {insight?.verdictLabel}
+                                </span>
+                                <p className="mt-2 text-xs text-slate-500">
+                                    {insight?.differenceLabel}
+                                </p>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
-                                {percent === null
-                                    ? 'Compared with zero paid revenue'
-                                    : `${difference > 0 ? '+' : difference < 0 ? '---' : ''}${money(Math.abs(difference))} vs Period B`}
-                            </p>
+                            <PeriodMetric
+                                label={`Period B - ${formatPeriod(applied.previous)}`}
+                                amount={data.previous.revenue}
+                                paidCount={data.previous.paid_count}
+                            />
                         </div>
-                        <PeriodMetric
-                            label={`Period B -- ${formatPeriod(applied.previous)}`}
-                            amount={data.previous.revenue}
-                            paidCount={data.previous.paid_count}
-                        />
-                    </div>
+                    ) : (
+                        <div className="mt-6 grid grid-cols-1 gap-5 border-b border-[rgba(0,0,0,0.06)] pb-5 sm:grid-cols-3">
+                            <PeriodMetric
+                                label={`Period A - ${formatPeriod(applied.current)}`}
+                                amount={data.current.revenue}
+                                paidCount={data.current.paid_count}
+                            />
+                            <StatMetric
+                                label="Paid transactions"
+                                value={numberFormatter.format(data.current.paid_count)}
+                                detail="Completed paid payments"
+                            />
+                            <StatMetric
+                                label="Average paid transaction"
+                                value={money(averageValue(data.current))}
+                                detail="Per paid transaction"
+                            />
+                        </div>
+                    )}
 
                     <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Chart legend">
                         {series.map((item, index) => (
@@ -457,7 +602,11 @@ const RevenueComparison = () => {
                         <DashboardLineChart
                             points={points}
                             series={series}
-                            ariaLabel="Daily paid revenue comparison between Period A and Period B"
+                            ariaLabel={
+                                mode === 'compare'
+                                    ? 'Daily paid revenue comparison between Period A and Period B'
+                                    : 'Daily paid revenue for Period A'
+                            }
                             axisLabel="Paid revenue (PHP)"
                             formatValue={money}
                             tickCount={5}
@@ -472,15 +621,53 @@ const RevenueComparison = () => {
                         />
                     </div>
 
+                    {insight && (
+                        <div className="mt-5 rounded-xl border border-[rgba(0,0,0,0.06)] bg-white p-4 sm:p-5">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                        Business read
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        {insight.magnitudeLabel}
+                                    </p>
+                                </div>
+                                <span className={`inline-flex w-fit rounded-full border px-2.5 py-1 text-[10px] font-semibold ${tone.badge}`}>
+                                    {insight.verdictLabel}
+                                </span>
+                            </div>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                <InsightRow label="What happened" text={insight.whatChanged} />
+                                <InsightRow label="Why it may have happened" text={insight.why} />
+                                <InsightRow label="What this may mean" text={insight.meaning} />
+                                <InsightRow label="Recommended next step" text={insight.recommendation} />
+                            </div>
+                        </div>
+                    )}
+
+                    {viewInsight && (
+                        <div className="mt-5 rounded-xl border border-[rgba(0,0,0,0.06)] bg-white p-4 sm:p-5">
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                Period summary
+                            </p>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                <InsightRow label="What happened" text={viewInsight.summary} />
+                                <InsightRow label="Is this good or bad?" text={viewInsight.assessment} />
+                                <InsightRow label="What this may mean" text={viewInsight.meaning} />
+                                <InsightRow label="Recommended next step" text={viewInsight.recommendation} />
+                            </div>
+                        </div>
+                    )}
+
                     <div className="mt-5 rounded-xl bg-slate-50/80 p-4 sm:p-5">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <p className="inline-flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                     <Sparkles className="size-3.5 text-[#006dfc]" aria-hidden="true" />
-                                    AI description
+                                    AI admin summary
                                 </p>
                                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                                    A concise read of the selected periods, grounded in paid transaction totals.
+                                    Ask the assistant to turn these figures into a short, plain-language narrative.
                                 </p>
                             </div>
                             <button
@@ -494,7 +681,11 @@ const RevenueComparison = () => {
                                 ) : (
                                     <Sparkles className="size-4" aria-hidden="true" />
                                 )}
-                                {aiLoading ? 'Analyzing---' : aiDescription ? 'Regenerate description' : 'Generate description'}
+                                {aiLoading
+                                    ? 'Analyzing...'
+                                    : aiDescription
+                                      ? 'Regenerate summary'
+                                      : 'Generate admin summary'}
                             </button>
                         </div>
                         {aiError && (
@@ -502,7 +693,7 @@ const RevenueComparison = () => {
                         )}
                         {aiLoading && (
                             <p role="status" className="mt-3 text-sm text-slate-500">
-                                Analyzing the selected revenue windows---
+                                Analyzing the selected revenue window...
                             </p>
                         )}
                         {aiDescription && (
@@ -539,6 +730,33 @@ const PeriodMetric = ({
     </div>
 )
 
+const StatMetric = ({
+    label,
+    value,
+    detail,
+}: {
+    label: string
+    value: string
+    detail: string
+}) => (
+    <div className="min-w-0">
+        <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            {label}
+        </p>
+        <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900">
+            {value}
+        </p>
+        <p className="mt-1 text-xs text-slate-500">{detail}</p>
+    </div>
+)
+
+const InsightRow = ({ label, text }: { label: string; text: string }) => (
+    <div className="rounded-lg bg-slate-50/80 p-3">
+        <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            {label}
+        </p>
+        <p className="mt-1 text-sm leading-6 text-slate-700">{text}</p>
+    </div>
+)
+
 export default RevenueComparison
-
-

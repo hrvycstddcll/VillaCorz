@@ -81,8 +81,8 @@ export const getRevenueComparison = (
     params: {
         current_from: string
         current_to: string
-        previous_from: string
-        previous_to: string
+        previous_from?: string
+        previous_to?: string
     },
     signal?: AbortSignal,
 ) =>

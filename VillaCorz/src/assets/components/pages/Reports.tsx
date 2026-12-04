@@ -1037,10 +1037,10 @@ const Reports = () => {
                             <div className="min-w-0">
                                 <p className="inline-flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                                     <BarChart3 className="size-3.5 text-[#0066FF]" aria-hidden="true" />
-                                    Compare periods
+                                    Revenue period view
                                 </p>
                                 <p className="mt-1 text-sm text-slate-600">
-                                    {showComparison ? 'Hide period comparison' : 'Compare paid revenue across two date ranges.'}
+                                    {showComparison ? 'Hide revenue period view' : 'View one period or compare paid revenue across two date ranges.'}
                                 </p>
                             </div>
                             <ChevronDown

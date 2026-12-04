@@ -212,35 +212,52 @@ class AdminReportController extends Controller
         $validated = $request->validate([
             'current_from' => ['required', 'date_format:Y-m-d'],
             'current_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:current_from'],
-            'previous_from' => ['required', 'date_format:Y-m-d'],
-            'previous_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:previous_from'],
+            'previous_from' => ['nullable', 'required_with:previous_to', 'date_format:Y-m-d'],
+            'previous_to' => [
+                'nullable',
+                'required_with:previous_from',
+                'date_format:Y-m-d',
+                'after_or_equal:previous_from',
+            ],
         ]);
 
         $currentDays = Carbon::parse($validated['current_from'])
             ->diffInDays(Carbon::parse($validated['current_to'])) + 1;
-        $previousDays = Carbon::parse($validated['previous_from'])
-            ->diffInDays(Carbon::parse($validated['previous_to'])) + 1;
 
-        if ($currentDays > 366 || $previousDays > 366 || $currentDays !== $previousDays) {
+        if ($currentDays > 366) {
             throw ValidationException::withMessages([
-                'current_to' => [
-                    'Comparison periods must have the same length and cannot exceed 366 days.',
-                ],
+                'current_to' => ['The selected period cannot exceed 366 days.'],
             ]);
+        }
+
+        $data = [
+            'current' => $this->revenuePeriod(
+                $validated['current_from'],
+                $validated['current_to'],
+            ),
+        ];
+
+        if (! empty($validated['previous_from']) && ! empty($validated['previous_to'])) {
+            $previousDays = Carbon::parse($validated['previous_from'])
+                ->diffInDays(Carbon::parse($validated['previous_to'])) + 1;
+
+            if ($previousDays > 366 || $currentDays !== $previousDays) {
+                throw ValidationException::withMessages([
+                    'current_to' => [
+                        'Comparison periods must have the same length and cannot exceed 366 days.',
+                    ],
+                ]);
+            }
+
+            $data['previous'] = $this->revenuePeriod(
+                $validated['previous_from'],
+                $validated['previous_to'],
+            );
         }
 
         return response()->json([
             'success' => true,
-            'data' => [
-                'current' => $this->revenuePeriod(
-                    $validated['current_from'],
-                    $validated['current_to'],
-                ),
-                'previous' => $this->revenuePeriod(
-                    $validated['previous_from'],
-                    $validated['previous_to'],
-                ),
-            ],
+            'data' => $data,
         ]);
     }
 
