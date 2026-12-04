@@ -15,6 +15,7 @@ import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
 import DirectionalButton from './DirectionalButton'
 import GooeyNav, { type GooeyNavChild, type GooeyNavItem } from '../CssComponents/GooeyNav'
 import { useAuth } from '../../../../services/useAuth'
+import { getUnreadContactCount } from '../../../../services/dashboardService'
 import { scrollToHash, scrollToTop } from '../../../../lib/smoothScroll'
 
 
@@ -130,6 +131,21 @@ const mobileSubItemClassName =
 const mobileSubItemActiveClassName =
     'bg-[#006dfc]/10 font-semibold text-[#003079] dark:bg-[#3b82f6]/20 dark:text-[#8bb9ff]'
 
+const renderUnreadBadge = (count: number, label: string) =>
+    count > 0 ? (
+        <>
+            <span
+                aria-hidden="true"
+                className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+            >
+                {count > 99 ? '99+' : count}
+            </span>
+            <span className="sr-only">
+                {count} {label}
+            </span>
+        </>
+    ) : null
+
 const notchBackground: CSSProperties = {
     backgroundImage:
         "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M 0 0 L 20 0 C 8.954 0 0 8.954 0 20 Z' fill='%23ffffff'/%3E%3C/svg%3E\")",
@@ -233,6 +249,51 @@ const Navbar = () => {
     const menuCloseTimerRef = useRef<number | null>(null)
 
     const isAdmin = user?.role === 'admin'
+    const [unreadContactCount, setUnreadContactCount] = useState(0)
+
+    useEffect(() => {
+        if (!isAdmin) return
+
+        let active = true
+        const refreshUnreadContactCount = () => {
+            getUnreadContactCount()
+                .then((response) => {
+                    if (active) {
+                        setUnreadContactCount(response.data.data.count)
+                    }
+                })
+                .catch(() => {
+                    if (active) {
+                        console.error('Unable to refresh unread contact count.')
+                    }
+                })
+        }
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === 'visible') {
+                refreshUnreadContactCount()
+            }
+        }
+
+        refreshUnreadContactCount()
+        const interval = window.setInterval(refreshUnreadContactCount, 30_000)
+        window.addEventListener('focus', refreshWhenVisible)
+        window.addEventListener(
+            'villacorz:contact-message-read',
+            refreshUnreadContactCount,
+        )
+        document.addEventListener('visibilitychange', refreshWhenVisible)
+
+        return () => {
+            active = false
+            window.clearInterval(interval)
+            window.removeEventListener('focus', refreshWhenVisible)
+            window.removeEventListener(
+                'villacorz:contact-message-read',
+                refreshUnreadContactCount,
+            )
+            document.removeEventListener('visibilitychange', refreshWhenVisible)
+        }
+    }, [isAdmin])
 
     const [internalSection, setInternalSection] = useState<string | null>(
         null,
@@ -303,9 +364,33 @@ const Navbar = () => {
         [serviceChildren],
     )
 
+    const adminLinksWithUnreadCount = useMemo(
+        () =>
+            adminLinks.map((link) =>
+                link.href === '/reports'
+                    ? {
+                          ...link,
+                          href:
+                              unreadContactCount > 0
+                                  ? '/reports?report=contacts&status=unread'
+                                  : '/reports',
+                          badgeCount: unreadContactCount,
+                          badgeLabel: 'unread contact messages',
+                      }
+                    : link,
+            ),
+        [unreadContactCount],
+    )
+
     const items = useMemo(
-        () => (isAdmin ? [...siteItems, adminItem] : siteItems),
-        [isAdmin, siteItems],
+        () =>
+            isAdmin
+                ? [
+                      ...siteItems,
+                      { ...adminItem, children: adminLinksWithUnreadCount },
+                  ]
+                : siteItems,
+        [isAdmin, siteItems, adminLinksWithUnreadCount],
     )
 
     const activeMenu =
@@ -539,7 +624,10 @@ const Navbar = () => {
 
     const mobileChildLinkClass = (href: string) =>
         `${mobileSubItemClassName} ${
-            href === activeHref ? mobileSubItemActiveClassName : ''
+            href === activeHref ||
+            (href.startsWith('/reports?') && location.pathname === '/reports')
+                ? mobileSubItemActiveClassName
+                : ''
         }`
 
     const desktopActionLabel = loading ? null : 'SETTINGS'
@@ -714,13 +802,23 @@ const Navbar = () => {
                                                         goTo(link.href)
                                                     }}
                                                     className={`group flex items-center gap-2.5 rounded-md py-1.5 font-poppins text-[13px] font-semibold text-slate-700 transition-colors hover:bg-transparent hover:text-[#003079] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006dfc] dark:text-slate-200 dark:hover:text-[#8bb9ff] ${
-                                                        link.href === activeHref
+                                                        link.href === activeHref ||
+                                                        (link.href.startsWith('/reports?') &&
+                                                            location.pathname === '/reports')
                                                             ? 'text-[#003079] dark:text-[#8bb9ff]'
                                                             : ''
                                                     }`}
                                                 >
                                                     {link.icon}
-                                                    <span>{link.label}</span>
+                                                    <span className="min-w-0 flex-1">
+                                                        {link.label}
+                                                    </span>
+                                                    {link.badgeCount !== undefined &&
+                                                        renderUnreadBadge(
+                                                            link.badgeCount,
+                                                            link.badgeLabel ??
+                                                                'notifications',
+                                                        )}
                                                 </Link>
                                             </li>
                                         ))}
@@ -838,7 +936,7 @@ const Navbar = () => {
                                         open={mobileGroup === 'admin'}
                                         onToggle={() => toggleGroup('admin')}
                                     >
-                                        {adminLinks.map((link) => (
+                                        {adminLinksWithUnreadCount.map((link) => (
                                             <li key={link.href}>
                                                 <NavLink
                                                     to={link.href}
@@ -851,7 +949,15 @@ const Navbar = () => {
                                                         }`
                                                     }
                                                 >
-                                                    {link.label}
+                                                    <span className="flex w-full items-center justify-between">
+                                                        {link.label}
+                                                        {link.badgeCount !== undefined &&
+                                                            renderUnreadBadge(
+                                                                link.badgeCount,
+                                                                link.badgeLabel ??
+                                                                    'notifications',
+                                                            )}
+                                                    </span>
                                                 </NavLink>
                                             </li>
                                         ))}

@@ -3,6 +3,9 @@ import { MemoryRouter } from 'react-router-dom'
 import Navbar from '../assets/components/ui/InteractiveComponents/Navbar'
 
 const authState = vi.hoisted(() => ({ role: 'customer' as 'customer' | 'admin' }))
+const notificationState = vi.hoisted(() => ({
+    getUnreadContactCount: vi.fn(),
+}))
 
 vi.mock('../services/useAuth', () => ({
     useAuth: () => ({
@@ -17,10 +20,19 @@ vi.mock('../services/useAuth', () => ({
     }),
 }))
 
+vi.mock('../services/dashboardService', () => ({
+    getUnreadContactCount: notificationState.getUnreadContactCount,
+}))
+
 type MockGooeyNavProps = {
     items: Array<{
         label: string
-        children?: Array<{ label: string }>
+        children?: Array<{
+            label: string
+            href: string
+            badgeCount?: number
+            badgeLabel?: string
+        }>
     }>
     dropdownOpenIndex?: number | null
     onDropdownHover?: (index: number) => void
@@ -104,6 +116,10 @@ const mockPanelGeometry = (
 describe('Navbar dropdowns', () => {
     beforeEach(() => {
         authState.role = 'customer'
+        notificationState.getUnreadContactCount.mockReset()
+        notificationState.getUnreadContactCount.mockResolvedValue({
+            data: { data: { count: 0 } },
+        })
         vi.stubGlobal(
             'fetch',
             vi.fn().mockResolvedValue({ text: async () => '' }),
@@ -153,6 +169,51 @@ describe('Navbar dropdowns', () => {
         expect(within(desktopPanel()).getByText('Website manager')).toBeInTheDocument()
         expect(within(desktopPanel()).queryByText('Manage activities')).not.toBeInTheDocument()
         expect(within(desktopPanel()).queryByText('About us')).not.toBeInTheDocument()
+    })
+
+    it('shows the unread contact count beside Reports and refreshes it after a message is read', async () => {
+        authState.role = 'admin'
+        notificationState.getUnreadContactCount
+            .mockResolvedValueOnce({ data: { data: { count: 2 } } })
+            .mockResolvedValueOnce({ data: { data: { count: 1 } } })
+
+        render(
+            <MemoryRouter>
+                <Navbar />
+            </MemoryRouter>,
+        )
+
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-4'))
+
+        await within(desktopPanel()).findByText('2')
+        expect(
+            desktopPanel().querySelector(
+                'a[href="/reports?report=contacts&status=unread"]',
+            ),
+        ).toBeInTheDocument()
+
+        window.dispatchEvent(new Event('villacorz:contact-message-read'))
+
+        await within(desktopPanel()).findByText('1')
+        expect(notificationState.getUnreadContactCount).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not show a Reports badge when there are no unread contacts', async () => {
+        authState.role = 'admin'
+
+        render(
+            <MemoryRouter>
+                <Navbar />
+            </MemoryRouter>,
+        )
+
+        fireEvent.mouseEnter(screen.getByTestId('nav-trigger-4'))
+        await within(desktopPanel()).findByText('Reports')
+
+        expect(desktopPanel().querySelector('.bg-red-600')).not.toBeInTheDocument()
+        expect(
+            desktopPanel().querySelector('a[href="/reports"]'),
+        ).toBeInTheDocument()
     })
 
     it('matches the panel start edge to the active trigger start edge', () => {

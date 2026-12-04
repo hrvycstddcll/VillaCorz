@@ -14,6 +14,8 @@ export type GooeyNavChild = {
     href: string
     /** Optional leading icon rendered inside the dropdown row. */
     icon?: ReactNode
+    badgeCount?: number
+    badgeLabel?: string
     /** Optional group heading; consecutive children with the same group share one. */
     group?: string
 }
@@ -1339,6 +1341,24 @@ const GooeyNav = ({
                                                                 {child.label}
                                                             </span>
                                                         </span>
+                                                        {child.badgeCount !== undefined &&
+                                                            child.badgeCount > 0 && (
+                                                                <>
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                                                                    >
+                                                                        {child.badgeCount > 99
+                                                                            ? '99+'
+                                                                            : child.badgeCount}
+                                                                    </span>
+                                                                    <span className="sr-only">
+                                                                        {child.badgeCount}{' '}
+                                                                        {child.badgeLabel ??
+                                                                            'notifications'}
+                                                                    </span>
+                                                                </>
+                                                            )}
                                                     </a>
                                                 </li>
                                             )

@@ -179,6 +179,49 @@ class AdminReportsTest extends TestCase
             ->assertJsonValidationErrors(['current_to']);
     }
 
+    public function test_unread_contact_count_is_admin_only_and_updates_when_messages_are_read(): void
+    {
+        $admin = $this->makeUser('admin');
+        $first = ContactSubmission::create([
+            'name' => 'Guest',
+            'email' => 'first@example.com',
+            'message' => 'First question.',
+        ]);
+        $second = ContactSubmission::create([
+            'name' => 'Guest',
+            'email' => 'second@example.com',
+            'message' => 'Second question.',
+        ]);
+
+        $this->getJson('/api/reports/contacts/unread-count')->assertUnauthorized();
+        $this->actingAs($this->makeUser('customer'))
+            ->getJson('/api/reports/contacts/unread-count')
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/contacts/unread-count')
+            ->assertOk()
+            ->assertJsonPath('data.count', 2);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/reports/contacts/{$first->id}/read")
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/contacts/unread-count')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/reports/contacts/{$second->id}/read")
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/contacts/unread-count')
+            ->assertOk()
+            ->assertJsonPath('data.count', 0);
+    }
+
     public function test_admin_can_schedule_and_cancel_a_report_export(): void
     {
         $admin = $this->makeUser('admin');

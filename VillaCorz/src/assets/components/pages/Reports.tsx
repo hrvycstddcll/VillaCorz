@@ -369,6 +369,7 @@ const Reports = () => {
     const handleMarkRead = async (id: number) => {
         try {
             await markContactMessageRead(id)
+            window.dispatchEvent(new Event('villacorz:contact-message-read'))
             setRefreshKey((current) => current + 1)
         } catch {
             setExportError('Unable to mark the contact message as read.')

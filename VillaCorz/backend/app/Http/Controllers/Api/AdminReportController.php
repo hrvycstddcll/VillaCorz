@@ -21,6 +21,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
 {
+    public function unreadContactCount(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'count' => ContactSubmission::query()->whereNull('read_at')->count(),
+            ],
+        ]);
+    }
+
     public function schedules(Request $request): JsonResponse
     {
         return response()->json([
