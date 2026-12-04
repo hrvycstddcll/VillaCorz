@@ -72,7 +72,8 @@ class RefundService
                 'status' => $paymentStatus,
             ])->save();
 
-            if ($fullyRefunded) {
+            if ($fullyRefunded
+                && $cancelRequest?->request_type !== CancellationRequest::TYPE_COMPLETED_REFUND) {
                 $booking->forceFill(['status' => 'cancelled'])->save();
             }
 

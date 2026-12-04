@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Booking;
+use App\Models\CancellationRequest;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\Service;
@@ -491,13 +492,6 @@ public function cancel(Request $request, string $reference): JsonResponse
             ], 422);
         }
 
-        if ($booking->payment && in_array($booking->payment->status, ['paid', 'refund_pending', 'refunded'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Paid bookings cannot be cancelled directly. An administrator must process a refund.',
-            ], 422);
-        }
-
         if (! in_array($booking->status, ['pending_payment', 'confirmed'], true)) {
             return response()->json([
                 'success' => false,
@@ -572,24 +566,30 @@ public function cancel(Request $request, string $reference): JsonResponse
         $this->authorizeOwner($request, $booking);
 
         if ($booking->isCompleted()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Completed stays are no longer eligible for cancellation or refund requests.',
-            ], 422);
-        }
+            if (! $booking->payment?->isPaid() || ! $booking->payment->isRefundable()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only completed bookings with a paid, refundable payment can request a refund.',
+                ], 422);
+            }
 
-        if ($booking->status !== 'confirmed') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Only confirmed bookings can request an emergency cancellation.',
-            ], 422);
-        }
+            $requestType = CancellationRequest::TYPE_COMPLETED_REFUND;
+        } else {
+            if ($booking->status !== 'confirmed') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only confirmed bookings can request an emergency cancellation.',
+                ], 422);
+            }
 
-        if ($booking->check_in === null || $booking->check_in->gte(now()->addDays(7))) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You can still cancel this booking directly. Use the cancel button instead.',
-            ], 422);
+            if ($booking->check_in === null || $booking->check_in->gte(now()->addDays(7))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can still cancel this booking directly. Use the cancel button instead.',
+                ], 422);
+            }
+
+            $requestType = CancellationRequest::TYPE_EMERGENCY_CANCELLATION;
         }
 
         if ($booking->latestCancellationRequest
@@ -613,6 +613,7 @@ public function cancel(Request $request, string $reference): JsonResponse
             $request,
             $booking,
             $validated,
+            $requestType,
             $proofStore,
             &$proofPath,
             &$proofOriginalName,
@@ -624,6 +625,7 @@ public function cancel(Request $request, string $reference): JsonResponse
 
             $cancelRequest = $booking->cancellationRequests()->create([
                 'user_id' => $request->user()?->id,
+                'request_type' => $requestType,
                 'reason' => $validated['reason'],
                 'status' => 'pending',
             ]);
@@ -654,6 +656,7 @@ public function cancel(Request $request, string $reference): JsonResponse
         $mail = new CancellationRequestMail(
             booking: $booking,
             reason: $validated['reason'],
+            requestType: $requestType,
             proofPath: $proofPath,
             proofOriginalName: $proofOriginalName,
             proof: $proof,
@@ -690,18 +693,27 @@ public function cancel(Request $request, string $reference): JsonResponse
         );
 
         $booking->user?->notify(new CustomerBookingNotification(
-            title: 'Cancellation request submitted',
-            message: "We received your cancellation request for {$booking->reference}.",
-            type: 'cancellation_requested',
+            title: $requestType === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? 'Refund request submitted'
+                : 'Cancellation request submitted',
+            message: $requestType === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? "We received your refund request for {$booking->reference}."
+                : "We received your cancellation request for {$booking->reference}.",
+            type: $requestType === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? 'refund_requested'
+                : 'cancellation_requested',
             reference: $booking->reference,
         ));
 
         return response()->json([
             'success' => true,
-            'message' => 'Your cancellation request has been sent to customer service. We will review it and contact you by email.',
+            'message' => $requestType === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? 'Your refund request has been sent to customer service for review.'
+                : 'Your cancellation request has been sent to customer service. We will review it and contact you by email.',
             'data' => [
                 'id' => $cancelRequest->id,
                 'status' => $cancelRequest->status,
+                'request_type' => $cancelRequest->request_type,
                 'requested_at' => $cancelRequest->created_at?->toIso8601String(),
             ],
         ]);
@@ -791,6 +803,7 @@ public function cancel(Request $request, string $reference): JsonResponse
             'payment_method' => $booking->payment_method,
             'cancellation_request' => $booking->latestCancellationRequest ? [
                 'id' => $booking->latestCancellationRequest->id,
+                'request_type' => $booking->latestCancellationRequest->request_type,
                 'status' => $booking->latestCancellationRequest->status,
                 'reason' => $booking->latestCancellationRequest->reason,
                 'requested_at' => $booking->latestCancellationRequest->created_at?->toIso8601String(),

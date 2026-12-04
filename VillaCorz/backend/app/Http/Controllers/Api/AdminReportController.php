@@ -486,6 +486,7 @@ class AdminReportController extends Controller
                 'status' => $record->status,
                 'amount' => $record->refund_amount !== null ? (float) $record->refund_amount : null,
                 'meta' => [
+                    'request_type' => $record->request_type,
                     'booking_reference' => $record->booking?->reference,
                     'booking_status' => $record->booking?->status,
                     'booking_total' => $record->booking ? (float) $record->booking->total : null,

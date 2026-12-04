@@ -832,6 +832,7 @@ const Reports = () => {
             {report === 'cancellations' && (
                 <>
                     <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Booking / payment</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.booking_status ?? '?'} ? {row.meta?.payment_status ?? '?'}{row.meta?.payment_amount != null ? ` ? ${money(row.meta.payment_amount)}` : ''}</dd></div>
+                    <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Request type</dt><dd className="mt-1 text-xs text-slate-700">{row.meta?.request_type === 'completed_refund' ? 'Completed booking refund' : 'Emergency cancellation'}</dd></div>
                     <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Refund</dt><dd className="mt-1 text-xs text-slate-700">{humanize(row.meta?.refund_status ?? 'not_applicable')}{row.meta?.refund_amount != null ? ` ? ${money(row.meta.refund_amount)}` : ''}</dd></div>
                     {row.meta?.has_proof && <div><dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Proof</dt><dd className="mt-1"><button type="button" disabled={actionBusyId === row.id} onClick={() => void handleViewProof(row)} className={`min-h-11 text-xs font-semibold text-[#006dfc] disabled:opacity-50 ${focusRing}`}>View proof{row.meta.proof_name ? ` (${row.meta.proof_name})` : ''}</button></dd></div>}
                     <div className="sm:col-span-2 grid gap-3">

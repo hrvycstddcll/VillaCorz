@@ -8,9 +8,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CancellationRequest extends Model
 {
+    public const TYPE_EMERGENCY_CANCELLATION = 'emergency_cancellation';
+
+    public const TYPE_COMPLETED_REFUND = 'completed_refund';
+
     protected $fillable = [
         'booking_id',
         'user_id',
+        'request_type',
         'reviewed_by',
         'reason',
         'decision_notes',

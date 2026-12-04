@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MyBookings from '../assets/components/pages/MyBookings'
-import { cancelBooking, getBookings } from '../services/bookingService'
+import {
+    cancelBooking,
+    getBookings,
+    requestCancellation,
+} from '../services/bookingService'
 
 vi.mock('../services/bookingService', () => ({
     getBookings: vi.fn(),
     cancelBooking: vi.fn(),
+    requestCancellation: vi.fn(),
 }))
 
 const addDays = (days: number) => {
@@ -101,6 +106,65 @@ describe('MyBookings', () => {
         expect(screen.getByText(/2 paid days/)).toBeInTheDocument()
         expect(
             screen.getByRole('button', { name: /cancel booking/i }),
+        ).toBeInTheDocument()
+    })
+
+    it('offers an emergency request instead of direct cancellation inside seven days', async () => {
+        renderBookings([makeBooking('VC-BOOKED-URGENT', 'booked', addDays(3))])
+
+        await screen.findByText('VC-BOOKED-URGENT')
+
+        expect(
+            screen.queryByRole('button', { name: /cancel booking/i }),
+        ).not.toBeInTheDocument()
+        expect(
+            screen.getByRole('button', {
+                name: 'Request emergency cancellation',
+            }),
+        ).toBeInTheDocument()
+    })
+
+    it('lets a completed paid booking submit a refund request', async () => {
+        vi.mocked(requestCancellation).mockResolvedValue({} as never)
+        const booking = {
+            ...makeBooking('VC-COMPLETED-REFUND', 'completed', addDays(-10)),
+            payment: {
+                reference: 'PAY-COMPLETED-REFUND',
+                provider: 'demo',
+                method: 'GCash',
+                amount: '5000.00',
+                currency: 'PHP',
+                status: 'paid' as const,
+                qr_url: 'https://example.test/pay/completed-refund',
+                qr_expires_at: null,
+                paid_at: new Date().toISOString(),
+                is_expired: false,
+            },
+        }
+
+        renderBookings([booking])
+
+        await screen.findByText('VC-COMPLETED-REFUND')
+        fireEvent.click(screen.getByRole('button', { name: 'Request refund' }))
+
+        expect(
+            screen.getByRole('heading', {
+                name: 'Completed booking refund request',
+            }),
+        ).toBeInTheDocument()
+        fireEvent.change(screen.getByLabelText('Reason'), {
+            target: { value: 'I am requesting a refund for my completed stay.' },
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Send request' }))
+
+        await waitFor(() =>
+            expect(requestCancellation).toHaveBeenCalledWith(
+                'VC-COMPLETED-REFUND',
+                expect.any(FormData),
+            ),
+        )
+        expect(
+            await screen.findByText('Refund request submitted'),
         ).toBeInTheDocument()
     })
 

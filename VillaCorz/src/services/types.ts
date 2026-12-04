@@ -180,6 +180,7 @@ export type BookingPayment = {
 
 export type CancellationRequest = {
     id: number
+    request_type: CancellationRequestType
     status: 'pending' | 'approved' | 'rejected'
     reason: string
     requested_at: string | null
@@ -190,6 +191,10 @@ export type CancellationRequest = {
     refund_method?: string | null
     refund_processed_at?: string | null
 }
+
+export type CancellationRequestType =
+    | 'emergency_cancellation'
+    | 'completed_refund'
 
 export type Booking = {
     reference: string
@@ -552,6 +557,7 @@ export type AdminReportRow = {
     status: string
     amount: number | null
     meta?: {
+        request_type?: CancellationRequestType
         booking_reference?: string | null
         booking_status?: string | null
         booking_total?: number | null

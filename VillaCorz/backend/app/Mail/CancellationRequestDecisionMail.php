@@ -19,9 +19,12 @@ class CancellationRequestDecisionMail extends Mailable
     {
         $reference = $this->cancelRequest->booking?->reference ?? 'Booking';
         $status = $this->cancelRequest->status === 'approved' ? 'approved' : 'update';
+        $requestLabel = $this->cancelRequest->request_type === 'completed_refund'
+            ? 'refund request'
+            : 'cancellation request';
 
         return new Envelope(
-            subject: "VillaCorz cancellation request {$status} – {$reference}",
+            subject: "VillaCorz {$requestLabel} {$status} – {$reference}",
         );
     }
 

@@ -21,6 +21,7 @@ class CancellationRequestMail extends Mailable
     public function __construct(
         public readonly Booking $booking,
         public readonly string $reason,
+        public readonly string $requestType = 'emergency_cancellation',
         public readonly ?string $proofPath = null,
         public readonly ?string $proofOriginalName = null,
         public readonly ?CancellationProof $proof = null,
@@ -33,9 +34,13 @@ class CancellationRequestMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $subject = $this->requestType === 'completed_refund'
+            ? 'VillaCorz completed-stay refund request'
+            : 'VillaCorz emergency cancellation request';
+
         return new Envelope(
             replyTo: [$this->booking->contact_email],
-            subject: "VillaCorz emergency cancellation request — {$this->booking->reference}",
+            subject: "{$subject} — {$this->booking->reference}",
         );
     }
 

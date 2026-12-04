@@ -16,7 +16,12 @@ import {
     cancelBooking,
     getBookings,
 } from '../../../services/bookingService'
-import type { Booking, BookingRoom, CancellationRequest } from '../../../services/types'
+import type {
+    Booking,
+    BookingRoom,
+    CancellationRequest,
+    CancellationRequestType,
+} from '../../../services/types'
 import BookingRoomsModal from '../ui/ModalComponents/BookingRoomsModal'
 import CancelRequestModal from '../ui/ModalComponents/CancelRequestModal'
 import ConfirmDialog from '../offers/ConfirmDialog'
@@ -351,7 +356,9 @@ const BookingCard = ({
                             onClick={onRequestCancellation}
                             className={`inline-flex min-h-11 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 px-3 text-[12px] font-semibold text-amber-700 transition-[background-color,border-color,color] duration-150 hover:bg-amber-100 motion-reduce:transition-none sm:text-[13px] sm:px-4 ${focusRing}`}
                         >
-                            Request emergency cancellation
+                            {booking.lifecycle === 'completed'
+                                ? 'Request refund'
+                                : 'Request emergency cancellation'}
                         </button>
                     )}
                 </div>
@@ -383,7 +390,10 @@ const MyBookings = () => {
     const [cancelTarget, setCancelTarget] = useState<Booking | null>(null)
     const [cancelError, setCancelError] = useState('')
     const [roomsModal, setRoomsModal] = useState<BookingRoom[] | null>(null)
-    const [requestModalRef, setRequestModalRef] = useState<string | null>(null)
+    const [requestModal, setRequestModal] = useState<{
+        reference: string
+        requestType: CancellationRequestType
+    } | null>(null)
     const [activeTab, setActiveTab] = useState<'all' | 'booked' | 'cancelled' | 'completed'>('all')
     const [visibleCount, setVisibleCount] = useState(8)
     const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -496,7 +506,10 @@ const MyBookings = () => {
         navigate('/services', { state: { reviewServiceId: serviceId } })
     }
 
-    const handleRequestSubmitted = (reference: string) => {
+    const handleRequestSubmitted = (
+        reference: string,
+        requestType: CancellationRequestType,
+    ) => {
         setBookings((current) =>
             current.map((booking) =>
                 booking.reference === reference
@@ -504,6 +517,7 @@ const MyBookings = () => {
                           ...booking,
                           cancellation_request: {
                               id: 0,
+                              request_type: requestType,
                               status: 'pending',
                               reason: '',
                               requested_at: new Date().toISOString(),
@@ -573,9 +587,9 @@ const MyBookings = () => {
                 </div>
 
                 <div className="mb-4 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-[12px] leading-[1.5] text-slate-600 text-pretty">
-                    Cancellations are only accepted up to 7 days before check-in.
-                    For emergencies inside that window, use the request button and
-                    our team will review it.
+                    Cancel directly at least 7 days before check-in. Inside that
+                    window, submit an emergency cancellation request for review.
+                    Completed, paid stays can request a refund at any time.
                 </div>
 
                 <ScrollStrip
@@ -712,9 +726,11 @@ const MyBookings = () => {
                                 }
                                 canCancel={canCancel(booking)}
                                 canRequestCancellation={
-                                    booking.lifecycle === 'booked' &&
-                                    cancellationClosed(booking) &&
-                                    !booking.cancellation_request
+                                    ((booking.lifecycle === 'booked' &&
+                                        cancellationClosed(booking)) ||
+                                        (booking.lifecycle === 'completed' &&
+                                            booking.payment?.status === 'paid')) &&
+                                    booking.cancellation_request?.status !== 'pending'
                                 }
                                 onCancel={() => {
                                     setCancelError('')
@@ -726,7 +742,13 @@ const MyBookings = () => {
                                     navigate(`/payment/${booking.reference}`)
                                 }
                                 onRequestCancellation={() =>
-                                    setRequestModalRef(booking.reference)
+                                    setRequestModal({
+                                        reference: booking.reference,
+                                        requestType:
+                                            booking.lifecycle === 'completed'
+                                                ? 'completed_refund'
+                                                : 'emergency_cancellation',
+                                    })
                                 }
                             />
                         ))}
@@ -755,7 +777,7 @@ const MyBookings = () => {
                 {cancelTarget && (
                     <ConfirmDialog
                         title="Cancel this booking?"
-                        description="The reservation is cancelled immediately and cannot be restored. Refund eligibility depends on your payment status and the cancellation policy."
+                        description="The reservation is cancelled immediately and cannot be restored. Any refund for a paid booking is handled separately and is not automatic."
                         confirmLabel="Cancel booking"
                         loadingLabel="Cancelling…"
                         loading={cancelling === cancelTarget.reference}
@@ -792,13 +814,17 @@ const MyBookings = () => {
                     />
                 )}
 
-                {requestModalRef && (
+                {requestModal && (
                     <CancelRequestModal
                         open={true}
-                        reference={requestModalRef}
-                        onClose={() => setRequestModalRef(null)}
+                        reference={requestModal.reference}
+                        requestType={requestModal.requestType}
+                        onClose={() => setRequestModal(null)}
                         onSubmitted={() =>
-                            handleRequestSubmitted(requestModalRef)
+                            handleRequestSubmitted(
+                                requestModal.reference,
+                                requestModal.requestType,
+                            )
                         }
                     />
                 )}

@@ -1071,7 +1071,7 @@ class BookingPaymentTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_a_paid_confirmed_booking_requires_admin_refund_instead_of_direct_cancel(): void
+    public function test_a_paid_confirmed_booking_can_be_cancelled_directly_before_the_seven_day_window(): void
     {
         Mail::fake();
 
@@ -1101,7 +1101,11 @@ class BookingPaymentTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson("/api/bookings/{$booking->reference}/cancel")
-            ->assertStatus(422);
+            ->assertOk();
+
+        $booking->refresh();
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertSame('paid', $booking->payment->fresh()->status);
 
         $this->actingAs($admin)
             ->postJson("/api/payments/{$booking->payment->reference}/refunds", [
@@ -1141,9 +1145,44 @@ class BookingPaymentTest extends TestCase
             ->assertJsonMissing(['reference' => $pendingBooking->reference]);
     }
 
-    public function test_a_completed_booking_cannot_request_a_refund(): void
+    public function test_a_confirmed_booking_inside_seven_days_must_use_the_emergency_request(): void
     {
         Mail::fake();
+        config()->set('services.cancel_request.recipient', 'admin@example.com');
+
+        $owner = User::factory()->create();
+        $service = $this->makeRoomService();
+        $checkIn = now()->addDays(3)->startOfDay();
+        $payload = $this->bookingPayload($service, [
+            'check_in' => StayTime::parseLocal($checkIn->toDateString(), '10:00')->toIso8601String(),
+            'paid_days' => 2,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson('/api/bookings', $payload, ['Idempotency-Key' => 'emergency-cancel'])
+            ->assertCreated();
+
+        $booking = Booking::query()->where('idempotency_key', 'emergency-cancel')->firstOrFail();
+        $this->confirmOnPhone($booking->payment);
+
+        $this->actingAs($owner)
+            ->postJson("/api/bookings/{$booking->reference}/cancel")
+            ->assertStatus(422);
+
+        $this->actingAs($owner)
+            ->postJson("/api/bookings/{$booking->reference}/cancel-request", [
+                'reason' => 'Emergency within the cancellation window.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.request_type', 'emergency_cancellation');
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
+    }
+
+    public function test_a_completed_paid_booking_can_request_a_refund_without_changing_its_status(): void
+    {
+        Mail::fake();
+        config()->set('services.cancel_request.recipient', 'admin@example.com');
 
         $owner = User::factory()->create();
         $checkOut = now()->subDays(3)->startOfDay();
@@ -1167,23 +1206,39 @@ class BookingPaymentTest extends TestCase
             'confirmed_at' => $checkOut->copy()->subDays(10),
             'completed_at' => $checkOut,
         ]);
+        Payment::create([
+            'booking_id' => $booking->id,
+            'reference' => 'PAY-COMPLETED-REFUND-1',
+            'provider' => 'demo',
+            'method' => 'GCash',
+            'amount' => 3000,
+            'currency' => 'PHP',
+            'status' => 'paid',
+            'qr_token_hash' => hash('sha256', 'completed-refund-token'),
+            'qr_url' => 'https://example.test/pay/completed-refund',
+            'qr_expires_at' => now()->addHour(),
+            'paid_at' => now()->subDays(10),
+        ]);
 
-        // No cancellation/refund request can be filed after the stay ends.
         $this->actingAs($owner)
             ->postJson("/api/bookings/{$booking->reference}/cancel-request", [
                 'reason' => 'I want a refund after my stay.',
             ])
-            ->assertStatus(422)
-            ->assertJsonPath('success', false);
+            ->assertOk()
+            ->assertJsonPath('data.request_type', 'completed_refund');
 
-        $this->assertDatabaseCount('cancellation_requests', 0);
+        $this->assertDatabaseHas('cancellation_requests', [
+            'booking_id' => $booking->id,
+            'request_type' => 'completed_refund',
+            'status' => 'pending',
+        ]);
 
-        // Direct cancellation is blocked for completed stays as well.
         $this->actingAs($owner)
             ->postJson("/api/bookings/{$booking->reference}/cancel")
             ->assertStatus(422);
 
         $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertTrue($booking->fresh()->isCompleted());
     }
 
     public function test_public_payment_status_requires_valid_access_token(): void

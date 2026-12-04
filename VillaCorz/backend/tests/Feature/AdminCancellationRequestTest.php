@@ -97,6 +97,49 @@ class AdminCancellationRequestTest extends TestCase
         Mail::assertSent(CancellationRequestDecisionMail::class);
     }
 
+    public function test_approving_a_completed_refund_request_preserves_the_completed_booking(): void
+    {
+        Mail::fake();
+        $admin = $this->makeUser('admin');
+        $owner = $this->makeUser('customer');
+        $checkOut = now()->subDays(2);
+        $booking = $this->makeBooking($owner, [
+            'check_in' => $checkOut->copy()->subDays(2),
+            'check_out' => $checkOut,
+            'completed_at' => $checkOut,
+        ]);
+        $payment = $this->attachPaidPayment($booking);
+        $refundRequest = CancellationRequest::create([
+            'booking_id' => $booking->id,
+            'user_id' => $owner->id,
+            'request_type' => CancellationRequest::TYPE_COMPLETED_REFUND,
+            'reason' => 'Refund requested after the completed stay.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/cancellation-requests/{$refundRequest->id}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.request_type', CancellationRequest::TYPE_COMPLETED_REFUND)
+            ->assertJsonPath('data.refund_status', 'refund_pending');
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertTrue($booking->fresh()->isCompleted());
+        $this->assertSame('refund_pending', $payment->fresh()->status);
+
+        $this->actingAs($admin)
+            ->patchJson("/api/cancellation-requests/{$refundRequest->id}/refund", [
+                'refund_amount' => 3000,
+                'refund_method' => 'GCash',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.refund_status', 'refunded');
+
+        $this->assertSame('confirmed', $booking->fresh()->status);
+        $this->assertTrue($booking->fresh()->isCompleted());
+        $this->assertSame('refunded', $payment->fresh()->status);
+    }
+
     public function test_admin_cannot_approve_expired_booking_request(): void
     {
         $admin = $this->makeUser('admin');

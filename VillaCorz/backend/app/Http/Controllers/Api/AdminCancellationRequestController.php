@@ -39,10 +39,8 @@ class AdminCancellationRequestController extends Controller
         }
 
         $payment = $booking->payment;
-        $paidAmount = $payment && in_array($payment->status, ['paid', 'refund_pending', 'refunded'], true)
-            ? (float) $payment->amount
-            : 0.0;
-        $refundApplicable = $paidAmount > 0;
+        $refundApplicable = $payment?->isRefundable() ?? false;
+        $paidAmount = $refundApplicable ? $payment->refundableAmount() : 0.0;
         $refundAmount = $refundApplicable
             ? (float) ($validated['refund_amount'] ?? $paidAmount)
             : null;
@@ -67,7 +65,9 @@ class AdminCancellationRequestController extends Controller
                 'refund_actor_id' => null,
             ])->save();
 
-            $booking->forceFill(['status' => 'cancelled'])->save();
+            if ($cancelRequest->request_type !== CancellationRequest::TYPE_COMPLETED_REFUND) {
+                $booking->forceFill(['status' => 'cancelled'])->save();
+            }
 
             if ($payment && $payment->status !== 'cancelled') {
                 $payment->forceFill([
@@ -75,16 +75,21 @@ class AdminCancellationRequestController extends Controller
                 ])->save();
             }
 
-            PaymentEvent::record('cancel_approved', $payment, $booking, 'admin', [
+            $eventType = $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? 'refund_request_approved'
+                : 'cancel_approved';
+            PaymentEvent::record($eventType, $payment, $booking, 'admin', [
                 'request_id' => $cancelRequest->id,
                 'refund_status' => $cancelRequest->refund_status,
                 'refund_amount' => $cancelRequest->refund_amount,
             ], null, $request);
 
             ActivityLogger::record(
-                'cancellation_approved',
+                $eventType,
                 $request->user(),
-                "Approved cancellation request for booking {$booking->reference}.",
+                $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND
+                    ? "Approved refund request for completed booking {$booking->reference}."
+                    : "Approved cancellation request for booking {$booking->reference}.",
                 CancellationRequest::class,
                 $cancelRequest->id,
                 [
@@ -98,12 +103,17 @@ class AdminCancellationRequestController extends Controller
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);
+        $isRefundRequest = $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND;
         $cancelRequest->user?->notify(new CustomerBookingNotification(
-            title: 'Cancellation approved',
+            title: $isRefundRequest ? 'Refund request approved' : 'Cancellation approved',
             message: $cancelRequest->refund_status === 'refund_pending'
-                ? "Your cancellation for {$booking->reference} was approved. A refund is pending."
-                : "Your cancellation for {$booking->reference} was approved.",
-            type: 'cancellation_approved',
+                ? ($isRefundRequest
+                    ? "Your refund request for {$booking->reference} was approved. A refund is pending."
+                    : "Your cancellation for {$booking->reference} was approved. A refund is pending.")
+                : ($isRefundRequest
+                    ? "Your refund request for {$booking->reference} was approved."
+                    : "Your cancellation for {$booking->reference} was approved."),
+            type: $isRefundRequest ? 'refund_request_approved' : 'cancellation_approved',
             reference: $booking->reference,
         ));
 
@@ -129,14 +139,19 @@ class AdminCancellationRequestController extends Controller
                 'refund_status' => $cancelRequest->refund_status ?? 'not_applicable',
             ])->save();
 
-            PaymentEvent::record('cancel_rejected', $booking->payment, $booking, 'admin', [
+            $eventType = $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND
+                ? 'refund_request_rejected'
+                : 'cancel_rejected';
+            PaymentEvent::record($eventType, $booking->payment, $booking, 'admin', [
                 'request_id' => $cancelRequest->id,
             ], null, $request);
 
             ActivityLogger::record(
-                'cancellation_rejected',
+                $eventType,
                 $request->user(),
-                "Rejected cancellation request for booking {$booking->reference}.",
+                $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND
+                    ? "Rejected refund request for completed booking {$booking->reference}."
+                    : "Rejected cancellation request for booking {$booking->reference}.",
                 CancellationRequest::class,
                 $cancelRequest->id,
                 ['booking_reference' => $booking->reference],
@@ -146,10 +161,13 @@ class AdminCancellationRequestController extends Controller
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);
+        $isRefundRequest = $cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND;
         $cancelRequest->user?->notify(new CustomerBookingNotification(
-            title: 'Cancellation update',
-            message: "Your cancellation request for {$booking->reference} was rejected.",
-            type: 'cancellation_rejected',
+            title: $isRefundRequest ? 'Refund request update' : 'Cancellation update',
+            message: $isRefundRequest
+                ? "Your refund request for {$booking->reference} was rejected."
+                : "Your cancellation request for {$booking->reference} was rejected.",
+            type: $isRefundRequest ? 'refund_request_rejected' : 'cancellation_rejected',
             reference: $booking->reference,
         ));
 
@@ -231,9 +249,28 @@ class AdminCancellationRequestController extends Controller
             ]);
         }
 
-        if (in_array($booking->status, ['cancelled', 'completed'], true)) {
+        if ($cancelRequest->request_type === CancellationRequest::TYPE_COMPLETED_REFUND) {
+            if (! $booking->isCompleted()) {
+                throw ValidationException::withMessages([
+                    'status' => 'This refund request is no longer for a completed stay.',
+                ]);
+            }
+
+            if ($action === 'approve'
+                && (! $booking->payment?->isPaid() || ! $booking->payment->isRefundable())) {
+                throw ValidationException::withMessages([
+                    'refund_status' => 'This payment is no longer eligible for a refund.',
+                ]);
+            }
+
+            return;
+        }
+
+        if ($booking->status === 'cancelled' || $booking->isCompleted()) {
+            $bookingState = $booking->isCompleted() ? 'completed' : $booking->status;
+
             throw ValidationException::withMessages([
-                'status' => "Cannot {$action} this request because the booking is already {$booking->status}.",
+                'status' => "Cannot {$action} this request because the booking is already {$bookingState}.",
             ]);
         }
     }
@@ -263,6 +300,7 @@ class AdminCancellationRequestController extends Controller
 
         return [
             'id' => $cancelRequest->id,
+            'request_type' => $cancelRequest->request_type,
             'status' => $cancelRequest->status,
             'reason' => $cancelRequest->reason,
             'decision_notes' => $cancelRequest->decision_notes,

@@ -2,6 +2,7 @@
 import { Loader2, Paperclip, Send } from 'lucide-react'
 import { getApiErrorMessage } from '../../../../lib/apiError'
 import { requestCancellation } from '../../../../services/bookingService'
+import type { CancellationRequestType } from '../../../../services/types'
 import StateModal from './StateModal'
 
 const focusRing =
@@ -12,6 +13,7 @@ const MAX_PROOF_BYTES = 5 * 1024 * 1024
 type CancelRequestModalProps = {
     open: boolean
     reference: string
+    requestType: CancellationRequestType
     onClose: () => void
     onSubmitted: () => void
 }
@@ -19,9 +21,11 @@ type CancelRequestModalProps = {
 const CancelRequestModal = ({
     open,
     reference,
+    requestType,
     onClose,
     onSubmitted,
 }: CancelRequestModalProps) => {
+    const isRefundRequest = requestType === 'completed_refund'
     const [reason, setReason] = useState('')
     const [proof, setProof] = useState<File | null>(null)
     const [loading, setLoading] = useState(false)
@@ -50,8 +54,16 @@ const CancelRequestModal = ({
         return (
             <StateModal
                 state="success"
-                title="Cancellation requested"
-                description="Your request has been sent. We will review it and contact you by email."
+                title={
+                    isRefundRequest
+                        ? 'Refund request submitted'
+                        : 'Cancellation requested'
+                }
+                description={
+                    isRefundRequest
+                        ? 'Your refund request has been sent for review. Your completed booking will remain completed.'
+                        : 'Your request has been sent. We will review it and contact you by email.'
+                }
                 primaryLabel="Close"
                 onPrimary={onClose}
             />
@@ -62,7 +74,11 @@ const CancelRequestModal = ({
         event.preventDefault()
         if (loading) return
         if (reason.trim().length < 10) {
-            setError('Please describe the emergency in at least 10 characters.')
+            setError(
+                isRefundRequest
+                    ? 'Please describe your refund request in at least 10 characters.'
+                    : 'Please describe the emergency in at least 10 characters.',
+            )
             return
         }
         if (proof && proof.size > MAX_PROOF_BYTES) {
@@ -110,14 +126,17 @@ const CancelRequestModal = ({
                     id="cancel-request-title"
                     className="text-xl font-bold tracking-tight text-slate-900 dark:text-[var(--vc-text)]"
                 >
-                    Emergency cancellation request
+                    {isRefundRequest
+                        ? 'Completed booking refund request'
+                        : 'Emergency cancellation request'}
                 </h2>
                 <p
                     id="cancel-request-description"
                     className="mt-2 text-sm leading-6 text-slate-600 dark:text-[var(--vc-text-secondary)]"
                 >
-                    This request will be emailed to customer service for review.
-                    You can only use this within 7 days of check-in.
+                    {isRefundRequest
+                        ? 'Your request will be sent to customer service for review. You can request a refund for a completed paid stay at any time.'
+                        : 'This request will be emailed to customer service for review. You can only use this within 7 days of check-in.'}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -137,7 +156,11 @@ const CancelRequestModal = ({
                                 required
                                 rows={4}
                                 maxLength={2000}
-                                placeholder="Describe the emergency and why you need to cancel."
+                                placeholder={
+                                    isRefundRequest
+                                        ? 'Describe why you are requesting a refund.'
+                                        : 'Describe the emergency and why you need to cancel.'
+                                }
                                 className="w-full rounded-lg border border-slate-200 dark:border-[var(--vc-border)] bg-white dark:bg-[var(--vc-surface)] px-3 py-2 text-sm text-slate-800 dark:text-[var(--vc-text)] focus:border-[#006dfc] focus:outline-none focus:ring-2 focus:ring-[#006dfc]/20"
                             />
                         </div>
