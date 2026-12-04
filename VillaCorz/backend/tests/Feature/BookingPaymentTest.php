@@ -565,6 +565,8 @@ class BookingPaymentTest extends TestCase
         $this->get("/pay/{$token}")
             ->assertOk()
             ->assertSee($payment->booking->reference)
+            ->assertSee('Close tab')
+            ->assertSee('class="confirm-bar"', false)
             ->assertSee('Confirm demo payment');
 
         $this->post("/pay/{$token}", [
@@ -580,6 +582,8 @@ class BookingPaymentTest extends TestCase
         $this->get("/pay/{$token}")
             ->assertOk()
             ->assertSee('Reservation confirmed')
+            ->assertSee('Close tab')
+            ->assertDontSee('class="confirm-bar"', false)
             ->assertDontSee('Confirm demo payment');
     }
 

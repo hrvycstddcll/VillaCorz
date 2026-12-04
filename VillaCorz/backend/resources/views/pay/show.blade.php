@@ -27,6 +27,7 @@
             color: var(--ink);
             font-family: "Plus Jakarta Sans", "Segoe UI", Roboto, Arial, sans-serif;
         }
+        body.has-confirm-bar { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
         .shell { width: 100%; max-width: 1080px; margin: 0 auto; }
         .brand {
             display: flex;
@@ -55,6 +56,36 @@
             padding-left: 16px;
             border-left: 1px solid var(--line);
             font-size: 12px;
+        }
+        .close-page {
+            display: inline-flex;
+            min-height: 44px;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-left: auto;
+            padding: 0 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+            color: #334155;
+            font: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+        }
+        .close-page:hover { border-color: #bfdbfe; background: #f8fafc; color: var(--blue); }
+        .close-page:focus-visible { outline: 3px solid rgba(0, 109, 252, 0.35); outline-offset: 3px; }
+        .close-fallback {
+            margin: -8px 0 14px;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.5;
         }
         .card {
             background: #fff;
@@ -251,6 +282,27 @@
             color: var(--amber);
             text-align: left;
         }
+        .confirm-bar {
+            position: fixed;
+            z-index: 20;
+            inset: auto 0 0;
+            border-top: 1px solid rgba(15, 23, 42, 0.08);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(12px);
+        }
+        .confirm-actions {
+            display: flex;
+            max-width: 1080px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin: 0 auto;
+            padding: 12px 30px calc(12px + env(safe-area-inset-bottom));
+        }
+        .confirm-copy strong { display: block; color: var(--ink); font-size: 12px; }
+        .confirm-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+        .confirm-bar .button { width: auto; min-width: 260px; padding: 0 24px; }
         .paid-note {
             margin: 14px 0 0;
             padding: 13px;
@@ -273,32 +325,42 @@
         .back:hover { color: var(--blue); }
         @media (max-width: 720px) {
             body { padding: 20px 14px 32px; }
+            body.has-confirm-bar { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
             .card-head { align-items: flex-start; flex-direction: column; padding: 22px 20px; }
             .reference { width: 100%; text-align: left; }
             .card-body { grid-template-columns: 1fr; gap: 22px; padding: 20px; }
+            .confirm-actions { padding-right: 14px; padding-left: 14px; }
         }
         @media (max-width: 420px) {
             .brand-context { display: none; }
             .details { grid-template-columns: 1fr; gap: 13px; }
             .dates { grid-template-columns: minmax(0, 1fr); gap: 10px; }
             .date-arrow { display: none; }
+            .confirm-actions { align-items: stretch; flex-direction: column; gap: 8px; padding-top: 10px; }
+            .confirm-copy { display: none; }
+            .confirm-bar .button { min-width: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .button { transition: none; }
+            .button, .close-page { transition: none; }
         }
     </style>
 </head>
-<body>
-    @php
-        $status = $payment->status;
-        $expired = $payment->isExpired();
-        $isPaid = $status === 'paid';
-        $isCancelled = $status === 'cancelled';
-        $contactName = $booking->contact_name ?: 'Guest';
-        $nights = (int) $booking->nights;
-        $guests = (int) $booking->adults + (int) $booking->kids;
-    @endphp
-
+@php
+    $status = $payment->status;
+    $expired = $payment->isExpired();
+    $isPaid = $status === 'paid';
+    $isCancelled = $status === 'cancelled';
+    $contactName = $booking->contact_name ?: 'Guest';
+    $nights = (int) $booking->nights;
+    $guests = (int) $booking->adults + (int) $booking->kids;
+    $showConfirmBar = !$isPaid && !$isCancelled && !$expired;
+    $payPath = '/pay/'.rawurlencode((string) request()->route('token'));
+    $requestedReturnUrl = request()->query('return_url');
+    if (is_string($requestedReturnUrl) && $requestedReturnUrl !== '') {
+        $payPath .= '?return_url='.rawurlencode($requestedReturnUrl);
+    }
+@endphp
+<body class="{{ $showConfirmBar ? 'has-confirm-bar' : '' }}">
     <main class="shell">
         <header class="brand">
             <span class="brand-mark" aria-hidden="true">VC</span>
@@ -307,7 +369,18 @@
                 <span>Beach House</span>
             </span>
             <span class="brand-context">Reservation</span>
+            <button
+                class="close-page"
+                type="button"
+                onclick="window.close(); if (!window.closed) document.getElementById('close-tab-fallback').hidden = false;"
+            >
+                <span aria-hidden="true">×</span>
+                Close tab
+            </button>
         </header>
+        <p id="close-tab-fallback" class="close-fallback" role="status" aria-live="polite" hidden>
+            Your browser blocked this page from closing itself. You can close this tab using your browser controls.
+        </p>
 
         <section class="card" aria-labelledby="payment-title">
             <header class="card-head">
@@ -433,21 +506,6 @@
                             <strong>Demo payment only</strong>
                             This confirms your reservation for testing. No real payment is processed.
                         </div>
-                        @php
-                            $payPath = '/pay/'.rawurlencode((string) request()->route('token'));
-                            $requestedReturnUrl = request()->query('return_url');
-                            if (is_string($requestedReturnUrl) && $requestedReturnUrl !== '') {
-                                $payPath .= '?return_url='.rawurlencode($requestedReturnUrl);
-                            }
-                        @endphp
-                        <form method="POST" action="{{ $payPath }}">
-                            @csrf
-                            <input type="hidden" name="idempotency_key" value="{{ $payment->idempotency_key }}">
-                            <button class="button" type="submit">Confirm demo payment</button>
-                        </form>
-                        <p class="note">
-                            Your room is reserved only after confirmation.
-                        </p>
                     @endif
 
                     <a class="back" href="{{ $returnUrl }}">← Return to your booking</a>
@@ -455,5 +513,20 @@
             </div>
         </section>
     </main>
+    @if($showConfirmBar)
+        <footer class="confirm-bar">
+            <div class="confirm-actions">
+                <p class="confirm-copy">
+                    <strong>Ready to confirm your reservation?</strong>
+                    <span>Your room is reserved after confirmation. No real payment is processed.</span>
+                </p>
+                <form method="POST" action="{{ $payPath }}">
+                    @csrf
+                    <input type="hidden" name="idempotency_key" value="{{ $payment->idempotency_key }}">
+                    <button class="button" type="submit">Confirm demo payment</button>
+                </form>
+            </div>
+        </footer>
+    @endif
 </body>
 </html>
