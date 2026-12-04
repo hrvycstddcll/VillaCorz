@@ -155,6 +155,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/admin/offers', AdminOfferController::class);
     Route::get('/reports/export', [AdminReportController::class, 'export']);
     Route::get('/reports', [AdminReportController::class, 'index']);
+    Route::get('/reports/contacts/unread-count', [AdminReportController::class, 'unreadContactCount']);
     Route::get('/reports/schedules', [AdminReportController::class, 'schedules']);
     Route::post('/reports/schedules', [AdminReportController::class, 'schedule']);
     Route::delete('/reports/schedules/{id}', [AdminReportController::class, 'deleteSchedule']);

@@ -93,6 +93,9 @@ export const exportAdminReport = (params: {
 export const markContactMessageRead = (id: number) =>
     api.patch(`/reports/contacts/${id}/read`)
 
+export const getUnreadContactCount = () =>
+    api.get<ApiEnvelope<{ count: number }>>('/reports/contacts/unread-count')
+
 export const approveCancellationRequest = (
     id: number,
     payload: {
