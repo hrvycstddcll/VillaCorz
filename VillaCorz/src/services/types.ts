@@ -15,6 +15,19 @@ export type User = {
     role: string
 }
 
+export type CustomerNotification = {
+    id: string
+    data: {
+        title: string
+        message: string
+        type: string
+        reference: string | null
+        action_url: string
+    }
+    read_at: string | null
+    created_at: string | null
+}
+
 export type ServiceStatus = 'active' | 'inactive'
 
 export type ServiceKind = 'room' | 'exclusive'

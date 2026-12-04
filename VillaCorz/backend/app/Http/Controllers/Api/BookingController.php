@@ -16,6 +16,7 @@ use App\Support\StayTime;
 use App\Services\BookingAvailability;
 use App\Services\PricingService;
 use App\Mail\CancellationRequestMail;
+use App\Notifications\CustomerBookingNotification;
 use Illuminate\Support\Facades\Mail;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
@@ -460,6 +461,13 @@ class BookingController extends Controller
             $request,
         );
 
+        $booking->user?->notify(new CustomerBookingNotification(
+            title: 'Booking created',
+            message: "Your reservation {$booking->reference} is awaiting payment.",
+            type: 'booking_created',
+            reference: $booking->reference,
+        ));
+
         return response()->json([
             'success' => true,
             'message' => 'Booking created. Scan the QR code to confirm the demo payment.',
@@ -536,6 +544,13 @@ public function cancel(Request $request, string $reference): JsonResponse
             ['reference' => $booking->reference],
             $request,
         );
+
+        $booking->user?->notify(new CustomerBookingNotification(
+            title: 'Booking cancelled',
+            message: "Reservation {$booking->reference} has been cancelled.",
+            type: 'booking_cancelled',
+            reference: $booking->reference,
+        ));
 
         return response()->json([
             'success' => true,
@@ -673,6 +688,13 @@ public function cancel(Request $request, string $reference): JsonResponse
             ['reference' => $booking->reference, 'request_id' => $cancelRequest->id],
             $request,
         );
+
+        $booking->user?->notify(new CustomerBookingNotification(
+            title: 'Cancellation request submitted',
+            message: "We received your cancellation request for {$booking->reference}.",
+            type: 'cancellation_requested',
+            reference: $booking->reference,
+        ));
 
         return response()->json([
             'success' => true,

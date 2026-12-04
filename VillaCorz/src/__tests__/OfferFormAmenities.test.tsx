@@ -163,11 +163,12 @@ it('keeps the offer form dialog responsive', () => {
 
     const dialog = screen.getByRole('dialog', { name: /edit offer/i })
     expect(dialog).toHaveClass(
-        'max-h-[min(92dvh,64rem)]',
+        'max-h-[min(92dvh,48rem)]',
         'min-w-0',
-        'overflow-y-auto',
-        'overscroll-contain',
+        'flex-col',
+        'overflow-hidden',
     )
+    expect(dialog.querySelector('.overflow-y-auto.overscroll-contain')).not.toBeNull()
     expect(screen.getByLabelText(/offer name/i)).toHaveClass('text-base', 'lg:text-sm')
     expect(screen.getByRole('button', { name: /close offer form/i })).toHaveClass(
         'size-11',

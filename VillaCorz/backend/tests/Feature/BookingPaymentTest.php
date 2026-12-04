@@ -13,6 +13,7 @@ use App\Services\PricingService;
 use App\Support\StayPolicy;
 use App\Support\StayTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
@@ -287,8 +288,15 @@ class BookingPaymentTest extends TestCase
     {
         $user = User::factory()->create();
         $service = $this->makeRoomService();
-        $checkIn = StayTime::parseLocal('2026-12-01', '22:30');
-        $checkOut = StayTime::parseLocal('2026-12-03', '20:30');
+        $checkInDate = now()
+            ->setTimezone(StayTime::TIMEZONE)
+            ->addDays(2)
+            ->toDateString();
+        $checkIn = StayTime::parseLocal($checkInDate, '22:30');
+        $checkOut = StayTime::parseLocal(
+            Carbon::parse($checkInDate)->addDays(2)->toDateString(),
+            '20:30',
+        );
 
         $this->actingAs($user)
             ->postJson('/api/bookings', $this->bookingPayload($service, [
@@ -432,6 +440,11 @@ class BookingPaymentTest extends TestCase
         $payment = $this->createBooking($user);
         $token = $this->phoneToken($payment);
 
+        $this->assertSame(
+            ['booking_created'],
+            $user->notifications()->get()->pluck('data.type')->all(),
+        );
+
         $this->post("/pay/{$token}", [
             'idempotency_key' => $payment->idempotency_key,
         ])->assertRedirect(route('pay.show', ['token' => $token]));
@@ -467,6 +480,15 @@ class BookingPaymentTest extends TestCase
             ReservationConfirmed::class,
             fn (ReservationConfirmed $mail) => $mail->hasTo('guest@example.com')
                 && $mail->booking->reference === $booking->reference,
+        );
+
+        $notificationTypes = $user->notifications()->get()->pluck('data.type')->all();
+        $this->assertSame(
+            1,
+            count(array_filter(
+                $notificationTypes,
+                fn (string $type) => $type === 'payment_confirmed',
+            )),
         );
     }
 

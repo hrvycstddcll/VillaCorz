@@ -6,6 +6,11 @@ const authState = vi.hoisted(() => ({ role: 'customer' as 'customer' | 'admin' }
 const notificationState = vi.hoisted(() => ({
     getUnreadContactCount: vi.fn(),
 }))
+const customerNotificationState = vi.hoisted(() => ({
+    getNotifications: vi.fn(),
+    markAllNotificationsRead: vi.fn(),
+    markNotificationRead: vi.fn(),
+}))
 
 vi.mock('../services/useAuth', () => ({
     useAuth: () => ({
@@ -22,6 +27,12 @@ vi.mock('../services/useAuth', () => ({
 
 vi.mock('../services/dashboardService', () => ({
     getUnreadContactCount: notificationState.getUnreadContactCount,
+}))
+
+vi.mock('../services/notificationService', () => ({
+    getNotifications: customerNotificationState.getNotifications,
+    markAllNotificationsRead: customerNotificationState.markAllNotificationsRead,
+    markNotificationRead: customerNotificationState.markNotificationRead,
 }))
 
 type MockGooeyNavProps = {
@@ -120,6 +131,12 @@ describe('Navbar dropdowns', () => {
         notificationState.getUnreadContactCount.mockResolvedValue({
             data: { data: { count: 0 } },
         })
+        customerNotificationState.getNotifications.mockReset()
+        customerNotificationState.getNotifications.mockResolvedValue({
+            data: { data: { notifications: [], unread_count: 0 } },
+        })
+        customerNotificationState.markAllNotificationsRead.mockReset()
+        customerNotificationState.markNotificationRead.mockReset()
         vi.stubGlobal(
             'fetch',
             vi.fn().mockResolvedValue({ text: async () => '' }),
@@ -129,6 +146,19 @@ describe('Navbar dropdowns', () => {
     afterEach(() => {
         vi.unstubAllGlobals()
         vi.restoreAllMocks()
+    })
+
+    it('shows one customer notification bell and loads its unread count once', async () => {
+        render(
+            <MemoryRouter>
+                <Navbar />
+            </MemoryRouter>,
+        )
+
+        expect(
+            await screen.findByRole('button', { name: 'Notifications' }),
+        ).toBeInTheDocument()
+        expect(customerNotificationState.getNotifications).toHaveBeenCalledTimes(1)
     })
 
     it('opens only the selected group, then swaps to another group', () => {

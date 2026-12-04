@@ -13,11 +13,12 @@ it('keeps the activity dialog responsive', () => {
 
     const dialog = screen.getByRole('dialog', { name: /add activity/i })
     expect(dialog).toHaveClass(
-        'max-h-[min(92dvh,760px)]',
+        'max-h-[min(92dvh,48rem)]',
         'min-w-0',
-        'overflow-y-auto',
-        'overscroll-contain',
+        'flex-col',
+        'overflow-hidden',
     )
+    expect(dialog.querySelector('.overflow-y-auto.overscroll-contain')).not.toBeNull()
     expect(screen.getByLabelText(/^name/i)).toHaveClass('text-base', 'lg:text-sm')
     expect(screen.getByRole('button', { name: /close activity form/i })).toHaveClass(
         'size-11',

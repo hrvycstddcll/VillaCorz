@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import PaymentMethodPicker from '../assets/components/services/PaymentMethodPicker'
 
 describe('PaymentMethodPicker', () => {
-    it('offers only GCash and Maya', () => {
+    it('offers the supported GCash, Maya, and PayPal methods', () => {
         render(
             <PaymentMethodPicker
                 value="GCash"
@@ -12,10 +12,10 @@ describe('PaymentMethodPicker', () => {
             />,
         )
 
-        expect(screen.getAllByRole('radio')).toHaveLength(2)
+        expect(screen.getAllByRole('radio')).toHaveLength(3)
         expect(screen.getByRole('radio', { name: 'GCash' })).toBeChecked()
         expect(screen.getByRole('radio', { name: 'Maya' })).toBeInTheDocument()
-        expect(screen.queryByRole('radio', { name: 'PayPal' })).toBeNull()
+        expect(screen.getByRole('radio', { name: 'PayPal' })).toBeInTheDocument()
         expect(screen.queryByRole('radio', { name: 'BDO' })).toBeNull()
         expect(screen.queryByRole('radio', { name: 'BPI' })).toBeNull()
         expect(

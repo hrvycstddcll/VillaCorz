@@ -7,6 +7,7 @@ use App\Mail\CancellationRequestDecisionMail;
 use App\Models\Booking;
 use App\Models\CancellationRequest;
 use App\Models\PaymentEvent;
+use App\Notifications\CustomerBookingNotification;
 use App\Services\ActivityLogger;
 use App\Services\RefundService;
 use Illuminate\Http\JsonResponse;
@@ -97,6 +98,14 @@ class AdminCancellationRequestController extends Controller
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);
+        $cancelRequest->user?->notify(new CustomerBookingNotification(
+            title: 'Cancellation approved',
+            message: $cancelRequest->refund_status === 'refund_pending'
+                ? "Your cancellation for {$booking->reference} was approved. A refund is pending."
+                : "Your cancellation for {$booking->reference} was approved.",
+            type: 'cancellation_approved',
+            reference: $booking->reference,
+        ));
 
         return response()->json(['success' => true, 'data' => $this->payload($cancelRequest)]);
     }
@@ -137,6 +146,12 @@ class AdminCancellationRequestController extends Controller
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);
+        $cancelRequest->user?->notify(new CustomerBookingNotification(
+            title: 'Cancellation update',
+            message: "Your cancellation request for {$booking->reference} was rejected.",
+            type: 'cancellation_rejected',
+            reference: $booking->reference,
+        ));
 
         return response()->json(['success' => true, 'data' => $this->payload($cancelRequest)]);
     }
@@ -172,6 +187,12 @@ class AdminCancellationRequestController extends Controller
 
         $cancelRequest = $cancelRequest->fresh(['booking.payment', 'user', 'reviewer', 'refundActor', 'proof']);
         $this->notifyGuest($cancelRequest);
+        $cancelRequest->user?->notify(new CustomerBookingNotification(
+            title: 'Refund completed',
+            message: "The refund for reservation {$booking->reference} has been marked as completed.",
+            type: 'refund_completed',
+            reference: $booking->reference,
+        ));
 
         return response()->json(['success' => true, 'data' => $this->payload($cancelRequest)]);
     }

@@ -3,29 +3,38 @@ import { render, screen } from '@testing-library/react'
 import BookingStepper from '../assets/components/services/BookingStepper'
 
 describe('BookingStepper', () => {
-    it('checks Choose Rooms only after the rooms are confirmed', () => {
+    it('marks completed steps and keeps locked steps disabled', () => {
         const { rerender } = render(
             <BookingStepper
                 currentStep={1}
-                maxReachedStep={1}
-                roomsConfirmed={false}
+                furthestAccessibleStep={1}
+                completedSteps={[]}
                 onSelect={vi.fn()}
             />,
         )
 
-        const roomsStep = () =>
-            screen.getByRole('button', { name: /Choose Rooms/ })
-        expect(roomsStep().querySelector('.lucide-check')).toBeNull()
+        const firstStep = () =>
+            screen.getByRole('button', {
+                name: /Step 1 Dates & Rooms, current/,
+            })
+        expect(firstStep().querySelector('.lucide-check')).toBeNull()
+        expect(
+            screen.getByRole('button', { name: /Step 2 Add-ons & Activities, locked/ }),
+        ).toBeDisabled()
 
         rerender(
             <BookingStepper
-                currentStep={1}
-                maxReachedStep={1}
-                roomsConfirmed
+                currentStep={2}
+                furthestAccessibleStep={2}
+                completedSteps={[1]}
                 onSelect={vi.fn()}
             />,
         )
 
-        expect(roomsStep().querySelector('.lucide-check')).not.toBeNull()
+        expect(
+            screen.getByRole('button', {
+                name: /Step 1 Dates & Rooms, complete/,
+            }).querySelector('.lucide-check'),
+        ).not.toBeNull()
     })
 })

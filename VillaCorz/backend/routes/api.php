@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\CustomerAssistantController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DashboardGraphInsightController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PhoneNumberController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\ServiceReviewController;
@@ -75,6 +76,10 @@ Route::post('/logout', [AuthController::class, 'logout'])
 
 // Booking and demo payment flow
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store'])
         ->middleware('throttle:10,1');

@@ -106,12 +106,18 @@ export default function Services({
     const checkOut = stayWindow.checkOut
     const paidDays = stayWindow.paidDays
     const availabilityKey = `${reloadKey}:${checkIn}:${paidDays}`
-    const availabilityFrom = useMemo(() => phtToday(), [])
-    const availabilityTo = useMemo(() => {
-        const date = new Date(`${availabilityFrom}T00:00:00Z`)
+    const blockedWindow = useMemo(() => {
+        const fromCandidate = stayFields.checkInDate || phtToday()
+        const from = /^\d{4}-\d{2}-\d{2}$/.test(fromCandidate)
+            ? fromCandidate
+            : phtToday()
+        const date = new Date(`${from}T00:00:00Z`)
         date.setUTCDate(date.getUTCDate() + 89)
-        return date.toISOString().slice(0, 10)
-    }, [availabilityFrom])
+        return { from, to: date.toISOString().slice(0, 10) }
+    }, [stayFields.checkInDate])
+    const availabilityFrom = blockedWindow.from
+    const availabilityTo = blockedWindow.to
+    const [blockedDatesRetry, setBlockedDatesRetry] = useState(0)
     const updateStayFields = (patch: Partial<StayDateFields>) => {
         setStayFields((current) => ({ ...current, ...patch }))
         showNotice('')
@@ -119,6 +125,9 @@ export default function Services({
         setAvailabilityCheckedFor('')
         setAvailabilityError('')
         setCheckingAvailability(false)
+        setBlockedDatesError('')
+        setBlockedDatesCheckedFor(null)
+        setBlockedDatesRetry((value) => value + 1)
     }
     const initialRoomGuests =
         incomingReservation?.rooms ??
@@ -158,12 +167,13 @@ export default function Services({
         Record<string, string[]>
     >({})
     const [blockedDatesCheckedFor, setBlockedDatesCheckedFor] = useState<
-        number | null
+        string | null
     >(null)
     const [availabilityCheckedFor, setAvailabilityCheckedFor] = useState('')
     const [availabilityError, setAvailabilityError] = useState('')
     const [blockedDatesError, setBlockedDatesError] = useState('')
     const [checkingAvailability, setCheckingAvailability] = useState(false)
+    const blockedDatesKey = `${reloadKey}:${availabilityFrom}:${availabilityTo}:${blockedDatesRetry}`
     const availabilityRequestRef = useRef(0)
 
     const hasPrefilledRooms = selectedRoomIds.length > 0
@@ -405,7 +415,7 @@ export default function Services({
                 if (!active) return
                 setBlockedDatesByServiceId(entries)
                 setBlockedDatesError('')
-                setBlockedDatesCheckedFor(reloadKey)
+                setBlockedDatesCheckedFor(blockedDatesKey)
             })
             .catch((error: unknown) => {
                 if (!active || isAbortError(error)) return
@@ -423,7 +433,7 @@ export default function Services({
     }, [
         availabilityFrom,
         availabilityTo,
-        reloadKey,
+        blockedDatesKey,
         reservationOnly,
         roomsLoading,
         services,
@@ -505,10 +515,13 @@ export default function Services({
                 .catch((error: unknown) => {
                     if (isAbortError(error)) return
                     if (requestId !== availabilityRequestRef.current) return
-                    setAvailabilityByServiceId({})
                     const status = (
                         error as { response?: { status?: number } }
                     ).response?.status
+                    if (status === 422) {
+                        setAvailabilityByServiceId({})
+                        setAvailabilityCheckedFor('')
+                    }
                     setAvailabilityError(
                         status === 422
                             ? 'Check-in time has passed. Choose a later date or time.'
@@ -542,15 +555,13 @@ export default function Services({
     const hasValidRoomDates = hasDates && !isPastInstant(checkIn)
     const unavailableRoomIds = useMemo(
         () =>
-            availabilityError
-                ? roomChoices.map((choice) => choice.id)
-                : roomChoices
-                      .filter(
-                          (choice) =>
-                              availabilityByServiceId[Number(choice.id)] === false,
-                      )
-                      .map((choice) => choice.id),
-        [availabilityByServiceId, availabilityError, roomChoices],
+            roomChoices
+                .filter(
+                    (choice) =>
+                        availabilityByServiceId[Number(choice.id)] === false,
+                )
+                .map((choice) => choice.id),
+        [availabilityByServiceId, roomChoices],
     )
     const unavailableDates = useMemo(
         () =>
@@ -586,6 +597,21 @@ export default function Services({
         (unavailableSelectedDates.length > 0
             ? 'One of your selected dates is already booked. Choose another date.'
             : '')
+
+    const sortRoomsByAvailability = (rooms: Stay[]) => {
+        if (!hasValidRoomDates || availabilityError || checkingAvailability) {
+            return rooms
+        }
+        return [...rooms].sort((a, b) => {
+            const aState = availabilityByServiceId[Number(a.id)]
+            const bState = availabilityByServiceId[Number(b.id)]
+            const score = (value: boolean | undefined) =>
+                value === true ? 0 : value === false ? 2 : 1
+            const diff = score(aState) - score(bState)
+            if (diff !== 0) return diff
+            return a.title.localeCompare(b.title)
+        })
+    }
 
     const bookingTotal = useMemo(() => {
         if (!hasDates || paidDays < 1) {
@@ -831,7 +857,7 @@ export default function Services({
         !roomsError &&
         !checkingAvailability &&
         availabilityCheckedFor === availabilityKey &&
-        blockedDatesCheckedFor === reloadKey &&
+        blockedDatesCheckedFor === blockedDatesKey &&
         !availabilityError &&
         !blockedDatesError &&
         !isPastInstant(checkIn)
@@ -1079,9 +1105,10 @@ export default function Services({
 
     const showPublic = activeFilter !== 'exclusive'
     const showExclusive = activeFilter !== 'public'
+    const sortedPublicRooms = sortRoomsByAvailability(publicRooms)
     const visiblePublicRooms = showAllRooms
-        ? publicRooms
-        : publicRooms.slice(0, 4)
+        ? sortedPublicRooms
+        : sortedPublicRooms.slice(0, 4)
 
     const renderStayRow = (stay: Stay) => {
         const assigned = roomGuests.find((room) => room.stayId === stay.id)

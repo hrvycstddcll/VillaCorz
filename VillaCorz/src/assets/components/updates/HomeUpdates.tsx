@@ -150,17 +150,18 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
 
     return createPortal(
         <div
-            className="fixed inset-0 z-[130] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
+            className="fixed inset-0 z-[130] overflow-y-auto overscroll-contain bg-slate-950/55 px-3 pt-[max(5.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-5 sm:pb-5"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose()
             }}
         >
+            <div className="flex min-h-full items-center justify-center py-2">
             <article
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={`site-update-title-`}
                 aria-describedby={`site-update-content-`}
-                className="flex max-h-[min(92dvh,48rem)] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl"
+                className="flex max-h-[min(calc(100dvh-6.5rem),48rem)] w-full min-w-0 max-w-2xl flex-col overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl sm:max-h-[min(calc(100dvh-2.5rem),48rem)]"
             >
                 <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
                     <div className="min-w-0">
@@ -210,6 +211,7 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
                     </div>
                 </div>
             </article>
+            </div>
         </div>,
         document.body,
     )

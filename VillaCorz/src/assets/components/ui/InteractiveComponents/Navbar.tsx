@@ -17,6 +17,7 @@ import GooeyNav, { type GooeyNavChild, type GooeyNavItem } from '../CssComponent
 import { useAuth } from '../../../../services/useAuth'
 import { getUnreadContactCount } from '../../../../services/dashboardService'
 import { scrollToHash, scrollToTop } from '../../../../lib/smoothScroll'
+import NotificationBell from '../NotificationBell'
 
 
 
@@ -712,20 +713,20 @@ const Navbar = () => {
                                 />
                             </div>
 
-                            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 items-center gap-2 lg:flex">
+                            <div className="ml-auto flex items-center gap-2 lg:absolute lg:right-4 lg:top-1/2 lg:-translate-y-1/2">
+                                {user?.role === 'customer' && <NotificationBell />}
                                 {desktopActionLabel && (
-                                    <DirectionalButton
-                                        fillColor="#ffffff"
-                                        textColor="#006dfc"
-                                        onClick={handleDesktopAction}
-                                        className="bg-[#006dfc] px-4 py-2 font-poppins text-[clamp(0.625rem,0.75vw,0.75rem)] font-semibold tracking-wide text-white"
-                                    >
-                                        {desktopActionLabel}
-                                    </DirectionalButton>
+                                    <div className="hidden lg:block">
+                                        <DirectionalButton
+                                            fillColor="#ffffff"
+                                            textColor="#006dfc"
+                                            onClick={handleDesktopAction}
+                                            className="bg-[#006dfc] px-4 py-2 font-poppins text-[clamp(0.625rem,0.75vw,0.75rem)] font-semibold tracking-wide text-white"
+                                        >
+                                            {desktopActionLabel}
+                                        </DirectionalButton>
+                                    </div>
                                 )}
-                            </div>
-
-                            <div className="ml-auto flex items-center gap-2 lg:hidden">
                                 <button
                                     ref={toggleRef}
                                     type="button"
@@ -740,7 +741,7 @@ const Navbar = () => {
                                             setIsOpen(true)
                                         }
                                     }}
-                                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:focus-visible:ring-offset-[var(--vc-surface)]"
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 dark:focus-visible:ring-offset-[var(--vc-surface)] lg:hidden"
                                 >
                                     {isOpen ? (
                                         <X className="h-6 w-6" aria-hidden="true" />
