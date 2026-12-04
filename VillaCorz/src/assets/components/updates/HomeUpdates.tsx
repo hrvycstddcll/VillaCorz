@@ -167,7 +167,7 @@ const PostModal = ({ update, date, onClose }: PostModalProps) => {
                     <div className="min-w-0">
                         <p className="text-sm font-bold">VillaCorz Beach House</p>
                         <p className="mt-0.5 text-xs text-slate-500">
-                            {date} � Public
+                            {date} <span aria-hidden="true">·</span> Public
                         </p>
                     </div>
                     <button

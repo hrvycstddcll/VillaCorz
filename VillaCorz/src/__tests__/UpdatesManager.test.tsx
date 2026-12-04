@@ -30,6 +30,15 @@ beforeEach(() => {
 it('lets an admin publish a special offer', async () => {
     render(<UpdatesManager onClose={vi.fn()} />)
 
+    const dialog = await screen.findByRole('dialog', { name: 'Website updates' })
+    expect(dialog).toHaveClass(
+        'max-h-[min(calc(100dvh-var(--navbar-height,4rem)-1.5rem),48rem)]',
+    )
+    expect(dialog.parentElement).toHaveClass(
+        'z-[2147483647]',
+        'pt-[calc(var(--navbar-height,4rem)+0.75rem)]',
+    )
+
     await screen.findByText('No posts yet. Create your first update.')
     fireEvent.change(screen.getByLabelText('Title'), {
         target: { value: 'Summer weekend offer' },

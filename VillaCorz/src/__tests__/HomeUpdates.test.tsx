@@ -50,6 +50,8 @@ it('shows published offers and announcements on the home page', async () => {
     fireEvent.click(previewButton)
     const dialog = await screen.findByRole('dialog', { name: 'Weekend getaway' })
     expect(dialog).toHaveTextContent('Save on your next stay.')
+    expect(dialog).toHaveTextContent('· Public')
+    expect(dialog).not.toHaveTextContent(/\uFFFD/)
     expect(screen.getByRole('link', { name: /view services/i })).toHaveAttribute(
         'href',
         '/services',

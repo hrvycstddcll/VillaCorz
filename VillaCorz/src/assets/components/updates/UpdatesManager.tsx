@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
     Eye,
     EyeOff,
@@ -24,6 +25,7 @@ import type {
 } from '../../../features/updates/api/updatesApi'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
 import ConfirmDialog from '../offers/ConfirmDialog'
+import { adminModalOverlayClassName } from '../ui/ModalComponents/adminModalStyles'
 
 type UpdatesManagerProps = {
     onClose: () => void
@@ -194,10 +196,10 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
         }
     }
 
-    return (
+    return createPortal(
         <>
             <div
-                className="fixed inset-0 z-[90] flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
+                className={`${adminModalOverlayClassName} z-[2147483647]`}
             onMouseDown={(event) => {
                 if (
                     event.target === event.currentTarget &&
@@ -213,7 +215,7 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="updates-manager-title"
-                className="my-auto max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+                className="my-auto max-h-[min(calc(100dvh-var(--navbar-height,4rem)-1.5rem),48rem)] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl sm:max-h-[min(calc(100dvh-var(--navbar-height,4rem)-2rem),48rem)]"
             >
                 <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4 sm:px-7">
                     <div className="flex items-center gap-3">
@@ -595,7 +597,8 @@ const UpdatesManager = ({ onClose }: UpdatesManagerProps) => {
                     }}
                 />
             )}
-        </>
+        </>,
+        document.body,
     )
 }
 
