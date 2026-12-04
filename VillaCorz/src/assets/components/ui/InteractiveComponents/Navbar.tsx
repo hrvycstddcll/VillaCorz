@@ -17,6 +17,7 @@ import GooeyNav, { type GooeyNavChild, type GooeyNavItem } from '../CssComponent
 import { useAuth } from '../../../../services/useAuth'
 import { getUnreadContactCount } from '../../../../services/dashboardService'
 import { scrollToHash, scrollToTop } from '../../../../lib/smoothScroll'
+import NotificationBell from '../NotificationBell'
 
 const buttonColor = '#3d8bff'
 
@@ -707,7 +708,8 @@ const Navbar = () => {
                             </div>
 
                             {desktopActionLabel && (
-                                <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 lg:block">
+                                <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 items-center gap-2 lg:flex">
+                                    {user?.role === 'customer' && <NotificationBell />}
                                     <DirectionalButton
                                         fillColor="#ffffff"
                                         textColor="#006dfc"
@@ -719,28 +721,31 @@ const Navbar = () => {
                                 </div>
                             )}
 
-                            <button
-                                ref={toggleRef}
-                                type="button"
-                                aria-label={isOpen ? 'Close menu' : 'Open menu'}
-                                aria-expanded={isOpen}
-                                aria-controls="primary-navigation"
-                                onClick={() => {
-                                    if (isOpen) {
-                                        closeMobile()
-                                    } else {
-                                        closeDropdown()
-                                        setIsOpen(true)
-                                    }
-                                }}
-                                className="inline-flex h-11 w-11 -mr-1.5 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2 lg:hidden"
-                            >
-                                {isOpen ? (
-                                    <X className="h-6 w-6" aria-hidden="true" />
-                                ) : (
-                                    <Menu className="h-6 w-6" aria-hidden="true" />
-                                )}
-                            </button>
+                            <div className="ml-auto flex items-center gap-2 lg:hidden">
+                                {user?.role === 'customer' && <NotificationBell />}
+                                <button
+                                    ref={toggleRef}
+                                    type="button"
+                                    aria-label={isOpen ? 'Close menu' : 'Open menu'}
+                                    aria-expanded={isOpen}
+                                    aria-controls="primary-navigation"
+                                    onClick={() => {
+                                        if (isOpen) {
+                                            closeMobile()
+                                        } else {
+                                            closeDropdown()
+                                            setIsOpen(true)
+                                        }
+                                    }}
+                                    className="inline-flex h-11 w-11 -mr-1.5 items-center justify-center rounded-xl border border-black/10 bg-black/[0.02] text-black transition hover:bg-black/5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3d8bff]/60 focus-visible:ring-offset-2"
+                                >
+                                    {isOpen ? (
+                                        <X className="h-6 w-6" aria-hidden="true" />
+                                    ) : (
+                                        <Menu className="h-6 w-6" aria-hidden="true" />
+                                    )}
+                                </button>
+                            </div>
 
                             <span
                                 aria-hidden="true"

@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\Service;
+use App\Notifications\CustomerBookingNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -186,6 +187,16 @@ class PaymentConfirmationService
 
         if ($payment->status === 'paid') {
             $this->sendConfirmationEmail($payment);
+
+            if ($result['transitioned']) {
+                $booking = $payment->booking;
+                $booking?->user?->notify(new CustomerBookingNotification(
+                    title: 'Payment confirmed',
+                    message: "Payment was confirmed for reservation {$booking->reference}.",
+                    type: 'payment_confirmed',
+                    reference: $booking->reference,
+                ));
+            }
 
             // Pick up the email claim so the caller's status payload reports
             // the real delivery state instead of the pre-send relation.
