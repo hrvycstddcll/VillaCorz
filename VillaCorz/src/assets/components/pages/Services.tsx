@@ -452,10 +452,21 @@ export default function Services({
 
         const controller = new AbortController()
 
-        const timer = window.setTimeout(() => {
-            setCheckingAvailability(true)
-            getAvailabilityForRange(checkIn, paidDays, controller.signal)
-                .then((response) => {
+        const delay = (ms: number) =>
+            new Promise<void>((resolve) => {
+                window.setTimeout(resolve, ms)
+            })
+        const loadAvailability = async () => {
+            let lastError: unknown
+
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                try {
+                    const response = await getAvailabilityForRange(
+                        checkIn,
+                        paidDays,
+                        controller.signal,
+                    )
+
                     if (requestId !== availabilityRequestRef.current) return
                     const rooms = response.data.data.rooms
                     const next: Record<number, boolean> = {}
@@ -470,7 +481,27 @@ export default function Services({
                     setAvailabilityByServiceId(next)
                     setAvailabilityError('')
                     setAvailabilityCheckedFor(availabilityKey)
-                })
+                    return
+                } catch (error) {
+                    if (isAbortError(error)) return
+                    const status = (error as { response?: { status?: number } })
+                        .response?.status
+                    if (status === 422) {
+                        throw error
+                    }
+                    lastError = error
+                    if (attempt === 0) {
+                        await delay(500)
+                    }
+                }
+            }
+
+            throw lastError
+        }
+
+        const timer = window.setTimeout(() => {
+            setCheckingAvailability(true)
+            void loadAvailability()
                 .catch((error: unknown) => {
                     if (isAbortError(error)) return
                     if (requestId !== availabilityRequestRef.current) return

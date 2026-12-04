@@ -32,6 +32,7 @@ import AdminAssistantPanel from './assets/components/admin/AdminAssistantPanel'
 import CustomerAssistantPanel from './assets/components/customer/CustomerAssistantPanel'
 import Auth from './assets/components/auth/Auth'
 import { AuthProvider } from './services/AuthContext'
+import { getPostAuthDestination } from './services/authRouting'
 import { useAuth } from './services/useAuth'
 import {
     initSmoothScroll,
@@ -203,35 +204,15 @@ function AuthRoute() {
     }
 
     if (user) {
-        const from = (
-            location.state as {
-                from?: {
-                    pathname?: string
-                    search?: string
-                    hash?: string
-                    state?: unknown
-                }
-            } | null
-        )?.from
-        const returnToBooking =
-            from?.pathname === '/services' ||
-            from?.pathname === '/reservation' ||
-            from?.pathname?.startsWith('/payment')
+        const { state, ...destination } = getPostAuthDestination(
+            user,
+            location.state,
+        )
 
         return (
             <Navigate
-                to={
-                    returnToBooking && from
-                        ? {
-                              pathname: from.pathname,
-                              search: from.search,
-                              hash: from.hash,
-                          }
-                        : user.role === 'admin'
-                          ? '/dashboard'
-                          : '/'
-                }
-                state={returnToBooking ? from?.state : undefined}
+                to={destination}
+                state={state}
                 replace
             />
         )

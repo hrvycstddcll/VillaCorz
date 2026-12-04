@@ -22,6 +22,7 @@ import CancelRequestModal from '../ui/ModalComponents/CancelRequestModal'
 import ConfirmDialog from '../offers/ConfirmDialog'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
 import ScrollStrip from '../ui/InteractiveComponents/ScrollStrip'
+import ReservationTicket from './ReservationTicket'
 
 const formatDate = (value: string) =>
     formatStayDateTime(value, {
@@ -156,13 +157,17 @@ const BookingCard = ({
     onRequestCancellation,
 }: BookingCardProps) => {
     const [detailsOpen, setDetailsOpen] = useState(false)
+    const [ticketOpen, setTicketOpen] = useState(false)
     const detailsId = useId()
     const meta = lifecycleMetaFor(booking)
+    const canViewTicket =
+        booking.status === 'confirmed' && booking.payment?.status === 'paid'
     const hasActions =
         canReview ||
         booking.status === 'pending_payment' ||
         canCancel ||
-        canRequestCancellation
+        canRequestCancellation ||
+        canViewTicket
     const hasMeta =
         Boolean(booking.payment?.reference) ||
         booking.cancellation_request?.status === 'pending'
@@ -302,6 +307,16 @@ const BookingCard = ({
 
             {hasActions && (
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                    {canViewTicket && (
+                        <button
+                            type="button"
+                            aria-expanded={ticketOpen}
+                            onClick={() => setTicketOpen((open) => !open)}
+                            className={secondaryButtonClass}
+                        >
+                            {ticketOpen ? 'Hide ticket' : 'View ticket'}
+                        </button>
+                    )}
                     {canReview && (
                         <button
                             type="button"
@@ -340,6 +355,20 @@ const BookingCard = ({
                         </button>
                     )}
                 </div>
+            )}
+
+            {canViewTicket && ticketOpen && booking.payment && (
+                <ReservationTicket
+                    bookingId={booking.reference}
+                    guestName={booking.contact.name}
+                    checkIn={booking.check_in}
+                    checkOut={booking.check_out}
+                    accommodation={
+                        booking.rooms.map((room) => room.name).join(', ') ||
+                        'Villa Corz stay'
+                    }
+                    amount={money(Number(booking.payment.amount))}
+                />
             )}
         </li>
     )
