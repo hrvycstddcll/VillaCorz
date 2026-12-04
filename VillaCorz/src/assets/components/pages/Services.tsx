@@ -359,24 +359,51 @@ export default function Services({
 
         const controller = new AbortController()
         let active = true
+        const delay = (ms: number) =>
+            new Promise<void>((resolve) => {
+                window.setTimeout(resolve, ms)
+            })
+        const loadBlockedDates = async () => {
+            const entries: Array<readonly [string, string[]]> = []
 
-        Promise.all(
-            services.map(async (service) => {
-                const response = await getBlockedDates(
-                    service.id,
-                    availabilityFrom,
-                    availabilityTo,
-                    controller.signal,
-                )
-                return [
-                    String(service.id),
-                    response.data.data.unavailable_dates,
-                ] as const
-            }),
-        )
+            for (const service of services) {
+                let lastError: unknown
+
+                for (let attempt = 0; attempt < 2; attempt += 1) {
+                    try {
+                        const response = await getBlockedDates(
+                            service.id,
+                            availabilityFrom,
+                            availabilityTo,
+                            controller.signal,
+                        )
+                        entries.push([
+                            String(service.id),
+                            response.data.data.unavailable_dates,
+                        ] as const)
+                        lastError = null
+                        break
+                    } catch (error) {
+                        if (isAbortError(error)) throw error
+                        lastError = error
+                        if (attempt === 0) {
+                            await delay(400)
+                        }
+                    }
+                }
+
+                if (lastError) {
+                    throw lastError
+                }
+            }
+
+            return Object.fromEntries(entries)
+        }
+
+        void loadBlockedDates()
             .then((entries) => {
                 if (!active) return
-                setBlockedDatesByServiceId(Object.fromEntries(entries))
+                setBlockedDatesByServiceId(entries)
                 setBlockedDatesError('')
                 setBlockedDatesCheckedFor(reloadKey)
             })
