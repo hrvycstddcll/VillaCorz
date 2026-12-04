@@ -8,16 +8,21 @@ use App\Models\User;
 use Database\Seeders\PresentationRevenueBaselineSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class SeedPresentationRevenueBaseline extends Command
 {
     protected $signature = 'demo:seed-presentation-baseline
+        {--from= : Start date in Y-m-d format}
+        {--to= : End date in Y-m-d format}
+        {--variant=baseline : Presentation variant: baseline or realistic}
+        {--replace : Delete baseline presentation rows in the selected range before seeding}
         {--dry-run : Report the target and number of records without writing}
         {--force : Confirm a production database write}';
 
     protected $aliases = ['demo:seed-presentation-2026'];
 
-    protected $description = 'Append idempotent presentation bookings and paid revenue for unoccupied dates in 2025-2026';
+    protected $description = 'Append idempotent presentation bookings and paid revenue for unoccupied dates in a selected range';
 
     public function handle(): int
     {
@@ -44,25 +49,49 @@ class SeedPresentationRevenueBaseline extends Command
             return self::FAILURE;
         }
 
-        $seeder = app(PresentationRevenueBaselineSeeder::class);
+        $from = (string) ($this->option('from') ?: PresentationRevenueBaselineSeeder::START_DATE);
+        $to = (string) ($this->option('to') ?: PresentationRevenueBaselineSeeder::END_DATE);
+        $variant = (string) $this->option('variant');
+
+        try {
+            $seeder = app(PresentationRevenueBaselineSeeder::class)
+                ->forRange($from, $to)
+                ->withVariant($variant);
+        } catch (InvalidArgumentException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
         $planned = $seeder->plannedDates();
-        $targetCount = (PresentationRevenueBaselineSeeder::END_YEAR - PresentationRevenueBaselineSeeder::START_YEAR + 1)
-            * PresentationRevenueBaselineSeeder::MONTHS_PER_YEAR
-            * PresentationRevenueBaselineSeeder::TRANSACTIONS_PER_MONTH;
         $existingPaid = Payment::query()
             ->where('status', 'paid')
             ->whereNotNull('paid_at')
-            ->whereDate('paid_at', '>=', PresentationRevenueBaselineSeeder::START_DATE)
-            ->whereDate('paid_at', '<=', PresentationRevenueBaselineSeeder::END_DATE)
+            ->whereDate('paid_at', '>=', $seeder->startDate())
+            ->whereDate('paid_at', '<=', $seeder->endDate())
             ->count();
         $seededPayments = Payment::query()
-            ->where('idempotency_key', 'like', PresentationRevenueBaselineSeeder::PAYMENT_IDEMPOTENCY_PREFIX.'%')
+            ->where('idempotency_key', 'like', $seeder->paymentIdempotencyPrefix().'%')
             ->count();
+        $baselineToReplace = $seeder->baselineRowsInRange();
+        $baselineAfterRange = Payment::query()
+            ->where('idempotency_key', 'like', PresentationRevenueBaselineSeeder::PAYMENT_IDEMPOTENCY_PREFIX.'%')
+            ->whereDate('paid_at', '>', $seeder->endDate())
+            ->count();
+
+        $this->line('Range: '.$seeder->startDate().' to '.$seeder->endDate());
+        $this->line('Variant: '.$seeder->variantName());
+        $this->line('Replace baseline rows in range: '.($this->option('replace') ? 'yes' : 'no'));
         $this->line('Paid revenue transactions in range: '.$existingPaid);
-        $this->line('Existing baseline payments: '.$seededPayments);
-        $this->line('Scheduled dates already occupied and skipped: '.($targetCount - count($planned)));
+        $this->line('Existing '.$seeder->variantName().' payments: '.$seededPayments);
+        $this->line('Baseline bookings in range to replace: '.$baselineToReplace['bookings']);
+        $this->line('Baseline payments in range to replace: '.$baselineToReplace['payments']);
+        $this->line('Baseline payments after range preserved: '.$baselineAfterRange);
         $this->line('New bookings and paid payments to append: '.count($planned));
-        $this->line('Planned dates: '.implode(', ', array_column($planned, 'date')));
+
+        foreach ($this->plannedCountsByMonth($planned) as $month => $count) {
+            $this->line('  '.$month.': '.$count);
+        }
 
         $presentationCustomers = User::query()
             ->where('role', 'customer')
@@ -94,24 +123,79 @@ class SeedPresentationRevenueBaseline extends Command
         }
 
         if ($planned === []) {
+            if ($this->option('replace')) {
+                $this->error('Replacement would leave the selected range empty; no records were written.');
+
+                return self::FAILURE;
+            }
+
             $this->info('No unoccupied scheduled dates remain; no records were written.');
 
             return self::SUCCESS;
         }
 
-        $this->call('db:seed', [
-            '--class' => PresentationRevenueBaselineSeeder::class,
-            '--force' => true,
-        ]);
+        $replace = (bool) $this->option('replace');
+
+        DB::transaction(function () use ($seeder, $replace): void {
+            if ($replace) {
+                $seeder->deleteBaselineInRange();
+            }
+
+            $seeder->run();
+        });
 
         $seeded = Payment::query()
-            ->where('idempotency_key', 'like', PresentationRevenueBaselineSeeder::PAYMENT_IDEMPOTENCY_PREFIX.'%')
+            ->where('idempotency_key', 'like', $seeder->paymentIdempotencyPrefix().'%')
+            ->whereDate('paid_at', '>=', $seeder->startDate())
+            ->whereDate('paid_at', '<=', $seeder->endDate())
             ->count();
 
         $this->info('Presentation revenue seed complete.');
-        $this->line('Baseline paid payments now present: '.$seeded);
+        $this->line('Presentation paid payments now present in range: '.$seeded);
+        $this->reportMonthlyRevenue($seeder);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param  list<array{date: string, year: int, month: int, slot: int}>  $planned
+     * @return array<string, int>
+     */
+    private function plannedCountsByMonth(array $planned): array
+    {
+        $counts = [];
+
+        foreach ($planned as $plan) {
+            $month = substr($plan['date'], 0, 7);
+            $counts[$month] = ($counts[$month] ?? 0) + 1;
+        }
+
+        ksort($counts);
+
+        return $counts;
+    }
+
+    private function reportMonthlyRevenue(PresentationRevenueBaselineSeeder $seeder): void
+    {
+        $rows = Payment::query()
+            ->where('status', 'paid')
+            ->whereNotNull('paid_at')
+            ->where('idempotency_key', 'like', $seeder->paymentIdempotencyPrefix().'%')
+            ->whereDate('paid_at', '>=', $seeder->startDate())
+            ->whereDate('paid_at', '<=', $seeder->endDate())
+            ->selectRaw("TO_CHAR(paid_at, 'YYYY-MM') as month, COUNT(*) as transactions, SUM(amount) as revenue")
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get();
+
+        foreach ($rows as $row) {
+            $this->line(sprintf(
+                '  %s: %d transactions, PHP %s',
+                $row->month,
+                (int) $row->transactions,
+                number_format((float) $row->revenue, 2),
+            ));
+        }
     }
 
     private function databaseFingerprint(string $host, string $database): string

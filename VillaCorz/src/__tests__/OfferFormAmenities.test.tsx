@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import OfferFormModal from '../assets/components/offers/OfferFormModal'
-import { updateService } from '../services/serviceService'
+import { createService, updateService } from '../services/serviceService'
 import type { Amenity, Service } from '../services/types'
 
 vi.mock('../services/serviceService', () => ({
@@ -48,6 +48,18 @@ const renderForm = () =>
         />,
     )
 
+const renderCreateForm = () =>
+    render(
+        <OfferFormModal
+            service={null}
+            amenities={[karaoke]}
+            onManageAmenities={vi.fn()}
+            onClose={vi.fn()}
+            onSaved={vi.fn()}
+            onDelete={vi.fn()}
+        />,
+    )
+
 const submitForm = async () => {
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
@@ -61,6 +73,9 @@ const submitForm = async () => {
 beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(updateService).mockResolvedValue({
+        data: { data: service },
+    } as never)
+    vi.mocked(createService).mockResolvedValue({
         data: { data: service },
     } as never)
 })
@@ -97,6 +112,34 @@ it('includes selected images in the offer update request', async () => {
     const payload = await submitForm()
 
     expect(payload.getAll('images[]')).toEqual([image])
+})
+
+it('includes selected images in the new offer request', async () => {
+    const { container } = renderCreateForm()
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')
+
+    if (!input) {
+        throw new Error('Offer image input was not rendered.')
+    }
+
+    const image = new File(['image'], 'room.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [image] } })
+    fireEvent.change(screen.getByLabelText(/offer name/i), {
+        target: { value: 'New Room' },
+    })
+    fireEvent.change(screen.getByLabelText(/^price/i), {
+        target: { value: '4000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /create offer/i }))
+
+    await waitFor(() => {
+        expect(createService).toHaveBeenCalledTimes(1)
+    })
+
+    const payload = vi.mocked(createService).mock.calls[0][0]
+    expect(payload.getAll('images[]')).toEqual([image])
+    expect(payload.get('image_order[]')).toBe('new:0')
+    expect(payload.get('primary_image')).toBe('new:0')
 })
 
 it('shows actionable feedback when an image update exceeds the request limit', async () => {

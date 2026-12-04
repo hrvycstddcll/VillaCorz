@@ -1,28 +1,18 @@
 import api from './api'
 import type { ApiEnvelope, Service, ServiceReview } from './types'
 
-const multipartConfig = {
-    headers: {
-        'Content-Type': 'multipart/form-data',
-    },
-}
-
 export const getServices = () => api.get<ApiEnvelope<Service[]>>('/services')
 
 export const getService = (id: number) =>
     api.get<ApiEnvelope<Service>>(`/services/${id}`)
 
 export const createService = (payload: FormData) =>
-    api.post<ApiEnvelope<Service>>('/services', payload, multipartConfig)
+    api.post<ApiEnvelope<Service>>('/services', payload)
 
 export const updateService = (id: number, payload: FormData) => {
     payload.append('_method', 'PUT')
 
-    return api.post<ApiEnvelope<Service>>(
-        `/services/${id}`,
-        payload,
-        multipartConfig,
-    )
+    return api.post<ApiEnvelope<Service>>(`/services/${id}`, payload)
 }
 
 export const updateServiceStatus = (service: Service, status: Service['status']) =>
