@@ -583,6 +583,18 @@ export type AdminReportResponse = {
     }
 }
 
+export type AdminTicketVerification = {
+    exists: boolean
+    valid: boolean
+    reference: string
+    guest_name: string | null
+    check_in: string | null
+    check_out: string | null
+    room_names: string[]
+    booking_status: BookingStatus | null
+    payment_status: BookingPayment['status'] | null
+}
+
 export type RevenueComparisonPeriod = {
     from: string
     to: string

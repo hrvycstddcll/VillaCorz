@@ -21,6 +21,49 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminReportController extends Controller
 {
+    public function verifyTicket(string $reference): JsonResponse
+    {
+        $booking = Booking::query()
+            ->where('reference', $reference)
+            ->with(['payment', 'rooms'])
+            ->first();
+
+        if (! $booking) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'exists' => false,
+                    'valid' => false,
+                    'reference' => $reference,
+                    'guest_name' => null,
+                    'check_in' => null,
+                    'check_out' => null,
+                    'room_names' => [],
+                    'booking_status' => null,
+                    'payment_status' => null,
+                ],
+            ]);
+        }
+
+        $payment = $booking->payment;
+        $valid = $booking->isConfirmed() && $payment !== null && $payment->isPaid();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'exists' => true,
+                'valid' => $valid,
+                'reference' => $booking->reference,
+                'guest_name' => $booking->contact_name,
+                'check_in' => $booking->check_in?->toDateString(),
+                'check_out' => $booking->check_out?->toDateString(),
+                'room_names' => $booking->rooms->pluck('service_name')->filter()->values(),
+                'booking_status' => $booking->status,
+                'payment_status' => $payment?->status,
+            ],
+        ]);
+    }
+
     public function unreadContactCount(): JsonResponse
     {
         return response()->json([

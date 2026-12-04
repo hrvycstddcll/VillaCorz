@@ -1260,6 +1260,61 @@ class BookingPaymentTest extends TestCase
         $response->assertSee('access_token=', false);
     }
 
+    public function test_local_demo_payment_rehosts_loopback_return_url_to_the_private_payment_host(): void
+    {
+        $this->app['env'] = 'local';
+        config([
+            'app.env' => 'local',
+            'app.frontend_url' => 'http://localhost:5173',
+            'payments.public_url' => 'http://192.168.18.25:8000',
+        ]);
+
+        $user = User::factory()->create();
+        $payment = $this->createBooking($user);
+        $token = $this->phoneToken($payment);
+        $returnUrl = 'http://localhost:5173/payment/'.$payment->booking->reference;
+
+        $this->get("/pay/{$token}?return_url=".urlencode($returnUrl))
+            ->assertOk()
+            ->assertSee(
+                'href="http://192.168.18.25:5173/payment/'.$payment->booking->reference.'?access_token=',
+                false,
+            );
+
+        $response = $this->post(
+            "/pay/{$token}?return_url=".urlencode($returnUrl),
+            ['idempotency_key' => $payment->idempotency_key],
+        );
+
+        $response->assertRedirect();
+        $this->assertStringStartsWith(
+            'http://192.168.18.25:5173/payment/'.$payment->booking->reference.'?access_token=',
+            (string) $response->headers->get('Location'),
+        );
+    }
+
+    public function test_demo_payment_rejects_private_return_hosts_outside_local_environment(): void
+    {
+        config([
+            'app.env' => 'testing',
+            'app.frontend_url' => 'http://localhost:5173',
+            'payments.public_url' => 'http://192.168.18.25:8000',
+        ]);
+
+        $user = User::factory()->create();
+        $payment = $this->createBooking($user);
+        $token = $this->phoneToken($payment);
+        $returnUrl = 'http://192.168.18.25:5173/payment/'.$payment->booking->reference;
+
+        $this->get("/pay/{$token}?return_url=".urlencode($returnUrl))
+            ->assertOk()
+            ->assertSee(
+                'href="http://localhost:5173',
+                false,
+            )
+            ->assertDontSee('href="http://192.168.18.25:5173', false);
+    }
+
     private function createBooking(User $user, ?Service $service = null): Payment
     {
         $service ??= $this->makeRoomService();

@@ -70,7 +70,7 @@ function Start-DevTerminal([string]$Title, [string]$WorkingDirectory, [string]$C
 $phpLiteral = ConvertTo-PowerShellLiteral $php.Source
 $npmLiteral = ConvertTo-PowerShellLiteral $npm.Source
 
-Start-DevTerminal "VillaCorz API" $backendPath "& $phpLiteral artisan serve --host=127.0.0.1 --port=8000"
+Start-DevTerminal "VillaCorz API" $backendPath "& $phpLiteral artisan serve --host=0.0.0.0 --port=8000"
 Start-DevTerminal "VillaCorz Frontend" $frontendPath "& $npmLiteral run dev"
 
 $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue

@@ -7,6 +7,23 @@ describe('getPostAuthDestination', () => {
         })
     })
 
+    it('returns an admin to the exact scanned ticket report after sign-in', () => {
+        expect(
+            getPostAuthDestination(
+                { role: 'admin' },
+                {
+                    from: {
+                        pathname: '/reports',
+                        search: '?report=payments&ticket=VC-TICKET-VALID',
+                    },
+                },
+            ),
+        ).toEqual({
+            pathname: '/reports',
+            search: '?report=payments&ticket=VC-TICKET-VALID',
+        })
+    })
+
     it('sends customers home', () => {
         expect(getPostAuthDestination({ role: 'customer' }, null)).toEqual({
             pathname: '/',

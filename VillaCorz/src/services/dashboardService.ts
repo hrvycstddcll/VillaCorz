@@ -3,6 +3,7 @@ import type {
     AdminReportKind,
     AdminReportResponse,
     AdminReportSchedule,
+    AdminTicketVerification,
     ApiEnvelope,
     DashboardRange,
     DashboardGraphInsightRequest,
@@ -76,6 +77,11 @@ export const getAdminReport = (params: {
     page?: number
     per_page?: number
 }) => api.get<AdminReportResponse>('/reports', { params })
+
+export const getAdminTicketVerification = (reference: string) =>
+    api.get<ApiEnvelope<AdminTicketVerification>>(
+        `/reports/tickets/${encodeURIComponent(reference)}`,
+    )
 
 export const getRevenueComparison = (
     params: {

@@ -53,7 +53,7 @@ class DemoPaymentController extends Controller
 
     private function resolvedReturnUrl(Payment $payment, mixed $returnUrl): ?string
     {
-        $safeUrl = $this->safeReturnUrl($returnUrl);
+        $safeUrl = $this->safeReturnUrl($returnUrl, $payment);
         if ($safeUrl === null) {
             return null;
         }
@@ -85,7 +85,7 @@ class DemoPaymentController extends Controller
         return $scheme.'://'.$host.$port;
     }
 
-    private function safeReturnUrl(mixed $returnUrl): ?string
+    private function safeReturnUrl(mixed $returnUrl, Payment $payment): ?string
     {
         if (! is_string($returnUrl) || $returnUrl === '') {
             return null;
@@ -103,7 +103,13 @@ class DemoPaymentController extends Controller
             return null;
         }
 
-        if (strtolower($parts['host']) !== strtolower((string) ($frontendParts['host'] ?? ''))) {
+        $frontendHost = strtolower((string) ($frontendParts['host'] ?? ''));
+        $returnHost = strtolower($parts['host']);
+        $localNetworkHost = $this->localNetworkPaymentHost($payment);
+
+        if ($returnHost === $frontendHost && $localNetworkHost !== null) {
+            $parts['host'] = $localNetworkHost;
+        } elseif ($returnHost !== $frontendHost && $returnHost !== $localNetworkHost) {
             return null;
         }
 
@@ -117,7 +123,56 @@ class DemoPaymentController extends Controller
             return null;
         }
 
-        return $returnUrl;
+        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
+        $fragment = isset($parts['fragment']) ? '#'.$parts['fragment'] : '';
+
+        return $this->origin($parts).$path.$query.$fragment;
+    }
+
+    private function localNetworkPaymentHost(Payment $payment): ?string
+    {
+        if (! app()->environment('local')) {
+            return null;
+        }
+
+        $frontendHost = parse_url((string) config('app.frontend_url'), PHP_URL_HOST);
+        $paymentHost = parse_url($payment->publicQrUrl(), PHP_URL_HOST);
+
+        if (! is_string($frontendHost)
+            || ! $this->isLoopbackHost($frontendHost)
+            || ! is_string($paymentHost)
+            || ! $this->isPrivateIpv4Host($paymentHost)) {
+            return null;
+        }
+
+        return strtolower($paymentHost);
+    }
+
+    private function isLoopbackHost(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        if ($host === 'localhost' || $host === '::1') {
+            return true;
+        }
+
+        $ip = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+
+        return is_string($ip) && (int) explode('.', $ip)[0] === 127;
+    }
+
+    private function isPrivateIpv4Host(string $host): bool
+    {
+        $ip = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+        if (! is_string($ip)) {
+            return false;
+        }
+
+        [$first, $second] = array_map('intval', explode('.', $ip));
+
+        return $first === 10
+            || ($first === 172 && $second >= 16 && $second <= 31)
+            || ($first === 192 && $second === 168);
     }
 
     private function findPayment(string $token): Payment

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { BarChart3, ChevronDown, Download, Mail, RefreshCw, Save, X } from 'lucide-react'
+import { BarChart3, ChevronDown, CircleCheck, CircleX, Download, Mail, RefreshCw, Save, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
     exportActivityLogs,
@@ -11,6 +11,7 @@ import {
     createReportSchedule,
     deleteReportSchedule,
     exportAdminReport,
+    getAdminTicketVerification,
     downloadCancellationProof,
     getAdminReport,
     getReportSchedules,
@@ -28,6 +29,7 @@ import type {
     AdminReportKind,
     AdminReportRow,
     AdminReportSchedule,
+    AdminTicketVerification,
     DashboardRange,
 } from '../../../services/types'
 import { money } from '../../../lib/format'
@@ -75,6 +77,11 @@ type ReportResult = {
     amount: number
     page: number
     lastPage: number
+}
+type TicketVerificationResult = {
+    key: string
+    data?: AdminTicketVerification
+    error?: string
 }
 type PendingReportAction =
     | { kind: 'approve-cancellation'; row: AdminReportRow }
@@ -144,9 +151,13 @@ const Reports = () => {
         searchParams.get('date_field') === 'check_in' ? 'check_in' : undefined
     const range = parseRange(searchParams.get('range'))
     const search = searchParams.get('search') ?? ''
+    const ticketReference = searchParams.get('ticket')?.trim() ?? ''
+    const effectiveSearch = ticketReference || search
     const status = searchParams.get('status') ?? ''
     const category = (searchParams.get('category') ?? 'all') as ActivityLogCategory
     const [result, setResult] = useState<ReportResult | null>(null)
+    const [ticketVerificationResult, setTicketVerificationResult] =
+        useState<TicketVerificationResult | null>(null)
     const [activitySummary, setActivitySummary] =
         useState<ActivityLogSummary | null>(null)
     const [activityError, setActivityError] = useState('')
@@ -201,23 +212,25 @@ const Reports = () => {
         range,
         from,
         to,
-        search,
+        effectiveSearch,
+        ticketReference,
         status,
         dateField,
         category,
         page,
     ].join('|')
+    const ticketVerificationKey = `${report}|${ticketReference}|${refreshKey}`
     const activityQuery = useMemo<ActivityLogQuery>(
         () => ({
             category,
             range: range || undefined,
             from: from || undefined,
             to: to || undefined,
-            search: search || undefined,
+            search: effectiveSearch || undefined,
             page,
             per_page: pageSize,
         }),
-        [category, range, from, to, search, page],
+        [category, range, from, to, effectiveSearch, page],
     )
     const loading = result?.key !== requestKey && failure?.key !== requestKey
     const error = failure?.key === requestKey ? failure.message : ''
@@ -225,6 +238,17 @@ const Reports = () => {
     const total = result?.key === requestKey ? result.total : 0
     const totalAmount = result?.key === requestKey ? result.amount : 0
     const lastPage = result?.key === requestKey ? result.lastPage : 1
+    const ticketVerification =
+        ticketVerificationResult?.key === ticketVerificationKey
+            ? ticketVerificationResult.data ?? null
+            : null
+    const ticketVerificationError =
+        ticketVerificationResult?.key === ticketVerificationKey
+            ? ticketVerificationResult.error ?? ''
+            : ''
+    const ticketVerificationLoading =
+        Boolean(ticketReference && report === 'payments') &&
+        ticketVerificationResult?.key !== ticketVerificationKey
 
     useEffect(() => {
         let active = true
@@ -285,7 +309,7 @@ const Reports = () => {
                 from: from || undefined,
                 to: to || undefined,
                 date_field: dateField,
-                search: search || undefined,
+                search: effectiveSearch || undefined,
                 status: status || undefined,
                 page,
                 per_page: pageSize,
@@ -324,10 +348,39 @@ const Reports = () => {
         report,
         refreshKey,
         requestKey,
-        search,
+        effectiveSearch,
         status,
         to,
     ])
+
+    useEffect(() => {
+        if (!ticketReference || report !== 'payments') return
+
+        let active = true
+        const key = `${report}|${ticketReference}|${refreshKey}`
+
+        getAdminTicketVerification(ticketReference)
+            .then((response) => {
+                if (active) {
+                    setTicketVerificationResult({
+                        key,
+                        data: response.data.data,
+                    })
+                }
+            })
+            .catch(() => {
+                if (active) {
+                    setTicketVerificationResult({
+                        key,
+                        error: 'Unable to verify this ticket. Check your connection and try again.',
+                    })
+                }
+            })
+
+        return () => {
+            active = false
+        }
+    }, [refreshKey, report, ticketReference])
 
     const updateParams = (updates: Record<string, string | null>) => {
         setExpandedRow(null)
@@ -359,7 +412,7 @@ const Reports = () => {
                           from: from || undefined,
                           to: to || undefined,
                           date_field: dateField,
-                          search: search || undefined,
+                          search: effectiveSearch || undefined,
                           status: status || undefined,
                       })
             const url = URL.createObjectURL(response.data)
@@ -1184,6 +1237,7 @@ const Reports = () => {
                             onChange={(value) =>
                                 updateParams({
                                     report: value,
+                                    ticket: null,
                                     status: null,
                                     category: null,
                                     date_field: null,
@@ -1207,9 +1261,12 @@ const Reports = () => {
                                             ? 'Reference, name, or room'
                                             : 'Reference or name'
                                 }
-                                value={search}
+                                value={effectiveSearch}
                                 onChange={(value) =>
-                                    updateParams({ search: value || null })
+                                    updateParams({
+                                        ticket: null,
+                                        search: value || null,
+                                    })
                                 }
                             />
                             <label className="w-full shrink-0 sm:w-36">
@@ -1275,6 +1332,7 @@ const Reports = () => {
                                         to: null,
                                         search: null,
                                         status: null,
+                                        ticket: null,
                                         date_field: null,
                                     })
                                 }
@@ -1321,6 +1379,108 @@ const Reports = () => {
                         )}
                     </div>
                 </section>
+
+                {ticketReference && report === 'payments' && (
+                    <AdminCard
+                        className={`border-s-4 ${
+                            ticketVerification?.valid
+                                ? 'border-s-emerald-500'
+                                : ticketVerificationLoading || ticketVerificationError
+                                  ? 'border-slate-300'
+                                  : 'border-s-rose-500'
+                        }`}
+                    >
+                        <div
+                            aria-live="polite"
+                            className="flex items-start gap-3"
+                        >
+                            {ticketVerification?.valid ? (
+                                <CircleCheck
+                                    className="mt-0.5 size-6 shrink-0 text-emerald-600"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <CircleX
+                                    className={`mt-0.5 size-6 shrink-0 ${
+                                        ticketVerificationLoading || ticketVerificationError
+                                            ? 'text-slate-400'
+                                            : 'text-rose-600'
+                                    }`}
+                                    aria-hidden="true"
+                                />
+                            )}
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                    Ticket verification
+                                </p>
+                                <h2 className="mt-1 font-jakarta-serif text-xl font-bold tracking-tight text-slate-950">
+                                    {ticketVerificationLoading
+                                        ? 'Checking reservation…'
+                                        : ticketVerificationError
+                                          ? 'Verification unavailable'
+                                          : !ticketVerification?.exists
+                                            ? 'Ticket not found'
+                                            : ticketVerification.valid
+                                              ? 'Verified for check-in'
+                                              : 'Reservation is not valid for check-in'}
+                                </h2>
+                                <p className="mt-1 break-all font-mono text-xs tabular-nums text-slate-600">
+                                    {ticketReference}
+                                </p>
+                                {ticketVerificationError ? (
+                                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                                        <p role="alert" className="text-sm text-rose-700">
+                                            {ticketVerificationError}
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => setRefreshKey((current) => current + 1)}
+                                            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-[#006dfc] hover:bg-slate-100 ${focusRing}`}
+                                        >
+                                            <RefreshCw className="size-4" aria-hidden="true" />
+                                            Try again
+                                        </button>
+                                    </div>
+                                ) : ticketVerification?.exists ? (
+                                    <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                                        <div>
+                                            <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                                Guest
+                                            </dt>
+                                            <dd className="mt-1 font-medium text-slate-900">
+                                                {ticketVerification.guest_name}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                                Stay
+                                            </dt>
+                                            <dd className="mt-1 text-slate-700">
+                                                {ticketVerification.check_in} – {ticketVerification.check_out}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                                Accommodation
+                                            </dt>
+                                            <dd className="mt-1 text-slate-700">
+                                                {ticketVerification.room_names.join(', ') || 'Villa Corz stay'}
+                                            </dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                                                Booking / payment
+                                            </dt>
+                                            <dd className="mt-1 text-slate-700">
+                                                {humanize(ticketVerification.booking_status ?? 'unknown')} / {humanize(ticketVerification.payment_status ?? 'unpaid')}
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                ) : null}
+                            </div>
+                        </div>
+                    </AdminCard>
+                )}
 
                 <AdminStatStrip
                     stats={[
@@ -1432,6 +1592,7 @@ const Reports = () => {
                                         to: null,
                                         search: null,
                                         status: null,
+                                        ticket: null,
                                     })
                                 }
                             />

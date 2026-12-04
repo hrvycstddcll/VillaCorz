@@ -128,6 +128,65 @@ class AdminReportsTest extends TestCase
             ->assertJsonPath('meta.total', 0);
     }
 
+    public function test_ticket_verification_is_admin_only_and_checks_the_exact_booking(): void
+    {
+        $payment = $this->makePayment('VC-TICKET-VALID', '2026-10-01 10:00:00', 1250);
+        $booking = $payment->booking;
+        BookingRoom::create([
+            'booking_id' => $booking->id,
+            'service_name' => 'Ocean View Room',
+            'kind' => 'room',
+            'adults' => 2,
+            'kids' => 0,
+            'additional_heads' => 0,
+            'weekday_price' => 1250,
+            'weekend_price' => 1250,
+            'additional_head_weekday_price' => 0,
+            'additional_head_weekend_price' => 0,
+            'additional_head_total' => 0,
+            'line_total' => 1250,
+        ]);
+        $admin = $this->makeUser('admin');
+
+        $this->getJson('/api/reports/tickets/VC-TICKET-VALID')
+            ->assertUnauthorized();
+
+        $this->actingAs($this->makeUser('customer'))
+            ->getJson('/api/reports/tickets/VC-TICKET-VALID')
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/tickets/VC-TICKET-VALID')
+            ->assertOk()
+            ->assertJsonPath('data.exists', true)
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.guest_name', 'Customer User')
+            ->assertJsonPath('data.room_names.0', 'Ocean View Room')
+            ->assertJsonPath('data.booking_status', 'confirmed')
+            ->assertJsonPath('data.payment_status', 'paid');
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/tickets/VC-TICKET-VALID-extra')
+            ->assertOk()
+            ->assertJsonPath('data.exists', false)
+            ->assertJsonPath('data.valid', false);
+    }
+
+    public function test_ticket_verification_rejects_cancelled_bookings(): void
+    {
+        $payment = $this->makePayment('VC-TICKET-CANCELLED', '2026-10-01 10:00:00', 1250);
+        $payment->booking->update(['status' => 'cancelled']);
+        $admin = $this->makeUser('admin');
+
+        $this->actingAs($admin)
+            ->getJson('/api/reports/tickets/VC-TICKET-CANCELLED')
+            ->assertOk()
+            ->assertJsonPath('data.exists', true)
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.booking_status', 'cancelled')
+            ->assertJsonPath('data.payment_status', 'paid');
+    }
+
     public function test_revenue_comparison_returns_complete_daily_paid_totals_and_is_admin_only(): void
     {
         $admin = $this->makeUser('admin');

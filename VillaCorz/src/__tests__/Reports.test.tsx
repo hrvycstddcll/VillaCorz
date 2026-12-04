@@ -4,6 +4,7 @@ import Reports from '../assets/components/pages/Reports'
 import { getActivityLogSummary } from '../services/activityLogService'
 import {
     getAdminReport,
+    getAdminTicketVerification,
     getReportSchedules,
     getRevenueComparison,
 } from '../services/dashboardService'
@@ -21,6 +22,7 @@ vi.mock('../services/dashboardService', () => ({
     downloadCancellationProof: vi.fn(),
     exportAdminReport: vi.fn(),
     getAdminReport: vi.fn(),
+    getAdminTicketVerification: vi.fn(),
     getReportSchedules: vi.fn(),
     getRevenueComparison: vi.fn(),
     markCancellationRefunded: vi.fn(),
@@ -79,6 +81,22 @@ beforeEach(() => {
                 to: null,
             },
             summary: { total: 0, amount: 0 },
+        },
+    } as never)
+    vi.mocked(getAdminTicketVerification).mockResolvedValue({
+        data: {
+            success: true,
+            data: {
+                exists: false,
+                valid: false,
+                reference: 'VC-NOT-FOUND',
+                guest_name: null,
+                check_in: null,
+                check_out: null,
+                room_names: [],
+                booking_status: null,
+                payment_status: null,
+            },
         },
     } as never)
 })
@@ -164,4 +182,45 @@ it('renders report rows as mobile cards with inline details', async () => {
 
     expect(referenceButton).toHaveAttribute('aria-expanded', 'true')
     expect(within(list).getByText('Need late check-out')).toBeInTheDocument()
+})
+
+it('verifies a scanned ticket and searches its payment in the reports ledger', async () => {
+    vi.mocked(getAdminTicketVerification).mockResolvedValue({
+        data: {
+            success: true,
+            data: {
+                exists: true,
+                valid: true,
+                reference: 'VC-TICKET-VALID',
+                guest_name: 'Guest User',
+                check_in: '2026-12-10',
+                check_out: '2026-12-12',
+                room_names: ['Ocean View Room'],
+                booking_status: 'confirmed',
+                payment_status: 'paid',
+            },
+        },
+    } as never)
+
+    renderReports('/reports?report=payments&ticket=VC-TICKET-VALID')
+
+    expect(await screen.findByText('Verified for check-in')).toBeInTheDocument()
+    expect(screen.getByText('Guest User')).toBeInTheDocument()
+    await waitFor(() => {
+        expect(getAdminTicketVerification).toHaveBeenCalledWith(
+            'VC-TICKET-VALID',
+        )
+        expect(getAdminReport).toHaveBeenCalledWith(
+            expect.objectContaining({
+                report: 'payments',
+                search: 'VC-TICKET-VALID',
+            }),
+        )
+    })
+})
+
+it('shows an explicit not-found result for an unknown ticket', async () => {
+    renderReports('/reports?report=payments&ticket=VC-NOT-FOUND')
+
+    expect(await screen.findByText('Ticket not found')).toBeInTheDocument()
 })

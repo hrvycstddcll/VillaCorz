@@ -4,8 +4,15 @@ import { QRCodeSVG } from 'qrcode.react'
 import { money } from '../../../lib/format'
 import { formatPaidDays, formatStayDateTime } from '../../../lib/stayDateTime'
 import { stateMascots } from '../ui/ModalComponents/stateModalConfig'
+import ReservationTicket from './ReservationTicket'
 
-type PaymentViewStatus = 'pending' | 'success' | 'expired' | 'cancelled'
+type PaymentViewStatus =
+    | 'pending'
+    | 'success'
+    | 'expired'
+    | 'cancelled'
+    | 'refund_pending'
+    | 'refunded'
 
 type PaymentSuccessViewProps = {
     status: PaymentViewStatus
@@ -99,16 +106,22 @@ function PaymentSuccessView({
     const isSuccessful = status === 'success'
     const isExpired = status === 'expired'
     const isCancelled = status === 'cancelled'
+    const isRefundPending = status === 'refund_pending'
+    const isRefunded = status === 'refunded'
     const statusMascot = isSuccessful
         ? stateMascots.success
         : isExpired
           ? stateMascots.interrupted
-          : isCancelled
+          : isCancelled || isRefundPending || isRefunded
             ? stateMascots.cancelled
             : null
 
     const heading = isSuccessful
         ? 'Reservation confirmed'
+        : isRefundPending
+          ? 'Refund in progress'
+          : isRefunded
+            ? 'Reservation refunded'
         : isCancelled
           ? 'Reservation unavailable'
           : isExpired
@@ -117,6 +130,10 @@ function PaymentSuccessView({
 
     const description = isSuccessful
         ? `Payment received. Your confirmation email was sent to ${email || 'your email'}.`
+        : isRefundPending
+          ? 'A refund is being processed for this reservation. Its ticket is no longer valid.'
+          : isRefunded
+            ? 'This reservation has been refunded. Its ticket is no longer valid.'
         : isCancelled
           ? 'Another guest confirmed these dates before you did. You were not charged. Go back and choose different dates.'
           : isExpired
@@ -197,6 +214,20 @@ function PaymentSuccessView({
                         </p>
                     </div>
                 </section>
+
+                {isSuccessful && (
+                    <ReservationTicket
+                        bookingId={bookingId}
+                        guestName={guestName}
+                        checkIn={checkIn}
+                        checkOut={checkOut}
+                        accommodation={
+                            rooms.map((room) => room.name).join(', ') ||
+                            'Villa Corz stay'
+                        }
+                        amount={money(total)}
+                    />
+                )}
 
                 <div
                     className={`mt-5 grid items-start gap-5 ${

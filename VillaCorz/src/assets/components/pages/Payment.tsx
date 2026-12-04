@@ -4,7 +4,12 @@ import { getApiErrorMessage } from '../../../lib/apiError'
 import { money } from '../../../lib/format'
 import { cancelBooking, getBooking } from '../../../services/bookingService'
 import { getPaymentStatus, getPublicPaymentStatus } from '../../../services/paymentService'
-import type { Booking, PaymentPublicStatus } from '../../../services/types'
+import type {
+    Booking,
+    BookingStatus,
+    PaymentPublicStatus,
+    PaymentStatus,
+} from '../../../services/types'
 import { useAuth } from '../../../services/useAuth'
 import StateModal from '../ui/ModalComponents/StateModal'
 import ConfirmDialog from '../offers/ConfirmDialog'
@@ -13,7 +18,13 @@ import PaymentSuccessView from './PaymentSuccessView'
 const POLL_INTERVAL_MS = 2500
 
 type PaymentViewModel = {
-    status: 'pending' | 'success' | 'expired' | 'cancelled'
+    status:
+        | 'pending'
+        | 'success'
+        | 'expired'
+        | 'cancelled'
+        | 'refund_pending'
+        | 'refunded'
     guestName: string
     email: string
     phoneNumber: string
@@ -41,19 +52,31 @@ type PaymentViewModel = {
     canCancel: boolean
 }
 
+const paymentViewStatus = (
+    paymentStatus: PaymentStatus['status'],
+    bookingStatus: BookingStatus | null,
+    isExpired = false,
+): PaymentViewModel['status'] => {
+    if (bookingStatus === 'cancelled' || paymentStatus === 'cancelled') {
+        return 'cancelled'
+    }
+
+    if (paymentStatus === 'refund_pending' || paymentStatus === 'refunded') {
+        return paymentStatus
+    }
+
+    if (paymentStatus === 'paid') return 'success'
+    if (paymentStatus === 'expired' || isExpired) return 'expired'
+
+    return 'pending'
+}
+
 const bookingToView = (booking: Booking): PaymentViewModel | null => {
     const payment = booking.payment
     if (!payment) return null
 
     return {
-        status:
-            payment.status === 'paid'
-                ? 'success'
-                : payment.status === 'cancelled' || booking.status === 'cancelled'
-                  ? 'cancelled'
-                  : payment.status === 'expired' || payment.is_expired
-                    ? 'expired'
-                    : 'pending',
+        status: paymentViewStatus(payment.status, booking.status, payment.is_expired),
         guestName: booking.contact.name,
         email: booking.contact.email,
         phoneNumber: booking.contact.phone ?? '',
@@ -105,14 +128,7 @@ const Payment = () => {
         if (!bookingData) return
 
         setView({
-            status:
-                data.status === 'paid'
-                    ? 'success'
-                    : data.status === 'cancelled' || data.status === 'refund_pending' || data.status === 'refunded' || bookingData.status === 'cancelled'
-                      ? 'cancelled'
-                      : data.status === 'expired' || data.is_expired
-                        ? 'expired'
-                        : 'pending',
+            status: paymentViewStatus(data.status, bookingData.status, data.is_expired),
             guestName: bookingData.contact.name,
             email: bookingData.contact.email,
             phoneNumber: bookingData.contact.phone ?? '',
@@ -181,7 +197,15 @@ const Payment = () => {
 
     const status = view?.status
     useEffect(() => {
-        if (!reference || !view || status === 'success' || status === 'expired' || status === 'cancelled') {
+        if (
+            !reference ||
+            !view ||
+            status === 'success' ||
+            status === 'expired' ||
+            status === 'cancelled' ||
+            status === 'refund_pending' ||
+            status === 'refunded'
+        ) {
             return
         }
 
@@ -203,12 +227,13 @@ const Payment = () => {
                     return {
                         ...current,
                         status:
-                            data.data.status === 'paid'
-                                ? 'confirmed'
-                                : data.data.status === 'expired'
-                                  ? 'expired'
-                                  : data.data.status === 'cancelled'
-                                    ? 'cancelled'
+                            data.data.booking_status === 'cancelled' ||
+                            data.data.status === 'cancelled'
+                                ? 'cancelled'
+                                : data.data.status === 'paid'
+                                  ? 'confirmed'
+                                  : data.data.status === 'expired'
+                                    ? 'expired'
                                     : current.status,
                         confirmed_at:
                             data.data.status === 'paid' ? data.data.paid_at : current.confirmed_at,
@@ -220,17 +245,18 @@ const Payment = () => {
                         },
                     }
                 })
-                setView((current) => current ? {
-                    ...current,
-                    status:
-                        data.data.status === 'paid'
-                            ? 'success'
-                            : data.data.status === 'cancelled'
-                              ? 'cancelled'
-                              : data.data.status === 'expired' || data.data.is_expired
-                                ? 'expired'
-                                : 'pending',
-                } : current)
+                setView((current) =>
+                    current
+                        ? {
+                              ...current,
+                              status: paymentViewStatus(
+                                  data.data.status,
+                                  data.data.booking_status,
+                                  data.data.is_expired,
+                              ),
+                          }
+                        : current,
+                )
             } catch {
                 // Transient polling errors should not interrupt the page.
             }

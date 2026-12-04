@@ -163,6 +163,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/dashboard/graph-insight', DashboardGraphInsightController::class)
         ->middleware('throttle:30,1');
     Route::get('/admin/offers', AdminOfferController::class);
+    Route::get('/reports/tickets/{reference}', [AdminReportController::class, 'verifyTicket'])
+        ->where('reference', '[A-Za-z0-9-]{1,40}');
     Route::get('/reports/revenue-comparison', [AdminReportController::class, 'revenueComparison']);
     Route::get('/reports/export', [AdminReportController::class, 'export']);
     Route::get('/reports', [AdminReportController::class, 'index']);

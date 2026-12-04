@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import PaymentSuccessView from '../assets/components/pages/PaymentSuccessView'
 import PaymentMethodPicker from '../assets/components/services/PaymentMethodPicker'
 import StateModal from '../assets/components/ui/ModalComponents/StateModal'
+import { getTicketVerificationUrl } from '../services/ticketService'
 
 const paymentProps = {
     status: 'pending' as const,
@@ -40,8 +41,32 @@ describe('payment confirmation UI', () => {
         expect(screen.getByText('Scan to confirm')).toBeInTheDocument()
         expect(screen.getByText('Open confirmation link')).toBeInTheDocument()
         expect(screen.getByText('2 paid days · 1 room · 2 guests')).toBeInTheDocument()
+        expect(
+            screen.queryByRole('region', { name: /your reservation ticket/i }),
+        ).not.toBeInTheDocument()
         expect(screen.queryByRole('slider')).not.toBeInTheDocument()
         expect(screen.queryByText('Slide to confirm')).not.toBeInTheDocument()
+    })
+
+    it('shows a scannable reservation ticket only after payment succeeds', () => {
+        render(<PaymentSuccessView {...paymentProps} status="success" />)
+
+        expect(
+            screen.getByRole('region', { name: /your reservation ticket/i }),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole('img', { name: 'Ticket verification QR code' }),
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Save ticket as PNG' })).toBeEnabled()
+        expect(screen.queryByText('Scan to confirm')).not.toBeInTheDocument()
+    })
+
+    it('encodes the booking reference in the admin payments report ticket URL', () => {
+        expect(
+            getTicketVerificationUrl('VC-TEST-123', 'https://villacorz.site'),
+        ).toBe(
+            'https://villacorz.site/reports?report=payments&ticket=VC-TEST-123',
+        )
     })
 
     it('shows itemized room, additional guest, and activity charges with the return action at the top', () => {
@@ -67,6 +92,18 @@ describe('payment confirmation UI', () => {
         render(<PaymentSuccessView {...legacyProps} />)
 
         expect(screen.getByText('2 nights · 1 room · 2 guests')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['refund_pending', 'Refund in progress'],
+        ['refunded', 'Reservation refunded'],
+    ] as const)('does not issue a ticket while payment is %s', (status, heading) => {
+        render(<PaymentSuccessView {...paymentProps} status={status} />)
+
+        expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+        expect(
+            screen.queryByRole('region', { name: /your reservation ticket/i }),
+        ).not.toBeInTheDocument()
     })
 
     it('exposes the confirmation link as an external link', () => {
